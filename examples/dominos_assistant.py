@@ -394,7 +394,7 @@ def build_bot(mode: str = "wait", llm: Any = None, *, storage: Storage | None = 
         approval_handler = input_handler = pause_for_human
 
     agent = Agent(
-        model=azure_llm_config(),
+        model=llm or azure_llm_config(),
         name="Eva",
         description="A helpful assistant for Domino's orders.",
         instruction=INSTRUCTION,

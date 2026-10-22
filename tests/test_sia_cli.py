@@ -46,6 +46,9 @@ def keyboard(monkeypatch, lines):
 
 async def test_cli_commands_and_injected_llm(sia, monkeypatch, capsys, tmp_path):
     monkeypatch.chdir(tmp_path)
+    async def fake_prepare_rag(direct_input, **kwargs):
+        return direct_input
+    monkeypatch.setattr(sia, "prepare_rag_input", fake_prepare_rag)
     storage = await sia.open_storage(embedder="hash")
     assert storage.memory is not None
     await storage.memory.add(

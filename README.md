@@ -1,6 +1,6 @@
 # selagent
 
-Small, async-first agent framework for Python 3.12+. **Status: Phases 1-5 + human in the loop + skills** (core loop, tools, SEL metadata, tasks, HITL, skills, persistence & memory).
+Small, async-first agent framework for Python 3.12+. **Status: Phases 1-5, 7 + human in the loop + skills + sub-agents & workflows** (core loop, tools, SEL metadata, tasks, HITL, skills, persistence & memory, multi-agent orchestration).
 
 ```python
 from selagent import Agent, LlmConfig, tool
@@ -287,6 +287,93 @@ pytest                      # without these variables the service tests are skip
 ```
 The Postgres tests **drop `selagent_*` tables**, so they refuse to run unless the database name contains `test`.
 
+## Sub-agents and workflow agents (Phase 7)
+
+Compose multiple agents into reliable pipelines and multi-agent hierarchies. Every sub-agent is a `BaseAgent` and plugs into the same `Runner`, streaming events, HITL, skills, and audit machinery.
+
+There are two primary patterns:
+1. **Delegation (`AgentTool`)**: An LLM agent calls specialist sub-agents as regular tools.
+2. **Deterministic workflows**: Fixed orchestration pipelines (`SequentialAgent`, `ParallelAgent`, `LoopAgent`, `RouterAgent`) that manage execution without writing custom model loops.
+
+### 1. Delegation with `AgentTool` (`as_tool`)
+
+Wrap any agent as a callable tool for an orchestrator LLM:
+
+```python
+from selagent import Agent, as_tool
+
+specialist = Agent(model=..., name="analyst", instruction="Perform deep domain analysis.")
+analyst_tool = as_tool(specialist, description="Delegate to the domain expert for deep data analysis.")
+
+orchestrator = Agent(
+    model=...,
+    name="orchestrator",
+    instruction="Answer queries, delegating to the analyst when deep data analysis is needed.",
+    tools=[analyst_tool],
+)
+```
+
+### 2. Workflow agents
+
+All workflow agents extend `BaseAgent`, override `run_async()`, and require zero LLM overhead for routing (except `RouterAgent` which uses a lightweight LLM decision).
+
+```python
+from selagent.agents.workflow import SequentialAgent, ParallelAgent, LoopAgent, RouterAgent
+
+# Pipeline: Step N output becomes Step N+1 input
+pipeline = SequentialAgent(
+    name="etl",
+    agents=[cleaner, enricher, summarizer],
+    fail_fast=True,             # default: stops on first error
+)
+
+# Concurrent Fan-Out: Runs all sub-agents simultaneously
+fan_out = ParallelAgent(
+    name="analysts",
+    agents=[sentiment_agent, topics_agent, urgency_agent],
+    merge_fn=lambda outputs: "\n".join(outputs),
+    fail_fast=True,             # default: cancels siblings on first failure
+)
+
+# Iterative Refinement: Runs sub-agent until condition met or max_iterations reached
+refiner = LoopAgent(
+    name="writer",
+    agent=draft_agent,
+    stop_condition=lambda output, step: "DONE" in output,
+    max_iterations=5,           # safety cap
+)
+
+# Intent Routing: Lightweight LLM triage picks the best agent by name & description
+router = RouterAgent(
+    name="triage",
+    model=LlmConfig(...),
+    agents=[billing_agent, shipping_agent, returns_agent],
+    default_agent=shipping_agent,  # fallback if LLM choice is unclear
+)
+```
+
+| Pattern | What it does | Error handling |
+|---|---|---|
+| `SequentialAgent` | Runs sub-agents in series; output of step $N$ is input to step $N+1$. | `fail_fast=True` stops pipeline immediately and reports error. |
+| `ParallelAgent` | Runs sub-agents concurrently via `asyncio.gather`; combines outputs with `merge_fn`. | `fail_fast=True` cancels concurrent siblings on first error. |
+| `LoopAgent` | Runs sub-agent repeatedly until `stop_condition(output, iteration)` is True. | Stops on sub-agent error or upon reaching `max_iterations`. |
+| `RouterAgent` | Lightweight LLM picks the specialist from agent names & descriptions. | Falls back to `default_agent` or raises `SubAgentError`. |
+| `AgentTool` / `as_tool` | Exposes a sub-agent as a tool for an LLM orchestrator. | Returns tool error string to the orchestrator model so it can recover. |
+
+### Session isolation and audit trail
+
+- **Namespaced sessions**: Every sub-agent call runs in its own isolated child session:
+  `{parent_session_id}:child:{child_agent_name}:{step_index}`
+  Parent conversation history is never polluted with internal child reasoning or intermediate tool calls.
+- **Audit trail**: Every invocation emits `SUB_AGENT_CALL` before running and `SUB_AGENT_RESULT` upon completion directly into the parent event stream and audit log. Detailed child events remain preserved in the child session.
+- **Nesting**: Workflow agents are `BaseAgent` instances and compose arbitrarily (e.g. a `SequentialAgent` inside a `ParallelAgent`, or a workflow pipeline inside an `AgentTool`).
+- **State isolation**: Session state is not shared by default. Pass `shared_state=True` to `AgentTool` to seed the child with a copy of the parent state.
+
+Run the self-contained offline demonstration:
+```bash
+python examples/workflow_demo.py
+```
+
 ## Try everything on Azure OpenAI: `examples/dominos_assistant.py`
 
 An interactive Domino's order assistant that uses every feature on your own deployment.
@@ -336,6 +423,11 @@ python examples/quickstart.py      # works offline with the built-in MockLlm
 | `Event` | `message`, `tool_call`, `tool_result`, `error`; last one has `is_final=True`. |
 | `MockLlm` | Scripted replies for tests/demos. |
 | `AgentSpec` | SEL metadata: identity, specialization, tasks, config, ownership, versioning, deployment... |
+| `AgentTool` / `as_tool` | Wrap any `BaseAgent` as a callable tool for an LLM agent orchestrator. |
+| `SequentialAgent` | Pipeline orchestrator: feeds step $N$ output to step $N+1$. |
+| `ParallelAgent` | Concurrent fan-out: runs sub-agents in parallel, combines outputs with `merge_fn`. |
+| `LoopAgent` | Iterative refiner: repeats sub-agent until `stop_condition` met. |
+| `RouterAgent` | Intent triage: routes to specialist sub-agent based on intent. |
 
 ## Behaviour worth knowing
 - Tool failures (bad arguments, exceptions, timeouts, unknown tool) are sent back to the model as
@@ -345,5 +437,5 @@ python examples/quickstart.py      # works offline with the built-in MockLlm
 - One in-flight run per session.
 
 ## Not yet built (see plan)
-FastAPI REST + WebSocket (6), `sub_agents` and workflow agents (7),
+FastAPI REST + WebSocket (6),
 CLI + Docker scaffolding + tracing (8).

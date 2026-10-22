@@ -55,8 +55,15 @@ from selagent import (
 from selagent.sessions import InMemorySessionService
 from selagent.spec import Config, Ownership, SemanticVersioning
 from selagent.spec.schema import ReleaseStatus
+try:
+    from .tools.tool_collection import knowledge_search, knowledge_get_section, jira_get_ticket, repo_list_files, repo_read_file, save_into_markdown
+except (ImportError, ValueError):
+    try:
+        from examples.sdlc_agent_colony.tools.tool_collection import knowledge_search, knowledge_get_section, jira_get_ticket, repo_list_files, repo_read_file, save_into_markdown
+    except (ImportError, ValueError):
+        from tools.tool_collection import knowledge_search, knowledge_get_section, jira_get_ticket, repo_list_files, repo_read_file, save_into_markdown
+
 import logging
-from .tools.tool_collection import knowledge_search, knowledge_get_section, jira_get_ticket, repo_list_files, repo_read_file, save_into_markdown
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 load_dotenv(override=True)
