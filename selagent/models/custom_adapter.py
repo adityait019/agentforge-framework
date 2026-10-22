@@ -1,0 +1,340 @@
+"""Direct HTTP adapters for Azure OpenAI and Gemini; no LiteLLM dependency."""
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from typing import Any
+from urllib.parse import quote
+
+import httpx
+
+from selagent._ids import new_id
+from selagent.errors import ConfigurationError, LlmError
+from selagent.models.base import BaseLlm, LlmRequest, LlmResponse, Message, ToolCall, Usage
+from selagent.models.config import LlmConfig, register_provider
+
+_DEFAULT_GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
+
+
+def _get(value: Any, key: str, default: Any = None) -> Any:
+    if isinstance(value, Mapping):
+        return value.get(key, default)
+    return getattr(value, key, default)
+
+
+def _json_object(value: Any) -> dict[str, Any]:
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value or "{}")
+            if isinstance(parsed, dict):
+                return parsed
+        except (ValueError, TypeError):
+            pass
+    # Keep malformed arguments visible to the existing tool-validation/retry flow.
+    return {"_raw_arguments": str(value)}
+
+
+def _from_openai_response(raw: Any) -> LlmResponse:
+    choices = _get(raw, "choices") or []
+    if not choices:
+        raise LlmError("Model returned no choices.")
+    choice = choices[0]
+    message = _get(choice, "message")
+    if message is None:
+        raise LlmError("Model response has no message.")
+    calls: list[ToolCall] = []
+    for item in _get(message, "tool_calls") or []:
+        function = _get(item, "function")
+        name = _get(function, "name")
+        if not name:
+            raise LlmError("Model returned a tool call without a function name.")
+        calls.append(
+            ToolCall(
+                id=_get(item, "id") or new_id("call_"),
+                name=name,
+                arguments=_json_object(_get(function, "arguments") or "{}"),
+            )
+        )
+    usage_raw = _get(raw, "usage") or {}
+    prompt = int(_get(usage_raw, "prompt_tokens", 0) or 0)
+    completion = int(_get(usage_raw, "completion_tokens", 0) or 0)
+    return LlmResponse(
+        message=Message.assistant(_get(message, "content"), calls),
+        usage=Usage(
+            prompt_tokens=prompt,
+            completion_tokens=completion,
+            total_tokens=int(_get(usage_raw, "total_tokens", prompt + completion) or 0),
+        ),
+        finish_reason=_get(choice, "finish_reason"),
+    )
+
+
+def _openai_messages(messages: list[Message]) -> list[dict[str, Any]]:
+    result: list[dict[str, Any]] = []
+    for message in messages:
+        if message.role == "assistant":
+            item: dict[str, Any] = {"role": "assistant", "content": message.content}
+            if message.tool_calls:
+                item["tool_calls"] = [
+                    {
+                        "id": call.id,
+                        "type": "function",
+                        "function": {
+                            "name": call.name,
+                            "arguments": json.dumps(call.arguments, ensure_ascii=False),
+                        },
+                    }
+                    for call in message.tool_calls
+                ]
+            result.append(item)
+        elif message.role == "tool":
+            result.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": message.tool_call_id,
+                    "content": message.content or "",
+                }
+            )
+        else:
+            result.append({"role": message.role, "content": message.content or ""})
+    return result
+
+
+def _gemini_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Convert JSON Schema type names to Gemini's uppercase schema type names."""
+    result = dict(schema)
+    if isinstance(result.get("type"), str):
+        result["type"] = result["type"].upper()
+    if isinstance(result.get("properties"), dict):
+        result["properties"] = {
+            key: _gemini_schema(value) for key, value in result["properties"].items()
+            if isinstance(value, dict)
+        }
+    if isinstance(result.get("items"), dict):
+        result["items"] = _gemini_schema(result["items"])
+    # Gemini does not accept JSON Schema's title/default/definitions keywords in all API versions.
+    for key in ("title", "default", "$schema", "$defs", "definitions", "additionalProperties"):
+        result.pop(key, None)
+    return result
+
+
+def _gemini_contents(messages: list[Message]) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    system_parts: list[dict[str, str]] = []
+    contents: list[dict[str, Any]] = []
+    for message in messages:
+        text = message.content or ""
+        if message.role == "system":
+            if text:
+                system_parts.append({"text": text})
+        elif message.role == "user":
+            contents.append({"role": "user", "parts": ([{"text": text}] if text else [])})
+        elif message.role == "assistant":
+            parts: list[dict[str, Any]] = []
+            if text:
+                parts.append({"text": text})
+            for call in message.tool_calls:
+                parts.append({"functionCall": {"name": call.name, "args": call.arguments}})
+            contents.append({"role": "model", "parts": parts})
+        elif message.role == "tool":
+            # Gemini represents tool results as functionResponse parts in a user content turn.
+            try:
+                response_value = json.loads(text) if text else None
+            except (ValueError, TypeError):
+                response_value = {"result": text}
+            if not isinstance(response_value, dict):
+                response_value = {"result": response_value}
+            contents.append(
+                {
+                    "role": "user",
+                    "parts": [{"functionResponse": {"name": message.name or "tool", "response": response_value}}],
+                }
+            )
+    system_instruction = {"parts": system_parts} if system_parts else None
+    return system_instruction, contents
+
+
+def _from_gemini_response(raw: Any) -> LlmResponse:
+    candidates = _get(raw, "candidates") or []
+    if not candidates:
+        prompt_feedback = _get(raw, "promptFeedback") or {}
+        reason = _get(prompt_feedback, "blockReason")
+        suffix = f" (blocked: {reason})" if reason else ""
+        raise LlmError(f"Gemini returned no candidates{suffix}.")
+    candidate = candidates[0]
+    content = _get(candidate, "content") or {}
+    text_parts: list[str] = []
+    calls: list[ToolCall] = []
+    for part in _get(content, "parts") or []:
+        text = _get(part, "text")
+        if text:
+            text_parts.append(str(text))
+        function_call = _get(part, "functionCall")
+        if function_call:
+            name = _get(function_call, "name")
+            if not name:
+                raise LlmError("Gemini returned a function call without a name.")
+            calls.append(
+                ToolCall(
+                    id=new_id("call_"),
+                    name=name,
+                    arguments=_json_object(_get(function_call, "args") or {}),
+                )
+            )
+    usage_raw = _get(raw, "usageMetadata") or {}
+    prompt = int(_get(usage_raw, "promptTokenCount", 0) or 0)
+    completion = int(_get(usage_raw, "candidatesTokenCount", 0) or 0)
+    return LlmResponse(
+        message=Message.assistant("\n".join(text_parts) or None, calls),
+        usage=Usage(
+            prompt_tokens=prompt,
+            completion_tokens=completion,
+            total_tokens=int(_get(usage_raw, "totalTokenCount", prompt + completion) or 0),
+        ),
+        finish_reason=_get(candidate, "finishReason"),
+    )
+
+
+class CustomLlm(BaseLlm):
+    """Provider-neutral direct REST adapter for Azure OpenAI Chat Completions or Gemini."""
+
+    def __init__(
+        self,
+        config: LlmConfig,
+        *,
+        backend: str,
+        api_key: str,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        if backend not in {"azure", "gemini"}:
+            raise ConfigurationError(f"Unsupported custom LLM backend: {backend!r}")
+        if not api_key:
+            raise ConfigurationError(f"An API key is required for the {backend} provider.")
+        self.config = config
+        self.model_name = config.model
+        self.backend = backend
+        self._api_key = api_key
+        self._transport = transport
+
+    async def generate(self, request: LlmRequest) -> LlmResponse:
+        try:
+            async with httpx.AsyncClient(
+                timeout=self.config.timeout_sec or 60.0,
+                transport=self._transport,
+            ) as client:
+                if self.backend == "azure":
+                    response = await client.post(
+                        self._azure_url(),
+                        headers={"api-key": self._api_key, "Content-Type": "application/json"},
+                        json=self._azure_payload(request),
+                    )
+                    response.raise_for_status()
+                    return _from_openai_response(response.json())
+                response = await client.post(
+                    self._gemini_url(),
+                    headers={"x-goog-api-key": self._api_key, "Content-Type": "application/json"},
+                    json=self._gemini_payload(request),
+                )
+                response.raise_for_status()
+                return _from_gemini_response(response.json())
+        except (LlmError, ConfigurationError):
+            raise
+        except httpx.HTTPStatusError as exc:
+            # Do not include request URLs: Gemini keys must never appear in URLs/logs.
+            status = exc.response.status_code
+            detail = exc.response.text[:1000]
+            raise LlmError(f"{self.backend} API returned HTTP {status}: {detail}") from exc
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            raise LlmError(f"{type(exc).__name__} calling {self.backend} model {self.model_name}.") from exc
+        except (ValueError, TypeError, KeyError) as exc:
+            raise LlmError(f"Invalid response from {self.backend} model {self.model_name}: {exc}") from exc
+        except Exception as exc:
+            raise LlmError(f"{type(exc).__name__} calling {self.backend} model {self.model_name}: {exc}") from exc
+
+    def _azure_url(self) -> str:
+        endpoint = (self.config.api_base or "").rstrip("/")
+        if not endpoint:
+            raise ConfigurationError("api_base (Azure OpenAI endpoint) is required for custom_azure.")
+        api_version = self.config.extra.get("api_version")
+        if not api_version:
+            raise ConfigurationError("extra['api_version'] is required for custom_azure.")
+        deployment = quote(self.config.model, safe="")
+        return f"{endpoint}/openai/deployments/{deployment}/chat/completions?api-version={quote(str(api_version), safe='')}"
+
+    def _azure_payload(self, request: LlmRequest) -> dict[str, Any]:
+        payload: dict[str, Any] = {"messages": _openai_messages(request.messages)}
+        if self.config.temperature is not None:
+            payload["temperature"] = self.config.temperature
+        if self.config.max_tokens is not None:
+            payload["max_tokens"] = self.config.max_tokens
+        for key, value in self.config.extra.items():
+            if key not in {"api_version", "backend"}:
+                payload[key] = value
+        if request.tools:
+            payload["tools"] = [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": tool.name,
+                        "description": tool.description,
+                        "parameters": tool.parameters,
+                    },
+                }
+                for tool in request.tools
+            ]
+        return payload
+
+    def _gemini_url(self) -> str:
+        base = (self.config.api_base or _DEFAULT_GEMINI_BASE).rstrip("/")
+        return f"{base}/models/{quote(self.config.model, safe='')}:generateContent"
+
+    def _gemini_payload(self, request: LlmRequest) -> dict[str, Any]:
+        system_instruction, contents = _gemini_contents(request.messages)
+        payload: dict[str, Any] = {"contents": contents}
+        if system_instruction:
+            payload["systemInstruction"] = system_instruction
+        generation: dict[str, Any] = {}
+        if self.config.temperature is not None:
+            generation["temperature"] = self.config.temperature
+        if self.config.max_tokens is not None:
+            generation["maxOutputTokens"] = self.config.max_tokens
+        for key, value in self.config.extra.items():
+            if key not in {"api_version", "backend"}:
+                generation[key] = value
+        if generation:
+            payload["generationConfig"] = generation
+        if request.tools:
+            payload["tools"] = [
+                {
+                    "functionDeclarations": [
+                        {
+                            "name": tool.name,
+                            "description": tool.description,
+                            "parameters": _gemini_schema(tool.parameters),
+                        }
+                        for tool in request.tools
+                    ]
+                }
+            ]
+        return payload
+
+
+def register_custom_providers() -> None:
+    """Register SELAgent's native ``custom_azure`` and ``custom_gemini`` providers.
+
+    Factories are stateless: credentials are resolved at build time through SELAgent's
+    ``api_key_env`` secret lookup. This keeps multiple settings/configurations isolated.
+    """
+    @register_provider("custom_azure")
+    def _azure_factory(config: LlmConfig) -> BaseLlm:
+        return CustomLlm(config, backend="azure", api_key=config.resolve_api_key() or "")
+
+    @register_provider("custom_gemini")
+    def _gemini_factory(config: LlmConfig) -> BaseLlm:
+        return CustomLlm(config, backend="gemini", api_key=config.resolve_api_key() or "")
+
+
+# Make provider names available as soon as this module is imported. No network call or
+# optional LiteLLM import occurs during registration.
+register_custom_providers()

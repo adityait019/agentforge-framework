@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cancel_order_input",
+  "properties": {
+    "order_id": {
+      "description": "The order id, for example A-102.",
+      "type": "string"
+    },
+    "reason": {
+      "description": "Why the customer wants to cancel.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "order_id",
+    "reason"
+  ],
+  "type": "object"
+}

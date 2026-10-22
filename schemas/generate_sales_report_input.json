@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "generate_sales_report_input",
+  "properties": {
+    "day": {
+      "description": "The date, formatted YYYY-MM-DD.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "day"
+  ],
+  "type": "object"
+}

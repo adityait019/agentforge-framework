@@ -1,0 +1,83 @@
+{
+  "identity": {
+    "agent_id": "org.dominos_demo.support.eva_order_assistant.v1",
+    "name": "Eva Order Assistant",
+    "description": "Answers pizza order questions, handles refunds and cancellations with approval.",
+    "short_name": "Eva",
+    "agent_type": "Support"
+  },
+  "specialization": {
+    "primary": "requirement_interpretation"
+  },
+  "tasks": {
+    "task": [
+      {
+        "name": "get_menu",
+        "description": "Get today's menu, optionally for one category: pizza, sides, desserts or drinks.",
+        "is_async": false,
+        "input_schema": "./schemas/get_menu_input.json",
+        "output_schema": "./schemas/get_menu_output.json",
+        "requires_human_approval": false,
+        "idempotent": true
+      },
+      {
+        "name": "cancel_order",
+        "description": "Cancel an order that has not been dispatched yet.",
+        "is_async": false,
+        "input_schema": "./schemas/cancel_order_input.json",
+        "output_schema": "./schemas/cancel_order_output.json",
+        "requires_human_approval": true,
+        "idempotent": false
+      },
+      {
+        "name": "generate_sales_report",
+        "description": "Build the store's sales report for one day. Slow: runs in the background.",
+        "is_async": true,
+        "input_schema": "./schemas/generate_sales_report_input.json",
+        "output_schema": "./schemas/generate_sales_report_output.json",
+        "estimated_duration_sec": 120,
+        "requires_human_approval": false,
+        "idempotent": true
+      }
+    ]
+  },
+  "runtime": {
+    "language": "Python",
+    "language_version": "3.14",
+    "frameworks": [
+      "selagent"
+    ],
+    "os_type": "Windows",
+    "architecture": "amd64"
+  },
+  "config": {
+    "env_vars": [
+      "DEPLOYMENT_NAME",
+      "AZURE_API_BASE",
+      "AZURE_API_VERSION"
+    ],
+    "external_config": [],
+    "secrets": [
+      "AZURE_API_KEY"
+    ]
+  },
+  "ownership": {
+    "org": "Example Org",
+    "creator": "Your Name"
+  },
+  "versioning": {
+    "version": "0.1.0",
+    "status": "alpha"
+  },
+  "capabilities": {
+    "languages": [
+      "English"
+    ],
+    "frameworks": [
+      "selagent"
+    ],
+    "platforms": [
+      "CLI"
+    ]
+  }
+}
