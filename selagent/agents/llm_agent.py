@@ -487,6 +487,7 @@ class Agent(BaseAgent):
             agent_name=self.name,
             tool_call_id=call.id,
             emit=_threadsafe(emit),
+            _session_service=ctx.session_service,
         )
         try:
             if isinstance(tool, AskHumanTool):

@@ -2,10 +2,13 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from selagent.events import Event
 from selagent.models.base import ToolSpec
+
+if TYPE_CHECKING:
+    from selagent.sessions.base import BaseSessionService
 
 
 def _no_emit(event: Event) -> None:
@@ -20,6 +23,9 @@ class ToolContext:
     `state` is the session's mutable key-value state, shared across turns.
     `emit(event)` publishes an Event to the run's stream (and the session's stored history).
     It is safe to call from sync tools, which run in a worker thread.
+
+    `_session_service` is a framework-internal field set by the Runner so that sub-agent
+    tools (AgentTool) can create child sessions.  Do not use it in application code.
     """
 
     state: dict[str, Any]
@@ -30,6 +36,7 @@ class ToolContext:
     tool_call_id: str = ""
     extras: dict[str, Any] = field(default_factory=dict)
     emit: Callable[[Event], None] = _no_emit
+    _session_service: "BaseSessionService | None" = field(default=None, repr=False)
 
 
 class BaseTool(ABC):

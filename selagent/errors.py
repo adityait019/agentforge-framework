@@ -57,3 +57,7 @@ class SessionConflictError(SessionError):
 
 class EmbeddingError(SelAgentError):
     """An embedding model failed, or returned something unusable."""
+
+
+class SubAgentError(SelAgentError):
+    """A sub-agent invoked by a workflow agent produced a fatal error event."""

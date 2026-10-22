@@ -2,6 +2,8 @@
 from selagent.agents.base import BaseAgent
 from selagent.agents.context import InvocationContext
 from selagent.agents.llm_agent import Agent
+from selagent.agents.sub import AgentTool, as_tool
+from selagent.agents.workflow import LoopAgent, ParallelAgent, RouterAgent, SequentialAgent
 from selagent.audit import AuditLog, AuditRecord, InMemoryAuditLog, redact
 from selagent.embeddings import BaseEmbedder, EmbeddingConfig, HashEmbedder
 from selagent.errors import (
@@ -14,6 +16,7 @@ from selagent.errors import (
     SessionConflictError,
     SessionError,
     SkillError,
+    SubAgentError,
     TaskTimeoutError,
     ToolDefinitionError,
     UnknownRequestError,
@@ -91,6 +94,10 @@ __all__ = [
     "auto_approve", "auto_deny", "console_approval", "task",
     "AgentIdentity", "AgentSpec", "Capabilities", "ConfigCheck", "PrimarySpecialization",
     "Specialization", "check_config", "load_spec",
+    # Phase 7: sub-agents and workflow agents
+    "AgentTool", "as_tool",
+    "LoopAgent", "ParallelAgent", "RouterAgent", "SequentialAgent", "SubAgentError",
+    # Core
     "Agent", "AgentRunError", "BaseAgent", "BaseLlm", "BaseSessionService", "BaseTool",
     "ConfigurationError", "Event", "EventKind", "FunctionTool", "InMemorySessionService",
     "InvocationContext", "LlmConfig", "LlmError", "Message", "MockLlm", "RunResult", "LlmSettings", "load_llm_config", "Runner",

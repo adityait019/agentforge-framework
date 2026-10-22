@@ -23,6 +23,8 @@ class EventKind(StrEnum):
     MEMORY_RECALLED = "memory_recalled"  # memories were looked up and shown to the model
     INTERRUPT = "interrupt"  # the run paused: humans must answer before it can continue
     ERROR = "error"  # the run failed; not part of the model-visible history
+    SUB_AGENT_CALL = "sub_agent_call"  # parent dispatched to a sub-agent (name, input)
+    SUB_AGENT_RESULT = "sub_agent_result"  # sub-agent returned (name, output, event count)
 
 
 class Event(BaseModel):
