@@ -1,6 +1,6 @@
 # selagent
 
-Small, async-first agent framework for Python 3.12+. **Status: Phases 1-5, 7 + human in the loop + skills + sub-agents & workflows** (core loop, tools, SEL metadata, tasks, HITL, skills, persistence & memory, multi-agent orchestration).
+Small, async-first agent framework for Python 3.12+. **Status: Phases 1-7 + human in the loop + skills + sub-agents & workflows + FastAPI server** (core loop, tools, SEL metadata, tasks, HITL, skills, persistence & memory, multi-agent orchestration, REST & WebSocket server).
 
 ```python
 from selagent import Agent, LlmConfig, tool
@@ -374,6 +374,43 @@ Run the self-contained offline demonstration:
 python examples/workflow_demo.py
 ```
 
+## The server (Phase 6)
+
+```bash
+pip install "selagent[server]"            # fastapi + uvicorn + websockets
+```
+```python
+from selagent.server import create_app, serve, ApiKeyAuth, ServerConfig
+
+app = create_app(runner, auth=ApiKeyAuth.from_env(), config=ServerConfig(rate_limit_per_minute=60),
+                 closers=[db.close])      # `auth` is REQUIRED: there is no open-by-default mode
+serve(app)                                # or: uvicorn mymodule:app   (listens on 127.0.0.1)
+
+# Opened your own Postgres/Redis connections first? Serve in the SAME event loop:
+#   async def main(): db = await PostgresDatabase.connect(dsn); ...; await serve_async(app)
+```
+`uvicorn.run` (what `serve` calls) starts a new event loop, and a database connection belongs to the loop that opened it,
+so use `serve_async` whenever you connect before serving. Try it: `python examples/dominos_server.py`.
+
+### Endpoints and capabilities
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/health`, `/ready` | Liveness and readiness probes (no auth required). |
+| `POST` | `/v1/sessions` | Create a user-scoped session. |
+| `GET` | `/v1/sessions` | List sessions owned by the authenticated principal. |
+| `GET` / `DELETE` | `/v1/sessions/{id}` | Retrieve or delete a session (404 for other users' sessions). |
+| `GET` | `/v1/sessions/{id}/events` | Paged event log for the session. |
+| `POST` | `/v1/sessions/{id}/messages` | Run a turn: JSON response or SSE stream (`Accept: text/event-stream`). |
+| `GET` | `/v1/sessions/{id}/pending` | List pending human approval or input requests. |
+| `POST` | `/v1/sessions/{id}/requests/{rid}` | Answer a pending approval or question. |
+| `POST` | `/v1/sessions/{id}/resume` | Batch resume paused runs with decisions / answers. |
+| `GET` | `/v1/approvals` | Approver inbox (requires `approver` role). |
+| `GET` / `POST` | `/v1/tasks`, `/v1/tasks/{name}` | List available tasks or trigger direct execution. |
+| `GET` / `POST` | `/v1/jobs`, `/v1/jobs/{id}/cancel` | Background job inspection and cancellation. |
+| `GET` | `/agent-card` | Serve SEL metadata card (authenticated or public). |
+| `WS` | `/v1/ws` | Full-duplex WebSocket for streaming turns, events, and approvals. |
+
 ## Try everything on Azure OpenAI: `examples/dominos_assistant.py`
 
 An interactive Domino's order assistant that uses every feature on your own deployment.
@@ -428,6 +465,9 @@ python examples/quickstart.py      # works offline with the built-in MockLlm
 | `ParallelAgent` | Concurrent fan-out: runs sub-agents in parallel, combines outputs with `merge_fn`. |
 | `LoopAgent` | Iterative refiner: repeats sub-agent until `stop_condition` met. |
 | `RouterAgent` | Intent triage: routes to specialist sub-agent based on intent. |
+| `create_app` / `serve` | FastAPI application factory and production uvicorn server runner. |
+| `ApiKeyAuth` | Token authentication mapping keys to Principals and roles (SHA-256 hashed). |
+| `ServerConfig` | Tunable runtime configuration for concurrency, rate limits, timeouts, and CORS. |
 
 ## Behaviour worth knowing
 - Tool failures (bad arguments, exceptions, timeouts, unknown tool) are sent back to the model as
@@ -437,5 +477,4 @@ python examples/quickstart.py      # works offline with the built-in MockLlm
 - One in-flight run per session.
 
 ## Not yet built (see plan)
-FastAPI REST + WebSocket (6),
 CLI + Docker scaffolding + tracing (8).
