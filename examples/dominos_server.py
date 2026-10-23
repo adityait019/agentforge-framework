@@ -23,10 +23,14 @@ import asyncio
 import os
 import sys
 
-# Allow running from repo root
+# Allow running from repo root or examples dir
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.dirname(__file__))
 
-from examples.dominos_assistant import build_agent  # type: ignore[import]
+try:
+    from examples.dominos_assistant import build_agent  # type: ignore[import]
+except ImportError:
+    from dominos_assistant import build_agent  # type: ignore[import]
 from selagent import Runner
 from selagent.server import ApiKeyAuth, ServerConfig, create_app, serve_async
 from selagent.sessions import InMemorySessionService
@@ -90,8 +94,12 @@ async def main() -> None:
     # Auth: read from env var, or use a demo key
     demo_key = "demo-key-for-local-dev-only"
     keys_env = os.environ.get("SELAGENT_API_KEYS", "")
+    active_key = demo_key
     if keys_env:
         auth = ApiKeyAuth.from_env()
+        first_entry = keys_env.split(";")[0].split(",")[0]
+        if "=" in first_entry:
+            active_key = first_entry.split("=")[0].strip()
     else:
         print("[warn] SELAGENT_API_KEYS not set; using demo key for local testing.")
         auth = ApiKeyAuth({demo_key: "alice:user,approver"})
@@ -107,7 +115,7 @@ async def main() -> None:
     app = create_app(runner, auth=auth, config=config)
 
     # Print usage
-    _print_curl(host, port, demo_key if not keys_env else "<your-api-key>")
+    _print_curl(host, port, active_key)
 
     print(f"  Starting server on http://{host}:{port} ...")
     print("  Press Ctrl+C to stop.\n")

@@ -75,24 +75,33 @@ class ApiKeyAuth(Authenticator):
 
     @classmethod
     def from_env(cls, env_var: str = "SELAGENT_API_KEYS") -> "ApiKeyAuth":
-        """Read comma-separated ``key=spec`` pairs from an environment variable.
+        """Read key=spec pairs from an environment variable.
+
+        Entries can be separated by semicolons or commas.
+        Roles within a spec may also be comma-separated (e.g. key=user:role1,role2).
 
         Example::
 
-            SELAGENT_API_KEYS=secretkey1=alice,secretkey2=bob:user:approver
+            SELAGENT_API_KEYS=secretkey1=alice,secretkey2=bob:user,approver
         """
         raw = os.environ.get(env_var, "")
         keys: dict[str, str] = {}
-        for part in raw.split(","):
+        parts = raw.split(";") if ";" in raw else raw.split(",")
+        current_k: str | None = None
+        for part in parts:
             part = part.strip()
             if not part:
                 continue
-            if "=" not in part:
+            if "=" in part:
+                k, v = part.split("=", 1)
+                current_k = k.strip()
+                keys[current_k] = v.strip()
+            elif current_k is not None:
+                keys[current_k] = f"{keys[current_k]},{part}"
+            else:
                 raise ValueError(
                     f"Bad entry in {env_var}: {part!r}. Expected format: key=user_id or key=user_id:role1,role2"
                 )
-            k, v = part.split("=", 1)
-            keys[k.strip()] = v.strip()
         return cls(keys)
 
     def add_key(self, raw_key: str, spec: str) -> None:

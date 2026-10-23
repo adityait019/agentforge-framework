@@ -123,7 +123,7 @@ def reset_store() -> None:
 
 
 @tool
-def get_order_status(order_id: str, ctx: ToolContext) -> dict:
+def get_order_status(order_id: str, ctx: ToolContext) -> dict[str, Any]:
     """Look up the status of an order.
 
     Args:
@@ -137,7 +137,7 @@ def get_order_status(order_id: str, ctx: ToolContext) -> dict:
 
 
 @task(idempotent=True, retries=2, retry_delay_sec=0.3)  # safe to retry, so it is retried
-async def get_menu(category: str = "all") -> dict:
+async def get_menu(category: str = "all") -> dict[str, Any]:
     """Get today's menu, optionally for one category: pizza, sides, desserts or drinks.
 
     Args:
@@ -156,7 +156,7 @@ async def get_menu(category: str = "all") -> dict:
 
 
 @tool
-def refund_order(order_id: str, amount: float) -> dict:
+def refund_order(order_id: str, amount: float) -> dict[str, Any]:
     """Refund part or all of an order to the customer's original payment method.
 
     Args:
@@ -180,7 +180,7 @@ def approval_policy(tool_name: str, arguments: dict[str, Any], ctx: ToolContext)
 
 
 @task(requires_human_approval=True)  # always needs a human, whatever the arguments
-def cancel_order(order_id: str, reason: str) -> dict:
+def cancel_order(order_id: str, reason: str) -> dict[str, Any]:
     """Cancel an order that has not been dispatched yet.
 
     Args:
@@ -197,7 +197,7 @@ def cancel_order(order_id: str, reason: str) -> dict:
 
 
 @task(estimated_duration_sec=120, idempotent=True)  # > 60 s, so it runs as a background job
-async def generate_sales_report(day: str) -> dict:
+async def generate_sales_report(day: str) -> dict[str, Any]:
     """Build the store's sales report for one day. Slow: runs in the background.
 
     Args:
@@ -415,6 +415,15 @@ def build_bot(mode: str = "wait", llm: Any = None, *, storage: Storage | None = 
     runner = Runner(agent, app_name=APP_NAME, session_service=storage.sessions,
                     audit_log=storage.audit, validate_config=True)
     return Bot(agent, runner, storage.sessions, mode, approvals, questions, storage)
+
+
+def build_agent(mode: str = "pause", llm: Any = None, *, storage: Storage | None = None) -> Agent:
+    """Build and return Eva as a standalone Agent instance.
+
+    Default mode is 'pause' which pauses for human approval or questions,
+    making it suitable for REST and WebSocket servers.
+    """
+    return build_bot(mode=mode, llm=llm, storage=storage).agent
 
 
 # ----------------------------------------------------------------------------------------------
