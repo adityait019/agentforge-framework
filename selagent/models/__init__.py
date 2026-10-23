@@ -8,11 +8,13 @@ from selagent.models.base import (
     Usage,
 )
 from selagent.models.config import LlmConfig, register_provider
+from selagent.models.custom_adapter import CustomLlm
 from selagent.models.mock import MockLlm, tool_call, tool_calls
-from selagent.models.settings import LlmSettings,load_llm_config
+from selagent.models.settings import LlmSettings, load_llm_config
 
 __all__ = [
     "BaseLlm",
+    "CustomLlm",
     "LlmConfig",
     "LlmRequest",
     "LlmResponse",

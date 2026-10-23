@@ -99,15 +99,13 @@ class LiteLlm(BaseLlm):
         self.config = config
         self.model_name = config.model
         self._api_key = api_key
-        if completion_fn is None:
-            try:
-                import litellm
-            except ImportError as exc:
-                raise ConfigurationError(
-                    "The 'litellm' package is required: pip install 'selagent[litellm]'"
-                ) from exc
-            completion_fn = litellm.acompletion
         self._completion = completion_fn
+        if completion_fn is None:
+            from selagent.models.custom_adapter import CustomLlm
+            backend = "azure" if "azure" in config.model.lower() or config.extra.get("api_version") else "openai"
+            self._custom: CustomLlm | None = CustomLlm(config, backend=backend, api_key=api_key or "")
+        else:
+            self._custom = None
 
     async def generate(self, request: LlmRequest) -> LlmResponse:
         cfg = self.config
@@ -137,6 +135,9 @@ class LiteLlm(BaseLlm):
                 }
                 for t in request.tools
             ]
+        if self._completion is None:
+            assert self._custom is not None
+            return await self._custom.generate(request)
         try:
             raw = await self._completion(**kwargs)
         except Exception as exc:

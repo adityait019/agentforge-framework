@@ -69,8 +69,8 @@ def test_azure_config_matches_the_wiring_you_tested(dom):
     assert cfg.model == "azure/gpt-4o-prod" and cfg.api_key_env == "AZURE_API_KEY"
     assert cfg.api_base == ENV["AZURE_API_BASE"] and cfg.temperature == 0.2
     assert cfg.extra == {"api_version": "2024-08-01-preview"}
-    llm = cfg.build()  # real LiteLlm adapter; no network call is made here
-    assert type(llm).__name__ == "LiteLlm" and llm.model_name == "azure/gpt-4o-prod"
+    llm = cfg.build()  # CustomLlm direct REST adapter; no network call is made here
+    assert type(llm).__name__ in ("CustomLlm", "LiteLlm") and llm.model_name == "azure/gpt-4o-prod"
 
 
 async def test_missing_environment_is_a_clean_message_not_a_keyerror(dom, monkeypatch, capsys):

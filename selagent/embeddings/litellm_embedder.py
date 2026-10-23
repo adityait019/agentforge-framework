@@ -34,17 +34,18 @@ class LiteLlmEmbedder(BaseEmbedder):
         self._timeout = timeout_sec
         self._dimensions = dimensions
         self._extra = extra or {}
+        self._embed_fn = embed_fn
+
+    async def _embed(self, texts: list[str]) -> list[list[float]]:
+        embed_fn = self._embed_fn
         if embed_fn is None:
             try:
                 import litellm
+                embed_fn = litellm.aembedding
             except ImportError as exc:
                 raise ConfigurationError(
                     "The 'litellm' package is required: pip install 'selagent[litellm]'"
                 ) from exc
-            embed_fn = litellm.aembedding
-        self._embed_fn = embed_fn
-
-    async def _embed(self, texts: list[str]) -> list[list[float]]:
         kwargs: dict[str, Any] = {
             "model": self.model_name, "input": texts, "timeout": self._timeout, **self._extra,
         }

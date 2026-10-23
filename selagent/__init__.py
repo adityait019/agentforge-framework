@@ -38,6 +38,7 @@ from selagent.hitl import (
 from selagent.memory import BaseMemory, InMemoryMemory, MemoryRecord
 from selagent.models import (
     BaseLlm,
+    CustomLlm,
     LlmConfig,
     Message,
     MockLlm,
@@ -45,7 +46,7 @@ from selagent.models import (
     tool_call,
     tool_calls,
     LlmSettings,
-    load_llm_config
+    load_llm_config,
 )
 from selagent.runner import Runner, RunResult
 from selagent.sessions import BaseSessionService, InMemorySessionService, Session, SessionSummary
@@ -79,7 +80,7 @@ from selagent.tasks import (
 )
 from selagent.tools import BaseTool, FunctionTool, ToolContext, tool
 
-__version__ = "0.7.1"
+__version__ = "0.7.2"
     
 __all__ = [
     "AuditLog", "AuditRecord", "BaseEmbedder", "BaseMemory", "EmbeddingConfig", "EmbeddingError",
@@ -99,7 +100,7 @@ __all__ = [
     "LoopAgent", "ParallelAgent", "RouterAgent", "SequentialAgent", "SubAgentError",
     # Core
     "Agent", "AgentRunError", "BaseAgent", "BaseLlm", "BaseSessionService", "BaseTool",
-    "ConfigurationError", "Event", "EventKind", "FunctionTool", "InMemorySessionService",
+    "ConfigurationError", "CustomLlm", "Event", "EventKind", "FunctionTool", "InMemorySessionService",
     "InvocationContext", "LlmConfig", "LlmError", "Message", "MockLlm", "RunResult", "LlmSettings", "load_llm_config", "Runner",
     "SelAgentError", "Session", "SessionError", "ToolContext", "ToolDefinitionError",
     "register_provider", "tool", "tool_call", "tool_calls",

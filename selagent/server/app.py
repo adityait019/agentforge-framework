@@ -102,7 +102,7 @@ def create_app(
     app = FastAPI(
         title=f"selagent — {runner.agent.name}",
         description="selagent REST + WebSocket API (Phase 6)",
-        version="0.7.0",
+        version="0.7.2",
         lifespan=lifespan,
     )
 

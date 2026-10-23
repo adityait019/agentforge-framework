@@ -250,6 +250,7 @@ def startup_problems(environ: dict[str, str] | None = None) -> list[str]:
 
 def azure_llm_config() -> LlmConfig:
     return LlmConfig(
+        provider="custom_azure",
         model=f"azure/{os.environ['DEPLOYMENT_NAME']}",
         api_key_env="AZURE_API_KEY",  # the NAME of the variable; the key itself is never stored
         api_base=os.environ["AZURE_API_BASE"],

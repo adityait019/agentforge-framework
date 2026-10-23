@@ -18,7 +18,7 @@ class LlmConfig(BaseModel):
     """
 
     model: str = Field(min_length=1)
-    provider: str = "litellm"
+    provider: str = "custom_azure"
     api_key_env: str | None = Field(
         default=None, description="NAME of the env var holding the API key (not the key)."
     )
@@ -42,6 +42,13 @@ class LlmConfig(BaseModel):
         return key
 
     def build(self) -> BaseLlm:
+        # Ensure native custom providers are registered
+        if self.provider not in _PROVIDERS:
+            try:
+                from selagent.models.custom_adapter import register_custom_providers
+                register_custom_providers()
+            except ImportError:
+                pass
         factory = _PROVIDERS.get(self.provider)
         if factory is None:
             known = ", ".join(sorted(_PROVIDERS)) or "(none)"
@@ -62,9 +69,3 @@ def register_provider(name: str) -> Callable[[ProviderFactory], ProviderFactory]
 
     return deco
 
-
-@register_provider("litellm")
-def _litellm_factory(config: LlmConfig) -> BaseLlm:
-    from selagent.models.litellm_adapter import LiteLlm  # lazy: litellm is optional
-
-    return LiteLlm(config, api_key=config.resolve_api_key())

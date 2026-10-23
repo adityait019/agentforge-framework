@@ -416,7 +416,7 @@ so use `serve_async` whenever you connect before serving. Try it: `python exampl
 An interactive Domino's order assistant that uses every feature on your own deployment.
 
 ```bash
-pip install -e ".[examples]"          # litellm + python-dotenv
+pip install -e ".[examples]"          # python-dotenv + storage connectors
 # .env (or real environment variables):
 #   DEPLOYMENT_NAME=...  AZURE_API_KEY=...  AZURE_API_BASE=https://<resource>.openai.azure.com/  AZURE_API_VERSION=...
 python examples/dominos_assistant.py                 # approvals and questions are asked inline
@@ -444,7 +444,7 @@ You play customer, manager and the person Eva questions; in a real system those 
 ## Install / develop
 ```bash
 python3.12 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev,litellm]"
+pip install -e ".[dev]"
 pytest && ruff check . && mypy selagent
 python examples/quickstart.py      # works offline with the built-in MockLlm
 ```
@@ -452,7 +452,9 @@ python examples/quickstart.py      # works offline with the built-in MockLlm
 ## Concepts
 | Piece | What it does |
 |---|---|
-| `LlmConfig` | Model settings. Holds the *name* of the API-key env var, never the key. Built lazily. |
+| `LlmConfig` | Declarative model settings. Holds the *name* of the API-key env var, never the key. Built lazily. |
+| `LlmSettings` | Native environment / `.env` settings for Azure OpenAI or Gemini direct execution. |
+| `CustomLlm` | Provider-neutral direct HTTP adapter for Azure OpenAI, Gemini, or OpenAI without external wrapper dependencies. |
 | `BaseLlm` | Implement `generate()` for a new provider; register with `@register_provider("name")`. |
 | `Agent` | model + instruction + tools. Loop: call model -> run requested tools (concurrently) -> repeat. |
 | `@tool` / `FunctionTool` | Function -> tool. JSON schema from type hints, param docs from `Args:`. Sync or async. Add a `ctx: ToolContext` param for session state. |

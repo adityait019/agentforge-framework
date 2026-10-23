@@ -197,27 +197,53 @@ def _from_gemini_response(raw: Any) -> LlmResponse:
 
 
 class CustomLlm(BaseLlm):
-    """Provider-neutral direct REST adapter for Azure OpenAI Chat Completions or Gemini."""
+    """Provider-neutral direct REST adapter for Azure OpenAI Chat Completions, Gemini, or OpenAI."""
 
     def __init__(
         self,
         config: LlmConfig,
         *,
-        backend: str,
-        api_key: str,
+        backend: str = "azure",
+        api_key: str | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
+        completion_fn: Any = None,
     ) -> None:
-        if backend not in {"azure", "gemini"}:
+        normalized_backend = backend.removeprefix("custom_")
+        if normalized_backend not in {"azure", "gemini", "openai"}:
             raise ConfigurationError(f"Unsupported custom LLM backend: {backend!r}")
-        if not api_key:
-            raise ConfigurationError(f"An API key is required for the {backend} provider.")
+        if not api_key and completion_fn is None:
+            # Only warn or allow if a completion_fn is provided for testing
+            pass
         self.config = config
         self.model_name = config.model
-        self.backend = backend
-        self._api_key = api_key
+        self.backend = normalized_backend
+        self._api_key = api_key or ""
         self._transport = transport
+        self._completion_fn = completion_fn
 
     async def generate(self, request: LlmRequest) -> LlmResponse:
+        if self._completion_fn is not None:
+            import inspect
+            try:
+                payload = self._azure_payload(request)
+                payload["model"] = self.model_name
+                payload["api_key"] = self._api_key
+                payload["timeout"] = self.config.timeout_sec
+                res = self._completion_fn(**payload)
+                if inspect.isawaitable(res):
+                    res = await res
+                if isinstance(res, LlmResponse):
+                    return res
+                return _from_openai_response(res)
+            except TypeError:
+                res = self._completion_fn(request)
+                if inspect.isawaitable(res):
+                    res = await res
+                return res if isinstance(res, LlmResponse) else _from_openai_response(res)
+
+        if not self._api_key:
+            raise ConfigurationError(f"An API key is required for the {self.backend} provider.")
+
         try:
             async with httpx.AsyncClient(
                 timeout=self.config.timeout_sec or 60.0,
@@ -228,6 +254,14 @@ class CustomLlm(BaseLlm):
                         self._azure_url(),
                         headers={"api-key": self._api_key, "Content-Type": "application/json"},
                         json=self._azure_payload(request),
+                    )
+                    response.raise_for_status()
+                    return _from_openai_response(response.json())
+                elif self.backend == "openai":
+                    response = await client.post(
+                        self._openai_url(),
+                        headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"},
+                        json=self._openai_payload(request),
                     )
                     response.raise_for_status()
                     return _from_openai_response(response.json())
@@ -259,7 +293,8 @@ class CustomLlm(BaseLlm):
         api_version = self.config.extra.get("api_version")
         if not api_version:
             raise ConfigurationError("extra['api_version'] is required for custom_azure.")
-        deployment = quote(self.config.model, safe="")
+        deployment_name = self.config.model.removeprefix("azure/")
+        deployment = quote(deployment_name, safe="")
         return f"{endpoint}/openai/deployments/{deployment}/chat/completions?api-version={quote(str(api_version), safe='')}"
 
     def _azure_payload(self, request: LlmRequest) -> dict[str, Any]:
@@ -285,9 +320,20 @@ class CustomLlm(BaseLlm):
             ]
         return payload
 
+    def _openai_url(self) -> str:
+        base = (self.config.api_base or "https://api.openai.com/v1").rstrip("/")
+        return f"{base}/chat/completions"
+
+    def _openai_payload(self, request: LlmRequest) -> dict[str, Any]:
+        payload = self._azure_payload(request)
+        model_name = self.config.model.removeprefix("openai/")
+        payload["model"] = model_name
+        return payload
+
     def _gemini_url(self) -> str:
         base = (self.config.api_base or _DEFAULT_GEMINI_BASE).rstrip("/")
-        return f"{base}/models/{quote(self.config.model, safe='')}:generateContent"
+        model_name = self.config.model.removeprefix("gemini/")
+        return f"{base}/models/{quote(model_name, safe='')}:generateContent"
 
     def _gemini_payload(self, request: LlmRequest) -> dict[str, Any]:
         system_instruction, contents = _gemini_contents(request.messages)
@@ -320,21 +366,50 @@ class CustomLlm(BaseLlm):
         return payload
 
 
+# Public helpers
+from_openai_response = _from_openai_response
+to_openai_messages = _openai_messages
+
+
 def register_custom_providers() -> None:
-    """Register SELAgent's native ``custom_azure`` and ``custom_gemini`` providers.
+    """Register SELAgent's native direct providers.
 
     Factories are stateless: credentials are resolved at build time through SELAgent's
     ``api_key_env`` secret lookup. This keeps multiple settings/configurations isolated.
     """
     @register_provider("custom_azure")
+    @register_provider("azure")
     def _azure_factory(config: LlmConfig) -> BaseLlm:
         return CustomLlm(config, backend="azure", api_key=config.resolve_api_key() or "")
 
     @register_provider("custom_gemini")
+    @register_provider("gemini")
     def _gemini_factory(config: LlmConfig) -> BaseLlm:
         return CustomLlm(config, backend="gemini", api_key=config.resolve_api_key() or "")
 
+    @register_provider("custom_openai")
+    @register_provider("openai")
+    def _openai_factory(config: LlmConfig) -> BaseLlm:
+        return CustomLlm(config, backend="openai", api_key=config.resolve_api_key() or "")
 
-# Make provider names available as soon as this module is imported. No network call or
-# optional LiteLLM import occurs during registration.
+    @register_provider("custom")
+    @register_provider("custom_adapter")
+    @register_provider("litellm")
+    def _custom_factory(config: LlmConfig) -> BaseLlm:
+        backend = config.extra.get("backend")
+        if not backend:
+            lower = config.model.lower()
+            if "azure" in lower or config.extra.get("api_version") or "openai.azure.com" in (config.api_base or ""):
+                backend = "azure"
+            elif "gemini" in lower:
+                backend = "gemini"
+            elif "openai" in lower or "gpt" in lower:
+                backend = "openai"
+            else:
+                backend = "azure"
+        return CustomLlm(config, backend=backend, api_key=config.resolve_api_key() or "")
+
+
+# Make provider names available as soon as this module is imported.
 register_custom_providers()
+
