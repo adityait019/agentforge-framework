@@ -455,7 +455,8 @@ class RouterAgent(BaseAgent):
                 return
         else:
             chosen_name = (response.message.content or "").strip()
-            chosen = self._agents.get(chosen_name, self._default)
+            cleaned_name = chosen_name.strip("`'\"* \t\n\r.")
+            chosen = self._agents.get(chosen_name) or self._agents.get(cleaned_name, self._default)
             if chosen is None:
                 yield Event(
                     author=self.name, kind=EventKind.ERROR,

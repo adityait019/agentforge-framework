@@ -25,7 +25,7 @@ PLANNER_INSTRUCTION = (
 def create_planner_agent(config: WorkflowConfig | None = None) -> Agent:
     """Instantiate and return configured PlannerAgent."""
     cfg = config or WorkflowConfig()
-    model = get_agent_model()
+    model = get_agent_model("planner", cfg)
 
     spec = AgentSpec(
         identity=AgentIdentity(

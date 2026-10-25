@@ -203,7 +203,7 @@ def create_hybrid_hitl_assistant(
     general_talk = create_general_talk_agent(cfg)
     hybrid_workflow = HybridTaskWorkflow(config=cfg, approval_agent=approver)
 
-    router_model = get_agent_model()
+    router_model = get_agent_model("router", cfg)
 
     return RouterAgent(
         name="AssistantRouter",

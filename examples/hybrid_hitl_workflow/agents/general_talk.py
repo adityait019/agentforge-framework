@@ -28,7 +28,7 @@ GENERAL_TALK_INSTRUCTION = (
 def create_general_talk_agent(config: WorkflowConfig | None = None) -> Agent:
     """Instantiate and return configured GeneralTalkAgent."""
     cfg = config or WorkflowConfig()
-    model = get_agent_model()
+    model = get_agent_model("general_talk", cfg)
 
     spec = AgentSpec(
         identity=AgentIdentity(

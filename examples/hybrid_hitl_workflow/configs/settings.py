@@ -21,7 +21,7 @@ class HITLMode(str, Enum):
 @dataclass
 class WorkflowConfig:
     """Configuration options for hybrid HITL workflows."""
-    provider: str = "mock"  # "mock", "openai", "azure", "anthropic", "ollama"
+    provider: str = "framework"  # "framework" (uses selagent framework model config), "azure", "openai", "mock", etc.
     model_name: str = "gpt-4o-mini"
     hitl_mode: HITLMode = HITLMode.CONSOLE
     max_loop_iterations: int = 4
@@ -30,9 +30,9 @@ class WorkflowConfig:
 
     @classmethod
     def from_env(cls) -> WorkflowConfig:
-        """Create config from environment variables, falling back to mock LLM."""
-        provider = os.getenv("SELAGENT_PROVIDER", "mock").lower()
-        model_name = os.getenv("SELAGENT_MODEL", "gpt-4o-mini")
+        """Create config from environment variables, using framework model config or falling back to mock LLM."""
+        provider = os.getenv("SELAGENT_PROVIDER", "framework").lower()
+        model_name = os.getenv("SELAGENT_MODEL") or os.getenv("DEPLOYMENT_NAME") or "gpt-4o-mini"
         mode_str = os.getenv("SELAGENT_HITL_MODE", "console").lower()
         try:
             hitl_mode = HITLMode(mode_str)
@@ -197,13 +197,58 @@ class SmartAgentMockLlm(BaseLlm):
         return f"[{self.agent_role.upper()}] Processed request: {prompt[:120]}"
 
 
-def get_agent_model() -> BaseLlm | LlmConfig:
-    """Return configured model or context-aware mock for the given agent role."""
-    return LlmConfig(
-        provider="custom_azure",
-        model=f"azure/{os.environ['DEPLOYMENT_NAME']}",
-        api_key_env="AZURE_API_KEY",  # the NAME of the variable; the key itself is never stored
-        api_base=os.environ["AZURE_API_BASE"],
-        temperature=0.2,
-        extra={"api_version": os.environ["AZURE_API_VERSION"]},
+def get_agent_model(*args: Any, **kwargs: Any) -> BaseLlm | LlmConfig:
+    """Return configured model from selagent-framework or context-aware mock for the given agent role."""
+    role = "general_talk"
+    cfg = None
+    for a in args:
+        if isinstance(a, str):
+            role = a
+        elif isinstance(a, WorkflowConfig):
+            cfg = a
+    if "role" in kwargs:
+        role = kwargs["role"]
+    if "config" in kwargs and isinstance(kwargs["config"], WorkflowConfig):
+        cfg = kwargs["config"]
+
+    # Check if mock is explicitly requested via environment variable or config
+    force_mock = os.getenv("SELAGENT_PROVIDER", "").lower() == "mock" or (
+        cfg is not None and getattr(cfg, "provider", "").lower() == "mock"
     )
+
+    if not force_mock:
+        # If a custom third-party provider is explicitly set (e.g., openai, ollama)
+        if cfg and cfg.provider.lower() not in ("framework", "auto", "azure", "gemini", ""):
+            model_name = cfg.model_name or os.getenv("SELAGENT_MODEL", "gpt-4o-mini")
+            return LlmConfig(
+                provider=cfg.provider,
+                model=model_name,
+                temperature=cfg.temperature,
+            )
+
+        # 1. Primary: Use selagent-framework's native load_llm_config
+        try:
+            from selagent.models.settings import load_llm_config
+            llm_cfg = load_llm_config(purpose="chat")
+            if cfg and cfg.temperature is not None:
+                llm_cfg = llm_cfg.model_copy(update={"temperature": cfg.temperature})
+            return llm_cfg
+        except Exception:
+            pass
+
+        # 2. Direct fallback using environment variables if load_llm_config encountered an issue
+        deployment = os.getenv("DEPLOYMENT_NAME") or os.getenv("AZURE_OPENAI_DEPLOYMENT")
+        api_base = os.getenv("AZURE_API_BASE") or os.getenv("AZURE_OPENAI_ENDPOINT")
+        if deployment and api_base:
+            api_key_env = "AZURE_API_KEY" if os.getenv("AZURE_API_KEY") else "AZURE_OPENAI_API_KEY"
+            api_version = os.getenv("AZURE_API_VERSION") or os.getenv("AZURE_OPENAI_API_VERSION", "2024-08-01-preview")
+            return LlmConfig(
+                provider="custom_azure",
+                model=f"azure/{deployment}" if not deployment.startswith("azure/") else deployment,
+                api_key_env=api_key_env,
+                api_base=api_base.rstrip("/"),
+                temperature=cfg.temperature if cfg else 0.2,
+                extra={"api_version": api_version},
+            )
+
+    return SmartAgentMockLlm(agent_role=role)

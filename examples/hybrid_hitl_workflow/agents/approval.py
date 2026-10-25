@@ -125,19 +125,33 @@ class ApprovalAgent(BaseAgent):
             )
 
         if self.config.hitl_mode == HITLMode.BROKER:
-            # Async broker mode for external UI integration
+            # Async broker mode for external UI and REST API integration
             req = ApprovalRequest(
                 tool=f"checkpoint_{step_name}",
                 description=f"Review output from {step_name}",
-                arguments={"output": output_text[:300], "iteration": iteration},
+                arguments={
+                    "step_name": step_name,
+                    "output": output_text,
+                    "iteration": iteration,
+                    "suggested_next_agent": suggested_agent,
+                    "reason": reason,
+                },
                 agent=self.name,
                 user_id="operator",
                 session_id="hitl-session",
                 tool_call_id=f"chk_{step_name}_{iteration}",
             )
             decision: ApprovalDecision = await self.broker._wait(req.id, req)
-            action = ApprovalAction.APPROVE if decision.approved else ApprovalAction.REJECT
-            fb = decision.reason or ""
+            if decision.edited_arguments and decision.edited_arguments.get("action") == "modify":
+                action = ApprovalAction.MODIFY
+                fb = str(decision.edited_arguments.get("feedback") or decision.reason or "")
+            elif decision.approved:
+                action = ApprovalAction.APPROVE
+                fb = decision.reason or ""
+            else:
+                action = ApprovalAction.REJECT
+                fb = decision.reason or "Rejected by operator"
+
             return CheckpointDecision(
                 action=action,
                 feedback=fb,

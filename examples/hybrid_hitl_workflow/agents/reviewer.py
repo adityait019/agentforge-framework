@@ -25,7 +25,7 @@ REVIEWER_INSTRUCTION = (
 def create_reviewer_agent(config: WorkflowConfig | None = None) -> Agent:
     """Instantiate and return configured ReviewerAgent."""
     cfg = config or WorkflowConfig()
-    model = get_agent_model()
+    model = get_agent_model("reviewer", cfg)
 
     spec = AgentSpec(
         identity=AgentIdentity(

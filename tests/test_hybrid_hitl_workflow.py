@@ -39,6 +39,11 @@ from examples.hybrid_hitl_workflow.workflows.sequential_pipeline import (
 )
 
 
+@pytest.fixture(autouse=True)
+def force_mock_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SELAGENT_PROVIDER", "mock")
+
+
 @pytest.fixture
 def scripted_config() -> WorkflowConfig:
     return WorkflowConfig(
@@ -166,3 +171,46 @@ async def test_hybrid_task_workflow_end_to_end(scripted_config: WorkflowConfig) 
     assert "Executive Brief" in result.text
     assert "Verification & Audit Trail" in result.text
     assert "Certified for Enterprise Production Release" in result.text
+
+
+@pytest.mark.asyncio
+async def test_fastapi_endpoints() -> None:
+    """Verify FastAPI backend endpoints for health, direct chat, workflow start and status."""
+    import httpx
+    from examples.hybrid_hitl_workflow.server import app
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        # 1. Health check
+        res = await client.get("/api/health")
+        assert res.status_code == 200
+        assert res.json()["status"] == "ok"
+
+        # 2. Direct chat
+        res = await client.post("/api/chat", json={"message": "Hello!", "user_id": "test_u"})
+        assert res.status_code == 200
+        assert "reply" in res.json()
+
+        # 3. Start workflow
+        res = await client.post("/api/workflow/start", json={
+            "prompt": "Analyze enterprise architecture",
+            "mode": "chat",
+            "user_id": "test_u",
+        })
+        assert res.status_code == 200
+        data = res.json()
+        assert "session_id" in data
+        assert data["mode"] == "chat"
+
+        # 4. Status
+        sid = data["session_id"]
+        status_res = await client.get(f"/api/workflow/status/{sid}")
+        assert status_res.status_code == 200
+        assert "status" in status_res.json()
+
+
+def test_gradio_ui_build() -> None:
+    """Verify Gradio application builds cleanly without runtime syntax or layout errors."""
+    from examples.hybrid_hitl_workflow.ui import build_gradio_ui
+    blocks = build_gradio_ui()
+    assert blocks is not None
+    assert blocks.title == "SelAgent Hybrid HITL Multi-Agent Studio"

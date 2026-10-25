@@ -25,7 +25,7 @@ WRITER_INSTRUCTION = (
 def create_writer_agent(config: WorkflowConfig | None = None) -> Agent:
     """Instantiate and return configured WriterAgent."""
     cfg = config or WorkflowConfig()
-    model = get_agent_model()
+    model = get_agent_model("writer", cfg)
 
     spec = AgentSpec(
         identity=AgentIdentity(

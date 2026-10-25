@@ -67,7 +67,7 @@ flowchart TD
 | **Dynamic Next Selection** | `ApprovalAgent.suggest_next_agent()` | Policy-driven agent recommendation engine that suggests the next best specialist and rationale after each approval step. |
 | **Session Isolation** | `_run_child` & `InMemorySessionService` | Sub-agents execute inside isolated child session namespaces (`{parent_id}:child:{agent}:{step}`), preventing context pollution. |
 | **Audit Trails** | `EventKind.SUB_AGENT_CALL / RESULT` | Comprehensive event stream tracking every tool call, sub-agent invocation, and human decision. |
-| **Zero-Setup Offline Execution** | `SmartAgentMockLlm` | Realistic, contextual mock models provide immediate execution without requiring external API keys. |
+| **Framework LLM & Mock Fallback** | `load_llm_config` & `SmartAgentMockLlm` | Automatically uses native selagent model configuration from environment / `.env` (Azure OpenAI, Gemini, etc.), with optional offline mock. |
 
 ---
 
@@ -151,6 +151,45 @@ python examples/hybrid_hitl_workflow/main.py --provider openai --model gpt-4o-mi
 # Ollama (Local)
 python examples/hybrid_hitl_workflow/main.py --provider ollama --model llama3.2
 ```
+
+---
+
+## 🖥️ Web UI (Gradio) & REST Endpoints (FastAPI)
+
+### 1. Launch Gradio Studio
+
+Launch the interactive web console with real-time HITL review cards:
+
+```bash
+python examples/hybrid_hitl_workflow/ui.py
+# Or via main.py:
+python examples/hybrid_hitl_workflow/main.py --mode ui
+```
+Open **[http://localhost:7860](http://localhost:7860)** in your browser.
+
+### 2. Launch FastAPI Server + Gradio (All-in-One)
+
+Launch the FastAPI backend serving both REST endpoints and the Gradio UI:
+
+```bash
+python examples/hybrid_hitl_workflow/server.py
+# Or via main.py:
+python examples/hybrid_hitl_workflow/main.py --mode server
+```
+
+- **Interactive Gradio Studio**: [http://localhost:8000/](http://localhost:8000/)
+- **Interactive OpenAPI / Swagger Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
+
+### 3. REST API Endpoints Overview
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/workflow/start` | Start an async workflow execution (`prompt`, `mode: hybrid \| parallel \| loop \| sequential \| chat`) |
+| `GET` | `/api/workflow/status/{session_id}` | Poll execution status and check if waiting at a HITL checkpoint |
+| `POST` | `/api/workflow/decision/{session_id}` | Submit operator decision (`action: approve \| modify \| reject`, `feedback`) |
+| `GET` | `/api/workflow/events/{session_id}` | Fetch full audit event trace and sub-agent call metrics |
+| `POST` | `/api/chat` | Synchronous direct Q&A / small-talk endpoint |
+| `GET` | `/api/health` | Healthcheck endpoint |
 
 ---
 

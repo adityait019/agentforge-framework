@@ -40,7 +40,7 @@ TECH_RESEARCH_INSTRUCTION = (
 def create_research_agent(config: WorkflowConfig | None = None) -> Agent:
     """Create a unified research agent."""
     cfg = config or WorkflowConfig()
-    model = get_agent_model()
+    model = get_agent_model("market_research", cfg)
     return Agent(
         model=model,
         name="ResearchAgent",
@@ -52,7 +52,7 @@ def create_research_agent(config: WorkflowConfig | None = None) -> Agent:
 def create_market_research_agent(config: WorkflowConfig | None = None) -> Agent:
     """Create Agent A: Market Research Specialist for parallel workflows."""
     cfg = config or WorkflowConfig()
-    model = get_agent_model()
+    model = get_agent_model("market_research", cfg)
 
     spec = AgentSpec(
         identity=AgentIdentity(
@@ -82,7 +82,7 @@ def create_market_research_agent(config: WorkflowConfig | None = None) -> Agent:
 def create_tech_research_agent(config: WorkflowConfig | None = None) -> Agent:
     """Create Agent B: Technical Research Specialist for parallel workflows."""
     cfg = config or WorkflowConfig()
-    model = get_agent_model()
+    model = get_agent_model("tech_research", cfg)
 
     spec = AgentSpec(
         identity=AgentIdentity(

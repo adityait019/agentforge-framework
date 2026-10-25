@@ -197,25 +197,25 @@ def main() -> None:
     )
     parser.add_argument(
         "--mode",
-        choices=["interactive", "demo", "sequential", "parallel", "loop", "hybrid"],
+        choices=["interactive", "demo", "sequential", "parallel", "loop", "hybrid", "ui", "server"],
         default="interactive",
-        help="Workflow execution mode (default: interactive)",
+        help="Workflow execution mode (default: interactive). Use 'ui' for Gradio or 'server' for FastAPI.",
     )
     parser.add_argument(
         "--hitl",
-        choices=["console", "scripted"],
+        choices=["console", "scripted", "broker"],
         default=None,
         help="HITL checkpoint mode (defaults to scripted for demo, console for interactive)",
     )
     parser.add_argument(
         "--provider",
-        default="mock",
-        help="LLM provider: 'mock' (default, offline), 'openai', 'ollama', etc.",
+        default="framework",
+        help="LLM provider: 'framework' (default, uses selagent model configuration), 'mock' (offline), 'azure', etc.",
     )
     parser.add_argument(
         "--model",
-        default="gpt-4o-mini",
-        help="Model identifier",
+        default="",
+        help="Model identifier (optional, defaults to framework settings)",
     )
     parser.add_argument(
         "--prompt",
@@ -225,15 +225,31 @@ def main() -> None:
 
     args = parser.parse_args()
 
+    if args.mode == "ui":
+        from examples.hybrid_hitl_workflow.ui import build_gradio_ui
+        print("\n[*] Starting Gradio Multi-Agent HITL Studio at http://localhost:7860\n")
+        app_ui = build_gradio_ui()
+        app_ui.launch(server_name="0.0.0.0", server_port=7860, share=False)
+        return
+
+    if args.mode == "server":
+        import uvicorn
+        from examples.hybrid_hitl_workflow.server import app, setup_gradio_ui
+        setup_gradio_ui()
+        print("\n[*] Starting FastAPI Backend & Gradio Studio at http://localhost:8000")
+        print("[*] OpenAPI Swagger Docs available at http://localhost:8000/docs\n")
+        uvicorn.run(app, host="0.0.0.0", port=8000)
+        return
+
     hitl_mode = HITLMode(args.hitl) if args.hitl else (
         HITLMode.SCRIPTED if args.mode == "demo" else HITLMode.CONSOLE
     )
 
-    config = WorkflowConfig(
-        provider=args.provider,
-        model_name=args.model,
-        hitl_mode=hitl_mode,
-    )
+    config = WorkflowConfig.from_env()
+    config.provider = args.provider
+    if args.model:
+        config.model_name = args.model
+    config.hitl_mode = hitl_mode
 
     if args.mode == "demo":
         asyncio.run(run_automated_showcase(config))
