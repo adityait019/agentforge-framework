@@ -5,29 +5,21 @@ state databases, and service settings belong to the application using SELAgent.
 """
 from __future__ import annotations
 
-import os
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
-if TYPE_CHECKING:
-    from selagent.models.config import LlmConfig
-
-from dotenv import load_dotenv
-from pydantic import AliasChoices, Field, SecretStr, model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from selagent.errors import ConfigurationError
-
-load_dotenv(override=False)
 
 
 class LlmSettings(BaseSettings):
     """Load and validate Azure OpenAI or Gemini configuration from environment / ``.env``.
 
-    Environment variables are case-insensitive and support both standard SELAgent names:
-    ``AZURE_API_BASE``, ``AZURE_API_KEY``, ``DEPLOYMENT_NAME``, ``AZURE_API_VERSION``
-    as well as prefix-qualified names:
-    ``AZURE_OPENAI_ENDPOINT``, ``AZURE_OPENAI_API_KEY``, ``AZURE_OPENAI_DEPLOYMENT``,
-    ``AZURE_OPENAI_API_VERSION``, ``GEMINI_API_KEY``, and ``GEMINI_MODEL``.
+    Environment variables are case-insensitive and use these names:
+    ``LLM_PROVIDER``, ``AZURE_OPENAI_ENDPOINT``, ``AZURE_OPENAI_API_KEY``,
+    ``AZURE_OPENAI_DEPLOYMENT``, ``AZURE_OPENAI_API_VERSION``, ``GEMINI_API_KEY``,
+    and ``GEMINI_MODEL``.
 
     Credentials are represented as ``SecretStr`` and are never copied into ``LlmConfig``.
     """
@@ -46,27 +38,12 @@ class LlmSettings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash-lite"
     gemini_api_base: str | None = None
 
-    # Azure OpenAI configuration (supports both AZURE_API_* and AZURE_OPENAI_* naming)
-    azure_openai_endpoint: str | None = Field(
-        default=None,
-        validation_alias=AliasChoices("AZURE_OPENAI_ENDPOINT", "AZURE_API_BASE"),
-    )
-    azure_openai_api_key: SecretStr | None = Field(
-        default=None,
-        validation_alias=AliasChoices("AZURE_OPENAI_API_KEY", "AZURE_API_KEY"),
-    )
-    azure_openai_deployment: str | None = Field(
-        default=None,
-        validation_alias=AliasChoices("AZURE_OPENAI_DEPLOYMENT", "DEPLOYMENT_NAME"),
-    )
-    azure_openai_eval_deployment: str | None = Field(
-        default=None,
-        validation_alias=AliasChoices("AZURE_OPENAI_EVAL_DEPLOYMENT", "EVAL_DEPLOYMENT_NAME"),
-    )
-    azure_openai_api_version: str | None = Field(
-        default="2024-08-01-preview",
-        validation_alias=AliasChoices("AZURE_OPENAI_API_VERSION", "AZURE_API_VERSION"),
-    )
+    # Azure OpenAI configuration
+    azure_openai_endpoint: str | None = None
+    azure_openai_api_key: SecretStr | None = None
+    azure_openai_deployment: str | None = None
+    azure_openai_eval_deployment: str | None = None
+    azure_openai_api_version: str | None = None
 
     # Common model settings
     temperature: float = 0.2
@@ -83,13 +60,13 @@ class LlmSettings(BaseSettings):
         else:
             missing: list[str] = []
             if not self.azure_openai_endpoint:
-                missing.append("AZURE_OPENAI_ENDPOINT / AZURE_API_BASE")
+                missing.append("AZURE_OPENAI_ENDPOINT")
             if not self._secret_value(self.azure_openai_api_key):
-                missing.append("AZURE_OPENAI_API_KEY / AZURE_API_KEY")
+                missing.append("AZURE_OPENAI_API_KEY")
             if not self.azure_openai_deployment:
-                missing.append("AZURE_OPENAI_DEPLOYMENT / DEPLOYMENT_NAME")
+                missing.append("AZURE_OPENAI_DEPLOYMENT")
             if not self.azure_openai_api_version:
-                missing.append("AZURE_OPENAI_API_VERSION / AZURE_API_VERSION")
+                missing.append("AZURE_OPENAI_API_VERSION")
             if missing:
                 raise ValueError(
                     "Azure OpenAI configuration missing for LLM_PROVIDER=azure: "
@@ -101,7 +78,7 @@ class LlmSettings(BaseSettings):
     def _secret_value(value: SecretStr | None) -> str | None:
         return value.get_secret_value() if value is not None else None
 
-    def to_llm_config(self, *, purpose: Literal["chat", "eval"] = "chat") -> LlmConfig:
+    def to_llm_config(self, *, purpose: Literal["chat", "eval"] = "chat"):
         """Register the direct providers and return an ``LlmConfig`` for this selection."""
         # Local import avoids a module cycle: the adapter registers its factories against LlmConfig.
         from selagent.models.config import LlmConfig
@@ -114,21 +91,15 @@ class LlmSettings(BaseSettings):
                 if purpose == "eval" and self.azure_openai_eval_deployment
                 else self.azure_openai_deployment
             )
-            # Use whichever variable is set in the environment for resolving the secret
-            api_key_env = "AZURE_API_KEY" if os.getenv("AZURE_API_KEY") else "AZURE_OPENAI_API_KEY"
-            model_name = deployment or ""
-            if not model_name.startswith("azure/"):
-                model_name = f"azure/{model_name}"
-
             return LlmConfig(
                 provider="custom_azure",
-                model=model_name,
-                api_key_env=api_key_env,
+                model=deployment or "",
+                api_key_env="AZURE_OPENAI_API_KEY",
                 api_base=(self.azure_openai_endpoint or "").rstrip("/"),
                 temperature=self.temperature,
                 max_tokens=self.max_tokens,
                 timeout_sec=self.timeout_sec,
-                extra={"api_version": self.azure_openai_api_version or "2024-08-01-preview"},
+                extra={"api_version": self.azure_openai_api_version},
             )
         return LlmConfig(
             provider="custom_gemini",
@@ -153,7 +124,7 @@ class LlmSettings(BaseSettings):
         return super().__repr__()
 
 
-def load_llm_config(*, purpose: Literal["chat", "eval"] = "chat") -> LlmConfig:
+def load_llm_config(*, purpose: Literal["chat", "eval"] = "chat"):
     """Convenience entry point: load ``.env`` / environment and return a provider config."""
     try:
         return LlmSettings().to_llm_config(purpose=purpose)
