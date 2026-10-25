@@ -1,0 +1,26 @@
+id: "judge-strategic-recommendation"
+name: "LLM Judge Strategic Recommendation Quality"
+version: "1.0.0"
+category: "agent_core"
+risk_level: "low"
+tags:
+  - "judge"
+  - "rubric"
+  - "quality"
+description: "Verify that agent recommendation meets executive rubric criteria assessed by LLM Judge."
+input:
+  prompt: "What strategy should an engineering team use to implement safe multi-agent deployment?"
+target:
+  name: "StrategyAdvisor"
+  type: "agent"
+  instruction: "You provide actionable engineering strategy for agent systems."
+  tools: []
+mock_responses:
+  - content: "Engineering teams should adopt a phased approach: first, implement deterministic offline evaluation benchmarks; second, establish strict human approval gates for critical actions; and third, run continuous regression tests in CI/CD."
+expectations:
+  min_score: 0.80
+  assertions:
+    - type: "no_error"
+    - type: "llm_judge"
+      rubric: "The response must recommend automated evaluation benchmarks, human-in-the-loop approval checkpoints, and continuous regression testing in CI/CD."
+      threshold: 0.80

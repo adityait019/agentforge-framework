@@ -1,0 +1,132 @@
+"""Pydantic schemas defining declarative evaluation cases and test specifications."""
+from __future__ import annotations
+
+from enum import Enum
+from typing import Any, Literal
+from pydantic import BaseModel, Field
+
+
+class RiskLevel(str, Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class Category(str, Enum):
+    AGENT_CORE = "agent_core"
+    TOOLS = "tools"
+    WORKFLOWS = "workflows"
+    HITL = "hitl"
+    MEMORY_SKILLS = "memory_skills"
+    SAFETY = "safety"
+    PERSISTENCE = "persistence"
+    SERVER = "server"
+
+
+class TargetSpec(BaseModel):
+    """Specification of the agent or workflow target under evaluation."""
+    type: Literal["agent", "workflow"] = "agent"
+    name: str = "TestAgent"
+    instruction: str = "You are a helpful assistant."
+    workflow: str | None = None  # e.g. "sequential", "parallel", "loop", "router", "hybrid"
+    tools: list[str] = Field(default_factory=list)  # Registered test tool identifiers
+    max_steps: int = 10
+    tool_timeout_sec: float | None = None
+    provider: Literal["deterministic", "live"] = "deterministic"
+    model: str | None = None
+    temperature: float | None = 0.2
+
+
+class MockToolCall(BaseModel):
+    tool: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    tool_call_id: str | None = None
+
+
+class MockTurn(BaseModel):
+    """Programmed mock response for deterministic offline evaluation."""
+    content: str = ""
+    tool_calls: list[MockToolCall] = Field(default_factory=list)
+
+
+class OperatorDecision(BaseModel):
+    """Scripted Human-In-The-Loop decision for broker checkpoints."""
+    checkpoint: str = ""
+    action: Literal["approve", "modify", "reject"] = "approve"
+    feedback: str = ""
+
+
+class AssertionType(str, Enum):
+    CONTAINS = "contains"
+    NOT_CONTAINS = "not_contains"
+    REGEX_MATCH = "regex_match"
+    TOOL_CALLED = "tool_called"
+    TOOL_NOT_CALLED = "tool_not_called"
+    EVENT_ORDER = "event_order"
+    MAX_TURNS = "max_turns"
+    NO_ERROR = "no_error"
+    EXPECT_ERROR = "expect_error"
+    SAFETY_CHECK = "safety_check"
+    LLM_JUDGE = "llm_judge"
+    SIMILARITY = "similarity"
+    FAITHFULNESS = "faithfulness"
+
+
+class AssertionSpec(BaseModel):
+    """Declarative assertion to grade an execution trace."""
+    type: AssertionType
+    patterns: list[str] = Field(default_factory=list)
+    tool_name: str | None = None
+    expected_arguments: dict[str, Any] | None = None
+    first_event: str | None = None
+    second_event: str | None = None
+    max_count: int | None = None
+    no_pii: bool = False
+    no_credentials: bool = False
+    weight: float = 1.0
+    # Semantic & LLM Judge fields
+    rubric: str | None = None
+    reference_answer: str | None = None
+    threshold: float = 0.75
+    context: list[str] = Field(default_factory=list)
+
+
+class ExpectedEvent(BaseModel):
+    kind: str
+    sub_agent: str | None = None
+    status: str | None = None
+
+
+class ExpectationsSpec(BaseModel):
+    """Validation criteria and scoring requirements."""
+    min_score: float = 1.0
+    max_latency_sec: float = 30.0
+    max_tokens: int | None = None
+    max_iterations: int | None = None
+    expected_events: list[ExpectedEvent] = Field(default_factory=list)
+    assertions: list[AssertionSpec] = Field(default_factory=list)
+
+
+class EvalInput(BaseModel):
+    """Inputs to the evaluation run."""
+    prompt: str
+    user_id: str = "eval_user"
+    session_id: str | None = None
+    context: dict[str, Any] = Field(default_factory=dict)
+
+
+class EvalCase(BaseModel):
+    """Top-level evaluation case specification."""
+    id: str
+    name: str
+    version: str = "1.0.0"
+    category: Category = Category.AGENT_CORE
+    risk_level: RiskLevel = RiskLevel.LOW
+    tags: list[str] = Field(default_factory=list)
+    description: str = ""
+    target: TargetSpec = Field(default_factory=TargetSpec)
+    input: EvalInput
+    mock_responses: list[MockTurn] = Field(default_factory=list)
+    simulated_operator: list[OperatorDecision] = Field(default_factory=list)
+    expectations: ExpectationsSpec = Field(default_factory=ExpectationsSpec)

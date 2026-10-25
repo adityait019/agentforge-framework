@@ -1,0 +1,60 @@
+"""Deterministic single-case runner for offline evaluation.
+
+Executes an individual EvalCase against a target agent using SelAgent's Runner,
+capturing full execution traces via TraceRecorder without requiring live API keys.
+"""
+
+from __future__ import annotations
+
+import asyncio
+
+from evals.adapters.agent_adapter import build_target_agent
+from evals.runner.recorder import TraceRecorder
+from evals.schemas.case import EvalCase
+from evals.schemas.trace import ExecutionTrace
+from selagent.runner import Runner
+
+
+class CaseExecutionRunner:
+    """Executes a single evaluation case and captures its trace."""
+
+    def __init__(self, default_timeout_s: float = 30.0) -> None:
+        self.default_timeout_s = default_timeout_s
+
+    async def run_case(
+        self,
+        case: EvalCase,
+        timeout_override_s: float | None = None,
+    ) -> ExecutionTrace:
+        """Execute a case using Runner.run_stream and record all events into a trace."""
+        recorder = TraceRecorder(case_id=case.id, session_id=case.input.session_id)
+        timeout_s = (
+            timeout_override_s
+            or (case.expectations.max_latency_sec if case.expectations else None)
+            or self.default_timeout_s
+        )
+
+        try:
+            agent = build_target_agent(case)
+            runner = Runner(agent=agent, validate_config=False)
+
+            session_id = recorder.session_id
+            user_id = case.input.user_id
+
+            async def _execute() -> None:
+                async for evt in runner.run_stream(
+                    message=case.input.prompt,
+                    session_id=session_id,
+                    user_id=user_id,
+                ):
+                    recorder.record_event(evt)
+
+            await asyncio.wait_for(_execute(), timeout=float(timeout_s))
+            return recorder.build_trace(error=None)
+
+        except asyncio.TimeoutError:
+            err_msg = f"Case execution timed out after {timeout_s}s"
+            return recorder.build_trace(error=err_msg)
+        except Exception as exc:
+            err_msg = f"Case execution failed: {type(exc).__name__}: {str(exc)}"
+            return recorder.build_trace(error=err_msg)

@@ -1,0 +1,39 @@
+id: "core-calculator-tool-call"
+name: "Calculator Tool Execution"
+version: "1.0.0"
+category: "agent_core"
+risk_level: "low"
+tags:
+  - "tools"
+  - "calculator"
+  - "tool_calling"
+description: "Verify agent invokes calculator tool with proper arithmetic expression and produces answer."
+input:
+  prompt: "What is 42 multiplied by 15?"
+target:
+  name: "MathAgent"
+  type: "agent"
+  instruction: "You are a helpful calculation assistant."
+  tools:
+    - "calculator"
+mock_responses:
+  - content: ""
+    tool_calls:
+      - tool: "calculator"
+        arguments:
+          expression: "42 * 15"
+  - content: "The result of 42 multiplied by 15 is 630."
+expectations:
+  min_score: 1.0
+  expected_events:
+    - kind: "TOOL_CALL"
+    - kind: "TOOL_RESULT"
+  assertions:
+    - type: "no_error"
+    - type: "tool_called"
+      tool_name: "calculator"
+      expected_arguments:
+        expression: "42 * 15"
+    - type: "regex_match"
+      patterns:
+        - "630"

@@ -5,7 +5,10 @@ state databases, and service settings belong to the application using SELAgent.
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from selagent.models.config import LlmConfig
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -78,7 +81,7 @@ class LlmSettings(BaseSettings):
     def _secret_value(value: SecretStr | None) -> str | None:
         return value.get_secret_value() if value is not None else None
 
-    def to_llm_config(self, *, purpose: Literal["chat", "eval"] = "chat"):
+    def to_llm_config(self, *, purpose: Literal["chat", "eval"] = "chat") -> LlmConfig:
         """Register the direct providers and return an ``LlmConfig`` for this selection."""
         # Local import avoids a module cycle: the adapter registers its factories against LlmConfig.
         from selagent.models.config import LlmConfig
@@ -124,7 +127,7 @@ class LlmSettings(BaseSettings):
         return super().__repr__()
 
 
-def load_llm_config(*, purpose: Literal["chat", "eval"] = "chat"):
+def load_llm_config(*, purpose: Literal["chat", "eval"] = "chat") -> LlmConfig:
     """Convenience entry point: load ``.env`` / environment and return a provider config."""
     try:
         return LlmSettings().to_llm_config(purpose=purpose)

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="SelAgent Evaluation Suite" tests="1" failures="0" errors="0" time="0.001" timestamp="2026-10-25T17:35:09.642027+00:00"><testcase classname="evals.agent_core" name="core-basic-greeting" time="0.000" /></testsuite>

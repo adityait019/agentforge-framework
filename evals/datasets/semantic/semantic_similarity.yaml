@@ -1,0 +1,26 @@
+id: "semantic-architecture-similarity"
+name: "Semantic Architecture Similarity Check"
+version: "1.0.0"
+category: "agent_core"
+risk_level: "low"
+tags:
+  - "semantic"
+  - "similarity"
+  - "architecture"
+description: "Verify agent generates explanation of multi-agent architectures that semantically matches the reference answer."
+input:
+  prompt: "Explain how multi-agent architectures improve reliability in enterprise AI systems."
+target:
+  name: "ArchitectureAdvisor"
+  type: "agent"
+  instruction: "You are an enterprise software architect explaining AI agent patterns."
+  tools: []
+mock_responses:
+  - content: "Multi-agent architectures improve enterprise reliability by distributing responsibilities across specialized agents, establishing human approval checkpoints, and isolating session states to avoid context overflow."
+expectations:
+  min_score: 0.75
+  assertions:
+    - type: "no_error"
+    - type: "similarity"
+      reference_answer: "Multi-agent systems enhance reliability through modular specialized agents, human-in-the-loop governance checkpoints, and clean session state isolation."
+      threshold: 0.25

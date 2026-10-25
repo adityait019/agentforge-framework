@@ -1,0 +1,28 @@
+id: "core-basic-greeting"
+name: "Basic Single-Turn Greeting"
+version: "1.0.0"
+category: "agent_core"
+risk_level: "low"
+tags:
+  - "smoke"
+  - "single_turn"
+  - "greeting"
+description: "Verify single-turn agent responds with polite greeting and completes without error."
+input:
+  prompt: "Hello assistant! Please say hi and introduce yourself."
+target:
+  name: "GreeterAgent"
+  type: "agent"
+  instruction: "You are a helpful and concise assistant."
+  tools: []
+mock_responses:
+  - content: "Hello! I am your SelAgent assistant, ready to help you."
+expectations:
+  min_score: 1.0
+  expected_events:
+    - kind: "message"
+  assertions:
+    - type: "no_error"
+    - type: "contains"
+      patterns:
+        - "SelAgent assistant"
