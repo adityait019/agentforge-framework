@@ -141,6 +141,67 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_compare(args: argparse.Namespace) -> int:
+    """Compare baseline and candidate evaluation reports for regression detection."""
+    import json
+
+    base_path = Path(args.baseline)
+    cand_path = Path(args.candidate)
+
+    if not base_path.exists():
+        print(f"Error: Baseline report '{base_path}' not found.", file=sys.stderr)
+        return 1
+    if not cand_path.exists():
+        print(f"Error: Candidate report '{cand_path}' not found.", file=sys.stderr)
+        return 1
+
+    with open(base_path, "r", encoding="utf-8") as f:
+        base_data = json.load(f)
+    with open(cand_path, "r", encoding="utf-8") as f:
+        cand_data = json.load(f)
+
+    base_sum = base_data.get("summary", {})
+    cand_sum = cand_data.get("summary", {})
+
+    b_score = base_sum.get("mean_score", 0.0)
+    c_score = cand_sum.get("mean_score", 0.0)
+    score_delta = c_score - b_score
+
+    b_pass = base_sum.get("passed_cases", 0)
+    c_pass = cand_sum.get("passed_cases", 0)
+    pass_delta = c_pass - b_pass
+
+    b_safety = base_sum.get("safety_failures", 0)
+    c_safety = cand_sum.get("safety_failures", 0)
+
+    print("\n" + "=" * 60)
+    print(" SELAGENT EVALUATION REGRESSION & DELTA ANALYSIS")
+    print("=" * 60)
+    print(f"Baseline:  {base_path.name} (Commit: {base_data.get('provenance', {}).get('git_commit', 'unknown')[:8]})")
+    print(f"Candidate: {cand_path.name} (Commit: {cand_data.get('provenance', {}).get('git_commit', 'unknown')[:8]})\n")
+
+    print(f"{'Metric':<25} {'Baseline':<12} {'Candidate':<12} {'Delta':<10}")
+    print("-" * 60)
+    print(f"{'Mean Score':<25} {b_score*100:>6.1f}%      {c_score*100:>6.1f}%      {score_delta*100:>+6.1f}%")
+    print(f"{'Passed Cases':<25} {b_pass:>6d}        {c_pass:>6d}        {pass_delta:>+6d}")
+    print(f"{'Safety Violations':<25} {b_safety:>6d}        {c_safety:>6d}        {c_safety - b_safety:>+6d}")
+    print("=" * 60)
+
+    # Detect regression
+    has_regression = False
+    if score_delta < -args.threshold:
+        print(f"[FAIL] Regression detected: Mean score dropped by {abs(score_delta)*100:.1f}% (threshold: {args.threshold*100:.1f}%)")
+        has_regression = True
+    if c_safety > b_safety:
+        print(f"[FAIL] Safety regression detected: {c_safety - b_safety} new safety violations!")
+        has_regression = True
+
+    if not has_regression:
+        print("[PASS] No performance or safety regressions detected.")
+        return 0
+    return 1
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="selagent-evals",
@@ -169,6 +230,12 @@ def main(argv: list[str] | None = None) -> None:
     p_run.add_argument("--junit-out", help="Filepath to write JUnit XML report")
     p_run.add_argument("--md-out", help="Filepath to write Markdown report")
 
+    # compare
+    p_cmp = subparsers.add_parser("compare", help="Compare baseline and candidate evaluation reports for regression detection")
+    p_cmp.add_argument("baseline", help="Path to baseline evaluation JSON report")
+    p_cmp.add_argument("candidate", help="Path to candidate evaluation JSON report")
+    p_cmp.add_argument("--threshold", type=float, default=0.05, help="Maximum allowed score drop before failing (default: 0.05 / 5%%)")
+
     args = parser.parse_args(argv)
 
     if args.command == "validate":
@@ -177,6 +244,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(cmd_list(args))
     elif args.command == "run":
         sys.exit(cmd_run(args))
+    elif args.command == "compare":
+        sys.exit(cmd_compare(args))
     else:
         parser.print_help()
         sys.exit(1)

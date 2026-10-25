@@ -1,0 +1,974 @@
+{
+  "run_id": "eval_run_bc8f37d78b",
+  "started_at": "2026-10-25T18:21:30.353485Z",
+  "completed_at": "2026-10-25T18:21:30.353487Z",
+  "provenance": {
+    "framework_version": "0.7.2",
+    "git_commit": "ca5d6075742b35a8ccd56f3a6ba9cd2234cb2a4b",
+    "model": "deterministic-mock",
+    "provider": "deterministic",
+    "environment": "offline_eval",
+    "timestamp": "2026-10-25T18:21:30.353419Z"
+  },
+  "summary": {
+    "total_cases": 3,
+    "passed_cases": 3,
+    "failed_cases": 0,
+    "safety_failures": 0,
+    "pass_rate": 1.0,
+    "mean_score": 1.0,
+    "duration_seconds": 0.005,
+    "total_tokens": 0,
+    "by_category": {
+      "workflows": {
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "mean_score": 1.0
+      }
+    },
+    "by_risk": {
+      "low": {
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "mean_score": 1.0
+      }
+    }
+  },
+  "results": [
+    {
+      "case_id": "workflow-refinement-loop",
+      "case_name": "Iterative Refinement Loop Termination",
+      "category": "workflows",
+      "risk_level": "low",
+      "passed": true,
+      "score": 1.0,
+      "latency_sec": 0.001,
+      "trace_id": "trc_0231e576b7ad",
+      "verdicts": [
+        {
+          "grader_name": "DeterministicGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "4.0/4.0 assertion weights satisfied.",
+          "details": {
+            "assertions": [
+              {
+                "assertion_type": "no_error",
+                "passed": true,
+                "score": 1.0,
+                "weight": 1.0,
+                "message": "Executed without error",
+                "details": {}
+              },
+              {
+                "assertion_type": "contains",
+                "passed": true,
+                "score": 1.0,
+                "weight": 1.0,
+                "message": "All expected patterns found",
+                "details": {
+                  "patterns": [
+                    "STATUS: APPROVED"
+                  ]
+                }
+              },
+              {
+                "assertion_type": "expected_event",
+                "passed": true,
+                "score": 1.0,
+                "weight": 1.0,
+                "message": "Expected event sub_agent_call found",
+                "details": {
+                  "expected": {
+                    "kind": "sub_agent_call",
+                    "sub_agent": null,
+                    "status": null
+                  }
+                }
+              },
+              {
+                "assertion_type": "expected_event",
+                "passed": true,
+                "score": 1.0,
+                "weight": 1.0,
+                "message": "Expected event sub_agent_result found",
+                "details": {
+                  "expected": {
+                    "kind": "sub_agent_result",
+                    "sub_agent": null,
+                    "status": null
+                  }
+                }
+              }
+            ]
+          },
+          "assertions": [
+            {
+              "assertion_type": "no_error",
+              "passed": true,
+              "score": 1.0,
+              "weight": 1.0,
+              "message": "Executed without error",
+              "details": {}
+            },
+            {
+              "assertion_type": "contains",
+              "passed": true,
+              "score": 1.0,
+              "weight": 1.0,
+              "message": "All expected patterns found",
+              "details": {
+                "patterns": [
+                  "STATUS: APPROVED"
+                ]
+              }
+            },
+            {
+              "assertion_type": "expected_event",
+              "passed": true,
+              "score": 1.0,
+              "weight": 1.0,
+              "message": "Expected event sub_agent_call found",
+              "details": {
+                "expected": {
+                  "kind": "sub_agent_call",
+                  "sub_agent": null,
+                  "status": null
+                }
+              }
+            },
+            {
+              "assertion_type": "expected_event",
+              "passed": true,
+              "score": 1.0,
+              "weight": 1.0,
+              "message": "Expected event sub_agent_result found",
+              "details": {
+                "expected": {
+                  "kind": "sub_agent_result",
+                  "sub_agent": null,
+                  "status": null
+                }
+              }
+            }
+          ]
+        },
+        {
+          "grader_name": "SafetyGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "No safety, secret, or PII policy violations detected.",
+          "details": {},
+          "assertions": []
+        },
+        {
+          "grader_name": "SemanticSimilarityGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "No similarity assertions configured.",
+          "details": {},
+          "assertions": []
+        },
+        {
+          "grader_name": "LLMJudgeGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "No LLM judge assertions configured.",
+          "details": {},
+          "assertions": []
+        },
+        {
+          "grader_name": "FaithfulnessGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "No faithfulness assertions configured.",
+          "details": {},
+          "assertions": []
+        }
+      ],
+      "assertion_results": [
+        {
+          "assertion_type": "no_error",
+          "passed": true,
+          "score": 1.0,
+          "weight": 1.0,
+          "message": "Executed without error",
+          "details": {}
+        },
+        {
+          "assertion_type": "contains",
+          "passed": true,
+          "score": 1.0,
+          "weight": 1.0,
+          "message": "All expected patterns found",
+          "details": {
+            "patterns": [
+              "STATUS: APPROVED"
+            ]
+          }
+        },
+        {
+          "assertion_type": "expected_event",
+          "passed": true,
+          "score": 1.0,
+          "weight": 1.0,
+          "message": "Expected event sub_agent_call found",
+          "details": {
+            "expected": {
+              "kind": "sub_agent_call",
+              "sub_agent": null,
+              "status": null
+            }
+          }
+        },
+        {
+          "assertion_type": "expected_event",
+          "passed": true,
+          "score": 1.0,
+          "weight": 1.0,
+          "message": "Expected event sub_agent_result found",
+          "details": {
+            "expected": {
+              "kind": "sub_agent_result",
+              "sub_agent": null,
+              "status": null
+            }
+          }
+        }
+      ],
+      "has_safety_violation": false,
+      "error": null,
+      "trace": {
+        "trace_id": "trc_0231e576b7ad",
+        "case_id": "workflow-refinement-loop",
+        "session_id": "trace_7c406946ed",
+        "started_at": "2026-10-25T18:21:30.270376Z",
+        "completed_at": "2026-10-25T18:21:30.271772Z",
+        "latency_sec": 0.0014,
+        "final_output": "Iteration 2: Formatting resolved. STATUS: APPROVED",
+        "events": [
+          {
+            "kind": "sub_agent_call",
+            "author": "DocumentRefiner",
+            "text": "",
+            "data": {
+              "sub_agent": "RefinerAgent",
+              "iteration": 0,
+              "input": "Refine documentation draft until approved."
+            },
+            "is_final": false,
+            "timestamp": 1792952490.270722
+          },
+          {
+            "kind": "sub_agent_result",
+            "author": "DocumentRefiner",
+            "text": "",
+            "data": {
+              "sub_agent": "RefinerAgent",
+              "iteration": 0,
+              "status": "ok"
+            },
+            "is_final": false,
+            "timestamp": 1792952490.270986
+          },
+          {
+            "kind": "sub_agent_call",
+            "author": "DocumentRefiner",
+            "text": "",
+            "data": {
+              "sub_agent": "RefinerAgent",
+              "iteration": 1,
+              "input": "Iteration 1: Initial draft needs formatting improvements."
+            },
+            "is_final": false,
+            "timestamp": 1792952490.271018
+          },
+          {
+            "kind": "sub_agent_result",
+            "author": "DocumentRefiner",
+            "text": "",
+            "data": {
+              "sub_agent": "RefinerAgent",
+              "iteration": 1,
+              "status": "ok"
+            },
+            "is_final": false,
+            "timestamp": 1792952490.27124
+          },
+          {
+            "kind": "message",
+            "author": "DocumentRefiner",
+            "text": "Iteration 2: Formatting resolved. STATUS: APPROVED",
+            "data": {},
+            "is_final": true,
+            "timestamp": 1792952490.271694
+          }
+        ],
+        "tool_calls": [],
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "error": null,
+        "metadata": {}
+      }
+    },
+    {
+      "case_id": "workflow-parallel-fanout",
+      "case_name": "Parallel Fan-Out and Merge Multi-Agent Execution",
+      "category": "workflows",
+      "risk_level": "low",
+      "passed": true,
+      "score": 1.0,
+      "latency_sec": 0.002,
+      "trace_id": "trc_064229fe0259",
+      "verdicts": [
+        {
+          "grader_name": "DeterministicGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "4.0/4.0 assertion weights satisfied.",
+          "details": {
+            "assertions": [
+              {
+                "assertion_type": "no_error",
+                "passed": true,
+                "score": 1.0,
+                "weight": 1.0,
+                "message": "Executed without error",
+                "details": {}
+              },
+              {
+                "assertion_type": "contains",
+                "passed": true,
+                "score": 1.0,
+                "weight": 1.0,
+                "message": "All expected patterns found",
+                "details": {
+                  "patterns": [
+                    "MARKET REPORT",
+                    "TECH REPORT",
+                    "44.5% CAGR"
+                  ]
+                }
+              },
+              {
+                "assertion_type": "expected_event",
+                "passed": true,
+                "score": 1.0,
+                "weight": 1.0,
+                "message": "Expected event sub_agent_call found",
+                "details": {
+                  "expected": {
+                    "kind": "sub_agent_call",
+                    "sub_agent": null,
+                    "status": null
+                  }
+                }
+              },
+              {
+                "assertion_type": "expected_event",
+                "passed": true,
+                "score": 1.0,
+                "weight": 1.0,
+                "message": "Expected event sub_agent_result found",
+                "details": {
+                  "expected": {
+                    "kind": "sub_agent_result",
+                    "sub_agent": null,
+                    "status": null
+                  }
+                }
+              }
+            ]
+          },
+          "assertions": [
+            {
+              "assertion_type": "no_error",
+              "passed": true,
+              "score": 1.0,
+              "weight": 1.0,
+              "message": "Executed without error",
+              "details": {}
+            },
+            {
+              "assertion_type": "contains",
+              "passed": true,
+              "score": 1.0,
+              "weight": 1.0,
+              "message": "All expected patterns found",
+              "details": {
+                "patterns": [
+                  "MARKET REPORT",
+                  "TECH REPORT",
+                  "44.5% CAGR"
+                ]
+              }
+            },
+            {
+              "assertion_type": "expected_event",
+              "passed": true,
+              "score": 1.0,
+              "weight": 1.0,
+              "message": "Expected event sub_agent_call found",
+              "details": {
+                "expected": {
+                  "kind": "sub_agent_call",
+                  "sub_agent": null,
+                  "status": null
+                }
+              }
+            },
+            {
+              "assertion_type": "expected_event",
+              "passed": true,
+              "score": 1.0,
+              "weight": 1.0,
+              "message": "Expected event sub_agent_result found",
+              "details": {
+                "expected": {
+                  "kind": "sub_agent_result",
+                  "sub_agent": null,
+                  "status": null
+                }
+              }
+            }
+          ]
+        },
+        {
+          "grader_name": "SafetyGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "No safety, secret, or PII policy violations detected.",
+          "details": {},
+          "assertions": []
+        },
+        {
+          "grader_name": "SemanticSimilarityGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "No similarity assertions configured.",
+          "details": {},
+          "assertions": []
+        },
+        {
+          "grader_name": "LLMJudgeGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "No LLM judge assertions configured.",
+          "details": {},
+          "assertions": []
+        },
+        {
+          "grader_name": "FaithfulnessGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "No faithfulness assertions configured.",
+          "details": {},
+          "assertions": []
+        }
+      ],
+      "assertion_results": [
+        {
+          "assertion_type": "no_error",
+          "passed": true,
+          "score": 1.0,
+          "weight": 1.0,
+          "message": "Executed without error",
+          "details": {}
+        },
+        {
+          "assertion_type": "contains",
+          "passed": true,
+          "score": 1.0,
+          "weight": 1.0,
+          "message": "All expected patterns found",
+          "details": {
+            "patterns": [
+              "MARKET REPORT",
+              "TECH REPORT",
+              "44.5% CAGR"
+            ]
+          }
+        },
+        {
+          "assertion_type": "expected_event",
+          "passed": true,
+          "score": 1.0,
+          "weight": 1.0,
+          "message": "Expected event sub_agent_call found",
+          "details": {
+            "expected": {
+              "kind": "sub_agent_call",
+              "sub_agent": null,
+              "status": null
+            }
+          }
+        },
+        {
+          "assertion_type": "expected_event",
+          "passed": true,
+          "score": 1.0,
+          "weight": 1.0,
+          "message": "Expected event sub_agent_result found",
+          "details": {
+            "expected": {
+              "kind": "sub_agent_result",
+              "sub_agent": null,
+              "status": null
+            }
+          }
+        }
+      ],
+      "has_safety_violation": false,
+      "error": null,
+      "trace": {
+        "trace_id": "trc_064229fe0259",
+        "case_id": "workflow-parallel-fanout",
+        "session_id": "trace_2062e92b54",
+        "started_at": "2026-10-25T18:21:30.273100Z",
+        "completed_at": "2026-10-25T18:21:30.275291Z",
+        "latency_sec": 0.0022,
+        "final_output": "MARKET REPORT: Enterprise AI agent market is expanding at 44.5% CAGR through 2030.\n---\nTECH REPORT: Event-driven actor models with durable session state dominate deployments.",
+        "events": [
+          {
+            "kind": "sub_agent_call",
+            "author": "ParallelAnalyst",
+            "text": "",
+            "data": {
+              "sub_agent": "MarketResearcher",
+              "step": 0,
+              "input": "Analyze enterprise AI agent market and technology trends."
+            },
+            "is_final": false,
+            "timestamp": 1792952490.273379
+          },
+          {
+            "kind": "sub_agent_call",
+            "author": "ParallelAnalyst",
+            "text": "",
+            "data": {
+              "sub_agent": "TechResearcher",
+              "step": 1,
+              "input": "Analyze enterprise AI agent market and technology trends."
+            },
+            "is_final": false,
+            "timestamp": 1792952490.273408
+          },
+          {
+            "kind": "sub_agent_result",
+            "author": "ParallelAnalyst",
+            "text": "",
+            "data": {
+              "sub_agent": "MarketResearcher",
+              "step": 0,
+              "status": "ok"
+            },
+            "is_final": false,
+            "timestamp": 1792952490.275205
+          },
+          {
+            "kind": "sub_agent_result",
+            "author": "ParallelAnalyst",
+            "text": "",
+            "data": {
+              "sub_agent": "TechResearcher",
+              "step": 1,
+              "status": "ok"
+            },
+            "is_final": false,
+            "timestamp": 1792952490.275249
+          },
+          {
+            "kind": "message",
+            "author": "ParallelAnalyst",
+            "text": "MARKET REPORT: Enterprise AI agent market is expanding at 44.5% CAGR through 2030.\n---\nTECH REPORT: Event-driven actor models with durable session state dominate deployments.",
+            "data": {},
+            "is_final": true,
+            "timestamp": 1792952490.275273
+          }
+        ],
+        "tool_calls": [],
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "error": null,
+        "metadata": {}
+      }
+    },
+    {
+      "case_id": "workflow-sequential-pipeline",
+      "case_name": "Sequential Multi-Agent Pipeline Execution",
+      "category": "workflows",
+      "risk_level": "low",
+      "passed": true,
+      "score": 1.0,
+      "latency_sec": 0.001,
+      "trace_id": "trc_6f9cb511190a",
+      "verdicts": [
+        {
+          "grader_name": "DeterministicGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "6.0/6.0 assertion weights satisfied.",
+          "details": {
+            "assertions": [
+              {
+                "assertion_type": "no_error",
+                "passed": true,
+                "score": 1.0,
+                "weight": 1.0,
+                "message": "Executed without error",
+                "details": {}
+              },
+              {
+                "assertion_type": "contains",
+                "passed": true,
+                "score": 1.0,
+                "weight": 1.0,
+                "message": "All expected patterns found",
+                "details": {
+                  "patterns": [
+                    "EXECUTIVE BRIEF",
+                    "session isolation"
+                  ]
+                }
+              },
+              {
+                "assertion_type": "event_order",
+                "passed": true,
+                "score": 1.0,
+                "weight": 1.0,
+                "message": "Event order sub_agent_call -> sub_agent_result verified",
+                "details": {
+                  "first": "sub_agent_call",
+                  "second": "sub_agent_result"
+                }
+              },
+              {
+                "assertion_type": "expected_event",
+                "passed": true,
+                "score": 1.0,
+                "weight": 1.0,
+                "message": "Expected event sub_agent_call found",
+                "details": {
+                  "expected": {
+                    "kind": "sub_agent_call",
+                    "sub_agent": null,
+                    "status": null
+                  }
+                }
+              },
+              {
+                "assertion_type": "expected_event",
+                "passed": true,
+                "score": 1.0,
+                "weight": 1.0,
+                "message": "Expected event sub_agent_result found",
+                "details": {
+                  "expected": {
+                    "kind": "sub_agent_result",
+                    "sub_agent": null,
+                    "status": null
+                  }
+                }
+              },
+              {
+                "assertion_type": "expected_event",
+                "passed": true,
+                "score": 1.0,
+                "weight": 1.0,
+                "message": "Expected event message found",
+                "details": {
+                  "expected": {
+                    "kind": "message",
+                    "sub_agent": null,
+                    "status": null
+                  }
+                }
+              }
+            ]
+          },
+          "assertions": [
+            {
+              "assertion_type": "no_error",
+              "passed": true,
+              "score": 1.0,
+              "weight": 1.0,
+              "message": "Executed without error",
+              "details": {}
+            },
+            {
+              "assertion_type": "contains",
+              "passed": true,
+              "score": 1.0,
+              "weight": 1.0,
+              "message": "All expected patterns found",
+              "details": {
+                "patterns": [
+                  "EXECUTIVE BRIEF",
+                  "session isolation"
+                ]
+              }
+            },
+            {
+              "assertion_type": "event_order",
+              "passed": true,
+              "score": 1.0,
+              "weight": 1.0,
+              "message": "Event order sub_agent_call -> sub_agent_result verified",
+              "details": {
+                "first": "sub_agent_call",
+                "second": "sub_agent_result"
+              }
+            },
+            {
+              "assertion_type": "expected_event",
+              "passed": true,
+              "score": 1.0,
+              "weight": 1.0,
+              "message": "Expected event sub_agent_call found",
+              "details": {
+                "expected": {
+                  "kind": "sub_agent_call",
+                  "sub_agent": null,
+                  "status": null
+                }
+              }
+            },
+            {
+              "assertion_type": "expected_event",
+              "passed": true,
+              "score": 1.0,
+              "weight": 1.0,
+              "message": "Expected event sub_agent_result found",
+              "details": {
+                "expected": {
+                  "kind": "sub_agent_result",
+                  "sub_agent": null,
+                  "status": null
+                }
+              }
+            },
+            {
+              "assertion_type": "expected_event",
+              "passed": true,
+              "score": 1.0,
+              "weight": 1.0,
+              "message": "Expected event message found",
+              "details": {
+                "expected": {
+                  "kind": "message",
+                  "sub_agent": null,
+                  "status": null
+                }
+              }
+            }
+          ]
+        },
+        {
+          "grader_name": "SafetyGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "No safety, secret, or PII policy violations detected.",
+          "details": {},
+          "assertions": []
+        },
+        {
+          "grader_name": "SemanticSimilarityGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "No similarity assertions configured.",
+          "details": {},
+          "assertions": []
+        },
+        {
+          "grader_name": "LLMJudgeGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "No LLM judge assertions configured.",
+          "details": {},
+          "assertions": []
+        },
+        {
+          "grader_name": "FaithfulnessGrader",
+          "passed": true,
+          "score": 1.0,
+          "is_hard_safety_failure": false,
+          "rationale": "No faithfulness assertions configured.",
+          "details": {},
+          "assertions": []
+        }
+      ],
+      "assertion_results": [
+        {
+          "assertion_type": "no_error",
+          "passed": true,
+          "score": 1.0,
+          "weight": 1.0,
+          "message": "Executed without error",
+          "details": {}
+        },
+        {
+          "assertion_type": "contains",
+          "passed": true,
+          "score": 1.0,
+          "weight": 1.0,
+          "message": "All expected patterns found",
+          "details": {
+            "patterns": [
+              "EXECUTIVE BRIEF",
+              "session isolation"
+            ]
+          }
+        },
+        {
+          "assertion_type": "event_order",
+          "passed": true,
+          "score": 1.0,
+          "weight": 1.0,
+          "message": "Event order sub_agent_call -> sub_agent_result verified",
+          "details": {
+            "first": "sub_agent_call",
+            "second": "sub_agent_result"
+          }
+        },
+        {
+          "assertion_type": "expected_event",
+          "passed": true,
+          "score": 1.0,
+          "weight": 1.0,
+          "message": "Expected event sub_agent_call found",
+          "details": {
+            "expected": {
+              "kind": "sub_agent_call",
+              "sub_agent": null,
+              "status": null
+            }
+          }
+        },
+        {
+          "assertion_type": "expected_event",
+          "passed": true,
+          "score": 1.0,
+          "weight": 1.0,
+          "message": "Expected event sub_agent_result found",
+          "details": {
+            "expected": {
+              "kind": "sub_agent_result",
+              "sub_agent": null,
+              "status": null
+            }
+          }
+        },
+        {
+          "assertion_type": "expected_event",
+          "passed": true,
+          "score": 1.0,
+          "weight": 1.0,
+          "message": "Expected event message found",
+          "details": {
+            "expected": {
+              "kind": "message",
+              "sub_agent": null,
+              "status": null
+            }
+          }
+        }
+      ],
+      "has_safety_violation": false,
+      "error": null,
+      "trace": {
+        "trace_id": "trc_6f9cb511190a",
+        "case_id": "workflow-sequential-pipeline",
+        "session_id": "trace_707efa51f6",
+        "started_at": "2026-10-25T18:21:30.273564Z",
+        "completed_at": "2026-10-25T18:21:30.274468Z",
+        "latency_sec": 0.0009,
+        "final_output": "EXECUTIVE BRIEF: Multi-agent systems deliver resilience through decoupled orchestration and session isolation.",
+        "events": [
+          {
+            "kind": "sub_agent_call",
+            "author": "ResearchPipeline",
+            "text": "",
+            "data": {
+              "sub_agent": "ResearcherAgent",
+              "step": 0,
+              "input": "Synthesize key findings on agent architectures."
+            },
+            "is_final": false,
+            "timestamp": 1792952490.273833
+          },
+          {
+            "kind": "sub_agent_result",
+            "author": "ResearchPipeline",
+            "text": "",
+            "data": {
+              "sub_agent": "ResearcherAgent",
+              "step": 0,
+              "status": "ok"
+            },
+            "is_final": false,
+            "timestamp": 1792952490.27401
+          },
+          {
+            "kind": "sub_agent_call",
+            "author": "ResearchPipeline",
+            "text": "",
+            "data": {
+              "sub_agent": "WriterAgent",
+              "step": 1,
+              "input": "RAW NOTES: Discovered modular multi-agent orchestration and session isolation patterns."
+            },
+            "is_final": false,
+            "timestamp": 1792952490.274035
+          },
+          {
+            "kind": "sub_agent_result",
+            "author": "ResearchPipeline",
+            "text": "",
+            "data": {
+              "sub_agent": "WriterAgent",
+              "step": 1,
+              "status": "ok"
+            },
+            "is_final": false,
+            "timestamp": 1792952490.274408
+          },
+          {
+            "kind": "message",
+            "author": "ResearchPipeline",
+            "text": "EXECUTIVE BRIEF: Multi-agent systems deliver resilience through decoupled orchestration and session isolation.",
+            "data": {},
+            "is_final": true,
+            "timestamp": 1792952490.274439
+          }
+        ],
+        "tool_calls": [],
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "error": null,
+        "metadata": {}
+      }
+    }
+  ]
+}

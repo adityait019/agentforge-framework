@@ -24,14 +24,25 @@ class Category(str, Enum):
     SERVER = "server"
 
 
+class SubAgentSpec(BaseModel):
+    """Specification of a child sub-agent in a workflow."""
+    name: str
+    instruction: str = "You are a specialized sub-agent."
+    tools: list[str] = Field(default_factory=list)
+    mock_responses: list[MockTurn] = Field(default_factory=list)
+
+
 class TargetSpec(BaseModel):
     """Specification of the agent or workflow target under evaluation."""
     type: Literal["agent", "workflow"] = "agent"
     name: str = "TestAgent"
     instruction: str = "You are a helpful assistant."
     workflow: str | None = None  # e.g. "sequential", "parallel", "loop", "router", "hybrid"
+    sub_agents: list[SubAgentSpec] = Field(default_factory=list)
     tools: list[str] = Field(default_factory=list)  # Registered test tool identifiers
     max_steps: int = 10
+    max_iterations: int = 5  # For loop workflows
+    stop_pattern: str | None = None  # For loop workflows
     tool_timeout_sec: float | None = None
     provider: Literal["deterministic", "live"] = "deterministic"
     model: str | None = None

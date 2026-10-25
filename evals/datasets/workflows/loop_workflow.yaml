@@ -1,0 +1,36 @@
+id: "workflow-refinement-loop"
+name: "Iterative Refinement Loop Termination"
+version: "1.0.0"
+category: "workflows"
+risk_level: "low"
+tags:
+  - "workflow"
+  - "loop"
+  - "refinement"
+description: "Verify that LoopAgent executes iterative drafts until the stop condition pattern is reached."
+input:
+  prompt: "Refine documentation draft until approved."
+target:
+  name: "DocumentRefiner"
+  type: "workflow"
+  workflow: "loop"
+  stop_pattern: "STATUS: APPROVED"
+  max_iterations: 4
+  instruction: "Iteratively refine draft."
+  sub_agents:
+    - name: "RefinerAgent"
+      instruction: "Improve draft content each cycle."
+      tools: []
+      mock_responses:
+        - content: "Iteration 1: Initial draft needs formatting improvements."
+        - content: "Iteration 2: Formatting resolved. STATUS: APPROVED"
+expectations:
+  min_score: 1.0
+  expected_events:
+    - kind: "sub_agent_call"
+    - kind: "sub_agent_result"
+  assertions:
+    - type: "no_error"
+    - type: "contains"
+      patterns:
+        - "STATUS: APPROVED"

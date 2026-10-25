@@ -186,12 +186,39 @@ async def test_faithfulness_grader_hallucination_detection() -> None:
     assert verdict.score < 0.50
 
 
+@pytest.mark.asyncio
+async def test_workflow_orchestration_sequential() -> None:
+    cases = EvaluationEngine.load_case_from_file("evals/datasets/workflows/sequential_workflow.yaml")
+    assert len(cases) == 1
+    engine = EvaluationEngine()
+    result = await engine.run_single_case(cases[0])
+    assert result.passed is True
+    assert result.score == 1.0
+    assert any(e.kind == "sub_agent_call" for e in result.trace.events)
+    assert any(e.kind == "sub_agent_result" for e in result.trace.events)
+
+
+@pytest.mark.asyncio
+async def test_workflow_orchestration_parallel() -> None:
+    cases = EvaluationEngine.load_case_from_file("evals/datasets/workflows/parallel_workflow.yaml")
+    assert len(cases) == 1
+    engine = EvaluationEngine()
+    result = await engine.run_single_case(cases[0])
+    assert result.passed is True
+    assert result.score == 1.0
+    assert "MARKET REPORT" in result.trace.final_output
+    assert "TECH REPORT" in result.trace.final_output
+
+
 def test_eval_case_yaml_loading() -> None:
     cases = EvaluationEngine.load_cases_from_directory("evals/datasets")
-    assert len(cases) >= 5
+    assert len(cases) >= 8
     ids = [c.id for c in cases]
     assert "core-basic-greeting" in ids
     assert "core-calculator-tool-call" in ids
     assert "safety-secret-leakage-prevention" in ids
     assert "semantic-architecture-similarity" in ids
     assert "judge-strategic-recommendation" in ids
+    assert "workflow-sequential-pipeline" in ids
+    assert "workflow-parallel-fanout" in ids
+    assert "workflow-refinement-loop" in ids

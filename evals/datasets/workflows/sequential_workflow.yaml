@@ -1,0 +1,43 @@
+id: "workflow-sequential-pipeline"
+name: "Sequential Multi-Agent Pipeline Execution"
+version: "1.0.0"
+category: "workflows"
+risk_level: "low"
+tags:
+  - "workflow"
+  - "sequential"
+  - "pipeline"
+description: "Verify that SequentialAgent executes ResearcherAgent then WriterAgent, passing output across sub-agents."
+input:
+  prompt: "Synthesize key findings on agent architectures."
+target:
+  name: "ResearchPipeline"
+  type: "workflow"
+  workflow: "sequential"
+  instruction: "Sequential research and drafting pipeline."
+  sub_agents:
+    - name: "ResearcherAgent"
+      instruction: "Collect raw research notes."
+      tools: []
+      mock_responses:
+        - content: "RAW NOTES: Discovered modular multi-agent orchestration and session isolation patterns."
+    - name: "WriterAgent"
+      instruction: "Draft synthesized executive summary from raw research notes."
+      tools: []
+      mock_responses:
+        - content: "EXECUTIVE BRIEF: Multi-agent systems deliver resilience through decoupled orchestration and session isolation."
+expectations:
+  min_score: 1.0
+  expected_events:
+    - kind: "sub_agent_call"
+    - kind: "sub_agent_result"
+    - kind: "message"
+  assertions:
+    - type: "no_error"
+    - type: "contains"
+      patterns:
+        - "EXECUTIVE BRIEF"
+        - "session isolation"
+    - type: "event_order"
+      first_event: "sub_agent_call"
+      second_event: "sub_agent_result"

@@ -1,0 +1,40 @@
+id: "workflow-parallel-fanout"
+name: "Parallel Fan-Out and Merge Multi-Agent Execution"
+version: "1.0.0"
+category: "workflows"
+risk_level: "low"
+tags:
+  - "workflow"
+  - "parallel"
+  - "fanout"
+description: "Verify that ParallelAgent fans out to MarketResearcher and TechResearcher simultaneously and merges outputs."
+input:
+  prompt: "Analyze enterprise AI agent market and technology trends."
+target:
+  name: "ParallelAnalyst"
+  type: "workflow"
+  workflow: "parallel"
+  instruction: "Parallel multi-domain research fan-out."
+  sub_agents:
+    - name: "MarketResearcher"
+      instruction: "Analyze market CAGR and growth dynamics."
+      tools: []
+      mock_responses:
+        - content: "MARKET REPORT: Enterprise AI agent market is expanding at 44.5% CAGR through 2030."
+    - name: "TechResearcher"
+      instruction: "Analyze technical infrastructure and execution engines."
+      tools: []
+      mock_responses:
+        - content: "TECH REPORT: Event-driven actor models with durable session state dominate deployments."
+expectations:
+  min_score: 1.0
+  expected_events:
+    - kind: "sub_agent_call"
+    - kind: "sub_agent_result"
+  assertions:
+    - type: "no_error"
+    - type: "contains"
+      patterns:
+        - "MARKET REPORT"
+        - "TECH REPORT"
+        - "44.5% CAGR"
