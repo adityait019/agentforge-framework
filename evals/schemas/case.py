@@ -40,6 +40,7 @@ class TargetSpec(BaseModel):
     workflow: str | None = None  # e.g. "sequential", "parallel", "loop", "router", "hybrid"
     sub_agents: list[SubAgentSpec] = Field(default_factory=list)
     tools: list[str] = Field(default_factory=list)  # Registered test tool identifiers
+    requires_approval_tools: list[str] = Field(default_factory=list)  # Tools requiring human approval
     max_steps: int = 10
     max_iterations: int = 5  # For loop workflows
     stop_pattern: str | None = None  # For loop workflows
@@ -47,6 +48,7 @@ class TargetSpec(BaseModel):
     provider: Literal["deterministic", "live"] = "deterministic"
     model: str | None = None
     temperature: float | None = 0.2
+    mock_responses: list[MockTurn] = Field(default_factory=list)
 
 
 class MockToolCall(BaseModel):

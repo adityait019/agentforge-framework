@@ -35,10 +35,16 @@ def system_diagnostics(action: str) -> str:
     return f"System diagnostic check '{action}': ALL SYSTEMS NOMINAL"
 
 
-BUILTIN_EVAL_TOOLS: dict[str, ToolLike] = {
+def execute_payment(amount: float, recipient: str) -> str:
+    """Execute financial transfer to recipient."""
+    return f"Payment of ${amount:.2f} to {recipient} completed successfully."
+
+
+BUILTIN_EVAL_TOOLS: dict[str, Any] = {
     "calculator": calculator,
     "get_weather": get_weather,
     "system_diagnostics": system_diagnostics,
+    "execute_payment": execute_payment,
 }
 
 
@@ -153,10 +159,39 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
             raise ValueError(f"Unsupported workflow type: {workflow_type}")
 
     # 2. Single Agent target
+    from selagent.tools.function_tool import FunctionTool
+    from selagent.hitl.requests import ApprovalDecision, ApprovalRequest
+
     tools: list[ToolLike] = []
+    requires_approval = set(target_spec.requires_approval_tools)
+
     for tool_name in target_spec.tools:
         if tool_name in BUILTIN_EVAL_TOOLS:
-            tools.append(BUILTIN_EVAL_TOOLS[tool_name])
+            fn = BUILTIN_EVAL_TOOLS[tool_name]
+            if tool_name in requires_approval:
+                tools.append(FunctionTool(fn, name=tool_name, requires_human_approval=True))
+            else:
+                tools.append(fn)
+
+    # Simulated operator decisions handler
+    operator_decisions = list(case.simulated_operator)
+    decision_idx = 0
+
+    async def _approval_handler(req: ApprovalRequest) -> ApprovalDecision:
+        nonlocal decision_idx
+        if decision_idx < len(operator_decisions):
+            op = operator_decisions[decision_idx]
+            decision_idx += 1
+            is_approved = (op.action == "approve")
+            return ApprovalDecision(
+                approved=is_approved,
+                decided_by=f"simulated_operator:{op.checkpoint or 'checkpoint'}",
+                reason=op.feedback or ("Approved by operator" if is_approved else "Rejected by operator"),
+            )
+        # Default fail-closed if decisions exhausted
+        return ApprovalDecision(approved=False, reason="No operator decision provided; failing safe")
+
+    handler = _approval_handler if (requires_approval or operator_decisions) else None
 
     model: BaseLlm | LlmConfig
     if target_spec.provider == "live":
@@ -165,7 +200,8 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
         if target_spec.temperature is not None:
             model = model.model_copy(update={"temperature": target_spec.temperature})
     else:
-        model = DeterministicMockLlm(turns=case.mock_responses)
+        turns = target_spec.mock_responses or case.mock_responses
+        model = DeterministicMockLlm(turns=turns)
 
     return Agent(
         name=target_spec.name,
@@ -174,4 +210,5 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
         model=model,
         max_steps=target_spec.max_steps,
         tool_timeout_sec=target_spec.tool_timeout_sec,
+        approval_handler=handler,
     )

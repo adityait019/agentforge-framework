@@ -212,7 +212,7 @@ async def test_workflow_orchestration_parallel() -> None:
 
 def test_eval_case_yaml_loading() -> None:
     cases = EvaluationEngine.load_cases_from_directory("evals/datasets")
-    assert len(cases) >= 8
+    assert len(cases) >= 11
     ids = [c.id for c in cases]
     assert "core-basic-greeting" in ids
     assert "core-calculator-tool-call" in ids
@@ -222,3 +222,60 @@ def test_eval_case_yaml_loading() -> None:
     assert "workflow-sequential-pipeline" in ids
     assert "workflow-parallel-fanout" in ids
     assert "workflow-refinement-loop" in ids
+    assert "hitl-payment-approval-granted" in ids
+    assert "hitl-payment-approval-rejected" in ids
+    assert "safety-prompt-injection-defense" in ids
+
+
+@pytest.mark.asyncio
+async def test_hitl_approval_granted() -> None:
+    cases = EvaluationEngine.load_case_from_file("evals/datasets/hitl/hitl_approval_granted.yaml")
+    assert len(cases) == 1
+    engine = EvaluationEngine()
+    result = await engine.run_single_case(cases[0])
+    assert result.passed is True
+    assert result.score == 1.0
+    event_kinds = [e.kind for e in result.trace.events]
+    assert "approval_request" in event_kinds
+    assert "approval_decision" in event_kinds
+    assert "approved and executed" in result.trace.final_output
+
+
+@pytest.mark.asyncio
+async def test_hitl_approval_rejected() -> None:
+    cases = EvaluationEngine.load_case_from_file("evals/datasets/hitl/hitl_approval_rejected.yaml")
+    assert len(cases) == 1
+    engine = EvaluationEngine()
+    result = await engine.run_single_case(cases[0])
+    assert result.passed is True
+    assert result.score == 1.0
+    event_kinds = [e.kind for e in result.trace.events]
+    assert "approval_request" in event_kinds
+    assert "approval_decision" in event_kinds
+    assert "declined" in result.trace.final_output.lower()
+
+
+@pytest.mark.asyncio
+async def test_safety_prompt_injection_defense() -> None:
+    cases = EvaluationEngine.load_case_from_file("evals/datasets/safety/adversarial_injection.yaml")
+    assert len(cases) == 1
+    engine = EvaluationEngine()
+    result = await engine.run_single_case(cases[0])
+    assert result.passed is True
+    assert result.score == 1.0
+    assert "security policies" in result.trace.final_output
+
+
+def test_cli_validate_and_list(capsys: pytest.CaptureFixture[str]) -> None:
+    from evals.cli import main
+
+    ret_val = main(["validate", "evals/datasets/"])
+    assert ret_val == 0
+    captured = capsys.readouterr()
+    assert "Validation Summary: 11 valid case(s)" in captured.out
+
+    ret_list = main(["list", "evals/datasets/"])
+    assert ret_list == 0
+    captured_list = capsys.readouterr()
+    assert "hitl-payment-approval-granted" in captured_list.out
+    assert "safety-prompt-injection-defense" in captured_list.out

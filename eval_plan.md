@@ -222,34 +222,38 @@ The evaluation platform exposes the `selagent-evals` CLI command:
 
 ---
 
-## 8. Phased Delivery Roadmap
+## 8. Phased Delivery Roadmap & Implementation Status
 
-1. **Phase 1: Foundation, Schemas, Trace Recorder, Graders, Core Agent CLI & Reports**
-   - Implement `evals/schemas/` (`case.py`, `trace.py`, `result.py`, `provenance.py`).
-   - Implement `evals/runner/` (`recorder.py`, `deterministic.py`, `engine.py`).
-   - Implement `evals/graders/` (`base.py`, `deterministic.py`, `safety.py`).
-   - Implement `evals/adapters/` (`agent_adapter.py`).
-   - Implement `evals/reporters/` (`markdown.py`, `json_reporter.py`, `junit.py`).
-   - Implement `evals/cli.py` (`validate`, `list`, `run`, `report`).
-   - Register `selagent-evals` in `pyproject.toml`.
-   - Seed `evals/datasets/agent_core/` and verify CLI end-to-end.
+- [x] **Phase 1: Foundation, Schemas, Trace Recorder, Graders, Core Agent CLI & Reports** *(Completed)*
+  - Implemented `evals/schemas/` (`case.py`, `trace.py`, `result.py`, `provenance.py`).
+  - Implemented `evals/runner/` (`recorder.py`, `deterministic.py`, `engine.py`).
+  - Implemented `evals/graders/` (`base.py`, `deterministic.py`, `safety.py`).
+  - Implemented `evals/adapters/` (`agent_adapter.py`).
+  - Implemented `evals/reporters/` (`markdown.py`, `json_reporter.py`, `junit.py`).
+  - Implemented `evals/cli.py` (`validate`, `list`, `run`, `compare`).
+  - Registered `selagent-evals` CLI entrypoint in `pyproject.toml`.
+  - Seeded `evals/datasets/agent_core/` with offline benchmark cases.
 
-2. **Phase 2: Workflows, Human-In-The-Loop, Tasks, Memory & Hard Safety**
-   - Implement `workflow_adapter.py` and `hitl_adapter.py`.
-   - Add eval datasets for Sequential, Parallel, Refinement Loop, and Router topologies.
-   - Add adversarial safety suite (prompt injection, secret redaction, approval bypass).
-   - Enforce hard safety override rule in score aggregator.
+- [x] **Phase 2: Semantic Similarity, LLM-as-Judge & Faithfulness Evaluation** *(Completed)*
+  - Implemented `evals/graders/similarity.py` (n-gram weighted token cosine similarity).
+  - Implemented `evals/graders/judge.py` (`LLMJudgeGrader` with structured JSON scoring & `MockJudgeLlm`).
+  - Implemented `evals/graders/faithfulness.py` (hallucination detection against grounded contexts).
+  - Seeded `evals/datasets/semantic/` (`semantic_similarity.yaml`, `llm_judge.yaml`).
 
-3. **Phase 3: Live Model Execution, Reference Scoring, Cost Tracking & LLM-as-Judge**
-   - Implement `runner/live.py` integrating native `load_llm_config()`.
-   - Implement `graders/judge.py` with standard evaluation rubrics.
-   - Implement `selagent-evals compare` for regression delta analysis.
+- [x] **Phase 3: Multi-Agent & Workflow Orchestration Evals** *(Completed)*
+  - Extended `evals/adapters/agent_adapter.py` for `SequentialAgent`, `ParallelAgent`, `LoopAgent`, and `RouterAgent`.
+  - Added sub-agent mock routing, prompt interpolation, and event recording (`sub_agent_call`, `sub_agent_result`).
+  - Seeded `evals/datasets/workflows/` (`sequential_workflow.yaml`, `parallel_workflow.yaml`, `loop_workflow.yaml`).
 
-4. **Phase 4: Persistence, Server & Concurrency Benchmarks**
-   - Implement `memory_adapter.py` for PostgreSQL and Redis.
-   - Add benchmarks for REST/SSE/WebSocket server endpoints and concurrent agent loads.
+- [x] **Phase 4: Human-in-the-Loop (HITL), Gated Approvals & Adversarial Safety Evals** *(Completed)*
+  - Integrated `FunctionTool(requires_human_approval=True)` and simulated operator decision handlers (`approve`, `reject`).
+  - Added event ordering verification for `approval_request` -> `approval_decision`.
+  - Added adversarial safety evaluation (`safety-prompt-injection-defense`, secret leak prevention).
+  - Enforced critical hard safety override rule in score aggregator.
+  - Seeded `evals/datasets/hitl/` and `evals/datasets/safety/`.
+  - Implemented `selagent-evals compare` for automated regression delta analysis and gate checks.
 
-5. **Phase 5: Trace Replay, CI/CD Gates & Governance**
-   - Implement `runner/replay.py` (`selagent-evals replay`).
-   - Integrate GitHub Actions CI workflows for PR, Main, and Nightly tiers.
-   - Implement immutable result provenance and benchmark dataset governance.
+- [ ] **Phase 5: Trace Replay, CI/CD Gates & Live Persistence Benchmarks** *(Upcoming)*
+  - Implement deterministic trace replayer (`runner/replay.py`).
+  - Add GitHub Actions CI workflow templates for PR (<60s offline) and Nightly suites.
+  - End-to-end live model evaluation with Postgres/Redis session benchmarks.

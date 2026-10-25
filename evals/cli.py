@@ -50,7 +50,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
 
 def cmd_list(args: argparse.Namespace) -> int:
     """List available evaluation cases and metadata."""
-    suite_dir = Path(args.suite or "evals/datasets")
+    suite_dir = Path(getattr(args, "path", None) or args.suite or "evals/datasets")
     if not suite_dir.exists():
         print(f"Error: Suite directory '{suite_dir}' does not exist.", file=sys.stderr)
         return 1
@@ -77,7 +77,7 @@ def cmd_list(args: argparse.Namespace) -> int:
 
 def cmd_run(args: argparse.Namespace) -> int:
     """Run evaluation cases and report outcomes."""
-    suite_path = Path(args.suite)
+    suite_path = Path(getattr(args, "path", None) or args.suite or "evals/datasets")
     if not suite_path.exists():
         print(f"Error: Suite path '{suite_path}' does not exist.", file=sys.stderr)
         return 1
@@ -215,13 +215,15 @@ def main(argv: list[str] | None = None) -> None:
 
     # list
     p_list = subparsers.add_parser("list", help="List available evaluation cases and metadata")
-    p_list.add_argument("--suite", default="evals/datasets", help="Directory of dataset files")
+    p_list.add_argument("path", nargs="?", default=None, help="Directory of dataset files")
+    p_list.add_argument("--suite", default=None, help="Directory of dataset files")
     p_list.add_argument("--tags", help="Comma-separated tags to filter by")
     p_list.add_argument("--categories", help="Comma-separated categories to filter by")
 
     # run
     p_run = subparsers.add_parser("run", help="Execute evaluation cases")
-    p_run.add_argument("--suite", default="evals/datasets", help="Path to YAML dataset file or directory")
+    p_run.add_argument("path", nargs="?", default=None, help="Path to YAML dataset file or directory")
+    p_run.add_argument("--suite", default=None, help="Path to YAML dataset file or directory")
     p_run.add_argument("--concurrency", type=int, default=4, help="Max concurrent case executions")
     p_run.add_argument("--timeout", type=float, default=30.0, help="Default timeout per case in seconds")
     p_run.add_argument("--tags", help="Comma-separated tags to filter by")
@@ -239,17 +241,17 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     if args.command == "validate":
-        sys.exit(cmd_validate(args))
+        return cmd_validate(args)
     elif args.command == "list":
-        sys.exit(cmd_list(args))
+        return cmd_list(args)
     elif args.command == "run":
-        sys.exit(cmd_run(args))
+        return cmd_run(args)
     elif args.command == "compare":
-        sys.exit(cmd_compare(args))
+        return cmd_compare(args)
     else:
         parser.print_help()
-        sys.exit(1)
+        return 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
