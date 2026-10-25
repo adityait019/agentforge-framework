@@ -32,6 +32,7 @@ flowchart TD
 
     Advanced --> Memory[Semantic Memory](memory.md)
     Advanced --> Deploy[Deployment & Server](guides/deployment.md)
+    Advanced --> Evals[Evaluation Platform](evaluations.md)
 
     Practical --> API[API Reference](api-reference.md)
     Practical --> Examples[Examples](examples/simple-agent.md)
@@ -61,9 +62,10 @@ flowchart TD
 - **[Sub-Agents & Orchestration](orchestration.md)**: Multi-agent hierarchies, delegation via `AgentTool` (`as_tool`), and session namespacing.
 - **[Workflow Agents](workflows.md)**: Code-driven, deterministic execution graphs: `SequentialAgent`, `ParallelAgent`, `LoopAgent`, and `RouterAgent`.
 
-### 4. Advanced Capabilities
+### 4. Advanced Capabilities & Safety
 - **[Semantic Memory](memory.md)**: User-scoped long-term memory, vector embeddings (`pgvector`, Ollama, Sentence Transformers), and auto-recall.
 - **[Human-in-the-Loop (HITL)](core-concepts.md#human-in-the-loop-hitl)**: Approval gates, inline parameter editing, questions with `AskHumanTool`, and zero-resource pause/resume.
+- **[Evaluation & Safety Platform](evaluations.md)**: Benchmark datasets in YAML, multi-tier graders, hard safety override rule, trace replay, and CI/CD gates.
 
 ### 5. API Reference
 - **[Complete API Reference](api-reference.md)**: Detailed signatures, parameter tables, exceptions, and usage examples for all public symbols.
@@ -97,8 +99,10 @@ flowchart TD
 | **Zero-Resource Pausing** | `pause_for_human` stops execution without holding open event loops or database locks; resumes cleanly across restarts. |
 | **Secure Secret Management** | Holds env-var *names*, not credentials. Seamlessly resolves secrets from env vars, `_FILE` suffixes, or `/run/secrets/`. |
 | **Enterprise Auditability** | Automatic redaction of sensitive credentials and SHA-256 content hashing in tamper-resistant PostgreSQL logs. |
+| **Evaluation & Safety Benchmarks** | Native `selagent-evals` CLI with declarative YAML datasets, deterministic mock LLMs, hard safety overrides, trace replay, and CI/CD gates. |
 | **Production Ready** | Turnkey FastAPI server (`create_app`) with REST endpoints, SSE, WebSockets, and strict API key authentication. |
 
 ---
 
 *Need immediate help? Check out the [Getting Started Guide](getting-started.md) or explore the [Frequently Asked Questions](faq.md).*
+

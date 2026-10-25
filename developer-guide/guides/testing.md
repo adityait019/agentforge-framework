@@ -162,3 +162,25 @@ pytest tests/test_persistence_e2e.py
 ```
 
 > **Safety Invariant**: The test suite drops `selagent_*` tables between runs. The PostgreSQL tests **refuse to run** unless the database name in the DSN explicitly contains `"test"`.
+
+---
+
+## 7. Declarative Benchmarking with `selagent-evals`
+
+Beyond unit tests, `selagent` includes a full declarative evaluation platform for benchmark datasets, semantic grading, safety verification, and CI/CD release gating:
+
+```bash
+# Validate benchmark datasets:
+selagent-evals validate evals/datasets/
+
+# Run benchmark suites:
+selagent-evals run --suite evals/datasets/ --json-out report.json
+
+# Check for regressions against a baseline:
+selagent-evals compare baseline.json report.json --threshold 0.03
+
+# Replay and forensically inspect a recorded trace:
+selagent-evals replay report.json --case-id hitl-payment-approval-granted
+```
+
+See the complete [Evaluation Platform Guide](../evaluations.md) for details on writing benchmark datasets, configuring graders, and enforcing hard safety rules.

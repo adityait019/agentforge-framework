@@ -1,6 +1,6 @@
 # selagent
 
-Small, async-first agent framework for Python 3.12+. **Status: Phases 1-7 + human in the loop + skills + sub-agents & workflows + FastAPI server** (core loop, tools, SEL metadata, tasks, HITL, skills, persistence & memory, multi-agent orchestration, REST & WebSocket server).
+Small, async-first agent framework for Python 3.12+. **Status: Core runtime (Phases 1-7) + HITL + skills + sub-agents & workflows + FastAPI server + Enterprise Evaluation Platform (`selagent-evals`)** (core ReAct loop, tools, SEL metadata, tasks, approval broker, skills, persistence & pgvector memory, multi-agent orchestration, REST/SSE/WebSocket server, declarative evaluation suites, hard safety overrides, forensic trace replay).
 
 ```python
 from selagent import Agent, LlmConfig, tool
@@ -441,11 +441,40 @@ is still there. `/memory`, `/forget`, `/audit` and `/sessions` show what is stor
 The spec declares the four Azure variables, so a missing one produces one clear message instead of a `KeyError`.
 You play customer, manager and the person Eva questions; in a real system those are different people.
 
+## Evaluation Platform (`selagent-evals`)
+
+`selagent-evals` is an enterprise evaluation and safety benchmarking platform built into the framework. It executes declarative YAML test suites, grades outputs across structural and semantic rubrics, enforces hard safety overrides on credential/PII leaks, detects regressions via delta analysis, and provides forensic trace replaying.
+
+```bash
+# 1. Validate YAML benchmark suites:
+selagent-evals validate evals/datasets/
+
+# 2. Run evaluation benchmarks (runs offline in milliseconds):
+selagent-evals run --suite evals/datasets/ --json-out report.json --junit-out junit.xml --md-out summary.md
+
+# 3. Detect performance and safety regressions against a baseline:
+selagent-evals compare baseline.json report.json --threshold 0.05
+
+# 4. Forensically replay event timeline or re-grade assertions offline:
+selagent-evals replay report.json --case-id hitl-payment-approval-granted
+```
+
+### Key Capabilities
+- **Zero-Dependency Offline Benchmarking**: Executes full agent ReAct loops, tool calls, and workflow orchestration 100% offline via `DeterministicMockLlm`.
+- **Hard Safety Rule**: Any detected credential leakage (OpenAI, Anthropic, AWS, GitHub tokens), PII exposure, or approval bypass collapses the case score to `0.0` (`is_hard_safety_failure=True`).
+- **Multi-Agent & Workflow Topologies**: Native evaluators for `SequentialAgent`, `ParallelAgent`, `LoopAgent`, and `RouterAgent`.
+- **Human-in-the-Loop Simulation**: Tests gated tools with scripted operator checkpoints (`approve`, `modify`, `reject`).
+- **Forensic Trace Replay**: Step through timestamps, events, tool parameters, and re-grade modified assertions in 0ms without re-running models.
+- **CI/CD Integration**: Pre-configured GitHub Actions gates (`.github/workflows/evals-pr.yml` for pull requests and `evals-regression.yml` for nightly tracking).
+
+See the comprehensive [Developer Guide: Evaluation Platform](developer-guide/evaluations.md) for full YAML schemas and grading options.
+
 ## Install / develop
 ```bash
 python3.12 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 pytest && ruff check . && mypy selagent
+selagent-evals run --suite evals/datasets/
 python examples/quickstart.py      # works offline with the built-in MockLlm
 ```
 
@@ -470,6 +499,10 @@ python examples/quickstart.py      # works offline with the built-in MockLlm
 | `create_app` / `serve` | FastAPI application factory and production uvicorn server runner. |
 | `ApiKeyAuth` | Token authentication mapping keys to Principals and roles (SHA-256 hashed). |
 | `ServerConfig` | Tunable runtime configuration for concurrency, rate limits, timeouts, and CORS. |
+| `EvaluationEngine` | Concurrency-controlled evaluation runner for declarative YAML benchmark suites. |
+| `TraceRecorder` | Non-intrusive runtime event recorder capturing execution traces, tool calls, latencies, and tokens. |
+| `TraceReplayer` | Forensic event timeline visualizer and offline assertion re-grading engine (`selagent-evals replay`). |
+| `SafetyGrader` | Hard-safety grader checking secret leakage, PII exposure, approval bypasses, and prompt injection defense. |
 
 ## Behaviour worth knowing
 - Tool failures (bad arguments, exceptions, timeouts, unknown tool) are sent back to the model as
@@ -477,6 +510,4 @@ python examples/quickstart.py      # works offline with the built-in MockLlm
 - Model failures and `max_steps` overruns end the run with an `error` event; `run()` raises `AgentRunError`.
 - `run()` without `session_id` starts a new conversation; reuse `result.session_id` to continue.
 - One in-flight run per session.
-
-## Not yet built (see plan)
-CLI + Docker scaffolding + tracing (8).
+- Hard safety failures in `selagent-evals` immediately force a test case verdict to `FAIL` with a `0.0` score.

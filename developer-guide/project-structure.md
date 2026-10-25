@@ -9,12 +9,20 @@ This document outlines the codebase layout of `selagent-framework`, detailing th
 ```
 selagent-framework/
 ├── .env.example               # Example environment variable template
+├── .github/workflows/         # CI/CD workflows (PR evaluation gate, nightly regression)
 ├── agent_card.json            # Reference SEL Agent card metadata
 ├── docker-compose.yml         # Local Postgres (pgvector) and Redis infrastructure
 ├── pyproject.toml             # Package metadata, dependencies, and tool settings
 ├── README.md                  # Quick framework overview
-├── prompt.md                  # Framework documentation requirements
+├── eval_plan.md               # Enterprise evaluation architecture & roadmap
 ├── developer-guide/           # Complete developer documentation portal
+├── evals/                     # Evaluation platform (selagent-evals)
+│   ├── adapters/              # Agent, workflow, and gated approval test adapters
+│   ├── datasets/              # Declarative YAML evaluation benchmark datasets
+│   ├── graders/               # Multi-tier grading engine (deterministic, safety, judge)
+│   ├── reporters/             # Markdown, JSON, and JUnit XML reporters
+│   ├── runner/                # Execution engine, trace recorder, and trace replayer
+│   └── schemas/               # Pydantic schemas for cases, traces, results, provenance
 ├── examples/                  # Reference applications and demo scripts
 ├── schemas/                   # Generated JSON schemas for tasks
 ├── selagent/                  # Main framework source package
@@ -171,3 +179,4 @@ The test suite covers unit and integration behaviors:
 - `test_memory.py` & `test_embeddings.py`: Semantic memory, cosine distance, and vector lookups.
 - `test_server.py`: FastAPI routes, auth validation, SSE streams, and WebSockets.
 - `test_persistence_e2e.py` & `test_session_backends.py`: PostgreSQL and Redis durability tests.
+- `test_evals.py`: Evaluation platform schemas, graders, runner, HITL, safety, and CLI validation.
