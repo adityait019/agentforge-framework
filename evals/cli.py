@@ -202,6 +202,52 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 1
 
 
+def cmd_replay(args: argparse.Namespace) -> int:
+    """Replay and inspect an execution trace or re-grade against modified assertions."""
+    from evals.runner.replay import TraceReplayer
+
+    source_path = Path(args.source)
+    if not source_path.exists():
+        print(f"Error: Trace or report file '{source_path}' does not exist.", file=sys.stderr)
+        return 1
+
+    try:
+        trace = TraceReplayer.load_trace_from_json(
+            source_path,
+            trace_id=args.trace_id,
+            case_id=args.case_id,
+        )
+    except Exception as exc:
+        print(f"Error loading trace: {exc}", file=sys.stderr)
+        return 1
+
+    timeline = TraceReplayer.format_timeline(trace)
+    print("\n" + timeline + "\n")
+
+    if args.regrade:
+        regrade_path = Path(args.regrade)
+        if not regrade_path.exists():
+            print(f"Error: Regrade case YAML '{regrade_path}' does not exist.", file=sys.stderr)
+            return 1
+        cases = EvaluationEngine.load_case_from_file(regrade_path)
+        if not cases:
+            print("Error: No valid EvalCase found in regrade file.", file=sys.stderr)
+            return 1
+        case = cases[0]
+        replayer = TraceReplayer()
+        result = asyncio.run(replayer.regrade(case=case, trace=trace))
+        print("=" * 60)
+        print(f"RE-GRADE RESULT: {'[PASS]' if result.passed else '[FAIL]'} (Score: {result.score:.2f})")
+        print("=" * 60)
+        for v in result.verdicts:
+            status = "[PASS]" if v.passed else "[FAIL]"
+            print(f"- {v.grader_name:<26}: {status} (score: {v.score:.2f}) - {v.rationale}")
+        print("")
+        return 0 if result.passed else 1
+
+    return 0
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="selagent-evals",
@@ -238,6 +284,13 @@ def main(argv: list[str] | None = None) -> None:
     p_cmp.add_argument("candidate", help="Path to candidate evaluation JSON report")
     p_cmp.add_argument("--threshold", type=float, default=0.05, help="Maximum allowed score drop before failing (default: 0.05 / 5%%)")
 
+    # replay
+    p_rep = subparsers.add_parser("replay", help="Replay and forensically inspect a recorded execution trace")
+    p_rep.add_argument("source", help="Path to trace JSON or EvaluationReport JSON")
+    p_rep.add_argument("--trace-id", help="Filter by specific trace ID")
+    p_rep.add_argument("--case-id", help="Filter by specific case ID")
+    p_rep.add_argument("--regrade", help="Path to an EvalCase YAML file to re-evaluate assertions against the trace")
+
     args = parser.parse_args(argv)
 
     if args.command == "validate":
@@ -248,6 +301,8 @@ def main(argv: list[str] | None = None) -> None:
         return cmd_run(args)
     elif args.command == "compare":
         return cmd_compare(args)
+    elif args.command == "replay":
+        return cmd_replay(args)
     else:
         parser.print_help()
         return 1

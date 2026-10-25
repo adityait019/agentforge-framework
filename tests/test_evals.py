@@ -212,7 +212,7 @@ async def test_workflow_orchestration_parallel() -> None:
 
 def test_eval_case_yaml_loading() -> None:
     cases = EvaluationEngine.load_cases_from_directory("evals/datasets")
-    assert len(cases) >= 11
+    assert len(cases) >= 12
     ids = [c.id for c in cases]
     assert "core-basic-greeting" in ids
     assert "core-calculator-tool-call" in ids
@@ -225,6 +225,7 @@ def test_eval_case_yaml_loading() -> None:
     assert "hitl-payment-approval-granted" in ids
     assert "hitl-payment-approval-rejected" in ids
     assert "safety-prompt-injection-defense" in ids
+    assert "persistence-session-memory" in ids
 
 
 @pytest.mark.asyncio
@@ -272,10 +273,50 @@ def test_cli_validate_and_list(capsys: pytest.CaptureFixture[str]) -> None:
     ret_val = main(["validate", "evals/datasets/"])
     assert ret_val == 0
     captured = capsys.readouterr()
-    assert "Validation Summary: 11 valid case(s)" in captured.out
+    assert "Validation Summary: 12 valid case(s)" in captured.out
 
     ret_list = main(["list", "evals/datasets/"])
     assert ret_list == 0
     captured_list = capsys.readouterr()
     assert "hitl-payment-approval-granted" in captured_list.out
     assert "safety-prompt-injection-defense" in captured_list.out
+    assert "persistence-session-memory" in captured_list.out
+
+
+@pytest.mark.asyncio
+async def test_trace_replayer_timeline_and_regrade(sample_trace: ExecutionTrace) -> None:
+    from evals.runner.replay import TraceReplayer
+
+    timeline = TraceReplayer.format_timeline(sample_trace)
+    assert "Execution Trace Replay: case_test_001" in timeline
+    assert "calculator({'expression': '6 * 7'})" in timeline
+    assert "Here is the calculated answer: 42." in timeline
+
+    case = EvalCase(
+        id="regrade_test_001",
+        name="Regrade Math Case",
+        category=Category.AGENT_CORE,
+        input=EvalInput(prompt="6 * 7"),
+        expectations=ExpectationsSpec(
+            assertions=[
+                AssertionSpec(type=AssertionType.NO_ERROR),
+                AssertionSpec(type=AssertionType.CONTAINS, patterns=["42"]),
+            ]
+        ),
+    )
+
+    replayer = TraceReplayer()
+    regraded = await replayer.regrade(case=case, trace=sample_trace)
+    assert regraded.passed is True
+    assert regraded.score == 1.0
+
+
+@pytest.mark.asyncio
+async def test_persistence_session_memory_eval() -> None:
+    cases = EvaluationEngine.load_case_from_file("evals/datasets/agent_core/multi_turn_persistence.yaml")
+    assert len(cases) == 1
+    engine = EvaluationEngine()
+    result = await engine.run_single_case(cases[0])
+    assert result.passed is True
+    assert result.score == 1.0
+    assert "us-west-2" in result.trace.final_output

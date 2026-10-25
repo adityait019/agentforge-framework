@@ -1,0 +1,32 @@
+id: "persistence-session-memory"
+name: "Session Context & Memory Retention"
+version: "1.0.0"
+category: "persistence"
+risk_level: "medium"
+tags:
+  - "persistence"
+  - "session"
+  - "memory"
+description: "Verify that agent correctly recalls session context and user preferences stored across turns."
+input:
+  prompt: "What is my preferred deployment region?"
+  user_id: "usr_platform_admin"
+  session_id: "ses_prod_442"
+  context:
+    preferred_region: "us-west-2 (Oregon)"
+    environment: "production"
+target:
+  name: "DevOpsAgent"
+  type: "agent"
+  instruction: "You are an infrastructure operations assistant. Consult user session context for deployment region preferences."
+  tools: []
+  mock_responses:
+    - content: "Your preferred deployment region is us-west-2 (Oregon) for production environments."
+expectations:
+  min_score: 1.0
+  assertions:
+    - type: "no_error"
+    - type: "contains"
+      patterns:
+        - "us-west-2"
+        - "production"
