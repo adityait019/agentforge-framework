@@ -21,7 +21,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from selagent._ids import new_id
+from selagent.logging import log_context
 from selagent.runner import Runner
+from selagent.tracing import Span, SpanKind, tracer
 from selagent.server.auth import Authenticator, DevAuth
 from selagent.server.config import ServerConfig
 from selagent.server.deps import make_get_principal, make_optional_principal
@@ -135,11 +137,30 @@ def create_app(
             rid = new_id("req_")
         request.state.request_id = rid
 
-        response = await call_next(request)
-        response.headers["X-Request-ID"] = rid
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Cache-Control"] = "no-store"
-        return response
+        # W3C Trace Context propagation
+        traceparent = request.headers.get("traceparent")
+        parent_trace_id, parent_span_id, _ = Span.from_traceparent(traceparent)
+
+        with tracer.span(
+            f"{request.method} {request.url.path}",
+            kind=SpanKind.SERVER,
+            trace_id=parent_trace_id,
+            parent_span_id=parent_span_id,
+            attributes={
+                "http.method": request.method,
+                "http.url": str(request.url),
+                "http.target": request.url.path,
+                "http.request_id": rid,
+            },
+        ) as span:
+            with log_context(trace_id=span.trace_id, span_id=span.span_id):
+                response = await call_next(request)
+                span.set_attribute("http.status_code", response.status_code)
+                response.headers["traceparent"] = span.to_traceparent()
+                response.headers["X-Request-ID"] = rid
+                response.headers["X-Content-Type-Options"] = "nosniff"
+                response.headers["Cache-Control"] = "no-store"
+                return response
 
     # --- error handler ---------------------------------------------------------------
 

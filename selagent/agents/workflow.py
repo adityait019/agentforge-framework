@@ -43,6 +43,13 @@ from selagent.models.config import LlmConfig
 from selagent.sessions.base import BaseSessionService
 from selagent.sessions.in_memory import InMemorySessionService
 
+from selagent.tracing import (
+    SELAGENT_WORKFLOW_AGENT,
+    SELAGENT_WORKFLOW_STEP,
+    SpanKind,
+    trace,
+)
+
 log = logging.getLogger("selagent")
 
 
@@ -65,58 +72,72 @@ async def _run_child(
     child_app = _child_app(parent_ctx.app_name, child_agent.name)
     child_sid = _child_session_id(parent_ctx.session.id, child_agent.name, str(step))
 
-    # Emit into parent stream.
-    _emit(parent_ctx, EventKind.SUB_AGENT_CALL, {
-        "sub_agent": child_agent.name,
-        "step": step,
-        "input": message[:200],  # brief for audit; full text is in child session
-        "child_session_id": child_sid,
-    })
+    with trace(
+        f"workflow.sub_agent {child_agent.name}",
+        kind=SpanKind.WORKFLOW,
+        attributes={
+            SELAGENT_WORKFLOW_AGENT: child_agent.name,
+            SELAGENT_WORKFLOW_STEP: str(step),
+            "selagent.child_session_id": child_sid,
+        },
+    ) as sub_span:
+        log.info("Workflow invoking sub-agent '%s' (step %s)", child_agent.name, step)
 
-    child_session = await actual_svc.create_session(
-        app_name=child_app,
-        user_id=parent_ctx.user_id,
-        session_id=child_sid,
-        state={},
-    )
-    user_evt = Event(author="user", kind=EventKind.MESSAGE, message=Message.user(message))
-    await actual_svc.append_event(child_session, user_evt)
+        # Emit into parent stream.
+        _emit(parent_ctx, EventKind.SUB_AGENT_CALL, {
+            "sub_agent": child_agent.name,
+            "step": step,
+            "input": message[:200],  # brief for audit; full text is in child session
+            "child_session_id": child_sid,
+        })
 
-    child_ctx = InvocationContext(
-        app_name=child_app,
-        user_id=parent_ctx.user_id,
-        session=child_session,
-        session_service=actual_svc,
-    )
+        child_session = await actual_svc.create_session(
+            app_name=child_app,
+            user_id=parent_ctx.user_id,
+            session_id=child_sid,
+            state={},
+        )
+        user_evt = Event(author="user", kind=EventKind.MESSAGE, message=Message.user(message))
+        await actual_svc.append_event(child_session, user_evt)
 
-    events: list[Event] = []
-    try:
-        async for event in child_agent.run_async(child_ctx):
-            await actual_svc.append_event(child_session, event)
-            events.append(event)
-    except Exception as exc:
+        child_ctx = InvocationContext(
+            app_name=child_app,
+            user_id=parent_ctx.user_id,
+            session=child_session,
+            session_service=actual_svc,
+        )
+
+        events: list[Event] = []
+        try:
+            async for event in child_agent.run_async(child_ctx):
+                await actual_svc.append_event(child_session, event)
+                events.append(event)
+        except Exception as exc:
+            sub_span.record_exception(exc)
+            _emit(parent_ctx, EventKind.SUB_AGENT_RESULT, {
+                "sub_agent": child_agent.name, "step": step,
+                "child_session_id": child_sid, "event_count": len(events), "status": "error",
+            })
+            raise SubAgentError(
+                f"Sub-agent {child_agent.name!r} raised {type(exc).__name__}: {exc}"
+            ) from exc
+
+        final = events[-1] if events else None
+        if final is None or final.kind is EventKind.ERROR:
+            err = (final.error or "no output") if final else "no events"
+            _emit(parent_ctx, EventKind.SUB_AGENT_RESULT, {
+                "sub_agent": child_agent.name, "step": step,
+                "child_session_id": child_sid, "event_count": len(events), "status": "error",
+                "error": err,
+            })
+            raise SubAgentError(f"Sub-agent {child_agent.name!r} failed: {err}")
+
         _emit(parent_ctx, EventKind.SUB_AGENT_RESULT, {
             "sub_agent": child_agent.name, "step": step,
-            "child_session_id": child_sid, "event_count": len(events), "status": "error",
+            "child_session_id": child_sid, "event_count": len(events), "status": "ok",
         })
-        raise SubAgentError(
-            f"Sub-agent {child_agent.name!r} raised {type(exc).__name__}: {exc}"
-        ) from exc
-
-    final = events[-1] if events else None
-    if final is None or final.kind is EventKind.ERROR:
-        err = (final.error or "no output") if final else "no events"
-        _emit(parent_ctx, EventKind.SUB_AGENT_RESULT, {
-            "sub_agent": child_agent.name, "step": step,
-            "child_session_id": child_sid, "event_count": len(events), "status": "error",
-        })
-        raise SubAgentError(f"Sub-agent {child_agent.name!r} failed: {err}")
-
-    _emit(parent_ctx, EventKind.SUB_AGENT_RESULT, {
-        "sub_agent": child_agent.name, "step": step,
-        "child_session_id": child_sid, "event_count": len(events), "status": "ok",
-    })
-    return final.text or "", events
+        log.info("Sub-agent '%s' completed step %s in %.2fms", child_agent.name, step, sub_span.duration_ms)
+        return final.text or "", events
 
 
 def _emit(ctx: InvocationContext, kind: EventKind, data: dict[str, Any]) -> None:

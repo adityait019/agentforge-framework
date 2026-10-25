@@ -16,6 +16,13 @@ from selagent.hitl.requests import (
     PendingRequest,
 )
 from selagent.tools.base import BaseTool, ToolContext
+from selagent.tracing import (
+    SELAGENT_AGENT_NAME,
+    SELAGENT_HITL_CHECKPOINT,
+    SELAGENT_TOOL_NAME,
+    SpanKind,
+    trace,
+)
 
 log = logging.getLogger("selagent")
 
@@ -79,41 +86,61 @@ class HumanGate:
             tool_call_id=ctx.tool_call_id,
             estimated_duration_sec=getattr(tool, "estimated_duration_sec", None),
         )
-        emit(Event(author=agent_name, kind=EventKind.APPROVAL_REQUEST, data=request.model_dump(mode="json")))
+        with trace(
+            f"hitl.approval {tool.name}",
+            kind=SpanKind.HITL,
+            attributes={
+                SELAGENT_TOOL_NAME: tool.name,
+                SELAGENT_AGENT_NAME: agent_name,
+                "selagent.hitl.reason": reason,
+            },
+        ) as hitl_span:
+            emit(Event(author=agent_name, kind=EventKind.APPROVAL_REQUEST, data=request.model_dump(mode="json")))
+            log.info("Approval requested for tool '%s' by agent '%s'", tool.name, agent_name)
 
-        handler = self.approval_handler
-        if handler is None:
-            decision = ApprovalDecision(
-                approved=False, reason="no approval handler is configured (denied by default)"
-            )
-        else:
-            try:
-                async with asyncio.timeout(self.approval_timeout_sec):
-                    raw = await handler(request)
-            except TimeoutError:
+            handler = self.approval_handler
+            if handler is None:
                 decision = ApprovalDecision(
-                    approved=False, reason=f"no decision within {self.approval_timeout_sec}s"
-                )
-            except Exception as exc:
-                log.exception("approval handler failed for %s", tool.name)
-                decision = ApprovalDecision(
-                    approved=False, reason=f"approval handler failed ({type(exc).__name__})"
+                    approved=False, reason="no approval handler is configured (denied by default)"
                 )
             else:
-                if isinstance(raw, Deferred):
-                    if allow_defer:
-                        return PendingRequest.from_approval(request)  # run pauses; no decision yet
+                try:
+                    async with asyncio.timeout(self.approval_timeout_sec):
+                        raw = await handler(request)
+                except TimeoutError:
                     decision = ApprovalDecision(
-                        approved=False,
-                        reason="deferred approval needs a session: call it through a Runner",
+                        approved=False, reason=f"no decision within {self.approval_timeout_sec}s"
                     )
-                elif isinstance(raw, ApprovalDecision):
-                    decision = raw
+                except Exception as exc:
+                    hitl_span.record_exception(exc)
+                    log.exception("approval handler failed for %s", tool.name)
+                    decision = ApprovalDecision(
+                        approved=False, reason=f"approval handler failed ({type(exc).__name__})"
+                    )
                 else:
-                    decision = ApprovalDecision(approved=bool(raw))
+                    if isinstance(raw, Deferred):
+                        hitl_span.set_attribute("selagent.hitl.status", "deferred")
+                        if allow_defer:
+                            return PendingRequest.from_approval(request)  # run pauses; no decision yet
+                        decision = ApprovalDecision(
+                            approved=False,
+                            reason="deferred approval needs a session: call it through a Runner",
+                        )
+                    elif isinstance(raw, ApprovalDecision):
+                        decision = raw
+                    else:
+                        decision = ApprovalDecision(approved=bool(raw))
 
-        self.record_decision(request.id, tool.name, decision, agent_name=agent_name, emit=emit)
-        return decision
+            hitl_span.set_attribute("selagent.hitl.approved", decision.approved)
+            hitl_span.set_attribute("selagent.hitl.decision", "approved" if decision.approved else "denied")
+            log.info(
+                "Approval decision for tool '%s': %s (by %s)",
+                tool.name,
+                "APPROVED" if decision.approved else "DENIED",
+                decision.decided_by or "policy",
+            )
+            self.record_decision(request.id, tool.name, decision, agent_name=agent_name, emit=emit)
+            return decision
 
     def record_decision(
         self, request_id: str, tool_name: str, decision: ApprovalDecision, *, agent_name: str, emit: Emit

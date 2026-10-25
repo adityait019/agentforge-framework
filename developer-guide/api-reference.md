@@ -361,3 +361,72 @@ Runs the FastAPI application using Uvicorn.
 def serve(app: FastAPI, host: str = "127.0.0.1", port: int = 8000) -> None
 async def serve_async(app: FastAPI, host: str = "127.0.0.1", port: int = 8000) -> None
 ```
+
+---
+
+## 9. Logging & Distributed Tracing
+
+### `configure_logging`
+
+One-line configuration for structured JSON or colored console output with secret redaction and contextvars injection.
+
+#### Signature
+```python
+def configure_logging(
+    level: int | str = logging.INFO,
+    *,
+    fmt: Literal["console", "json"] = "console",
+    stream: Any = None,
+    redact_secrets: bool = True,
+) -> None
+```
+
+### `log_context`
+
+Context manager and scope helper managing asynchronous correlation tags (`session_id`, `user_id`, `agent_name`, `trace_id`, `span_id`).
+
+#### Signature
+```python
+@contextmanager
+def log_context(
+    *,
+    session_id: str | None = None,
+    user_id: str | None = None,
+    agent_name: str | None = None,
+    trace_id: str | None = None,
+    span_id: str | None = None,
+) -> Generator[None, None, None]
+```
+
+### `Tracer`
+
+Context-propagating distributed tracer aligned with OpenTelemetry GenAI Semantic Conventions.
+
+#### Methods
+- `span(name: str, *, kind: SpanKind = SpanKind.INTERNAL, parent: Span | str | None = None, trace_id: str | None = None, attributes: dict[str, Any] | None = None) -> _SpanContextManager`
+- `add_exporter(exporter: BaseSpanExporter) -> None`
+- `remove_exporter(exporter: BaseSpanExporter) -> None`
+- `clear_exporters() -> None`
+
+### `Span`
+
+Core unit of execution capturing timings, attributes, events, and exceptions with automatic secret redaction.
+
+#### Methods
+- `set_attribute(key: str, value: Any) -> Span`
+- `set_attributes(attributes: dict[str, Any]) -> Span`
+- `add_event(name: str, attributes: dict[str, Any] | None = None) -> Span`
+- `record_exception(exc: BaseException, escaped: bool = True) -> Span`
+- `to_traceparent() -> str`: Formats span as W3C Traceparent header.
+- `from_traceparent(traceparent: str | None) -> tuple[str | None, str | None, bool]`: Parses W3C header.
+- `to_dict() -> dict[str, Any]`: OpenTelemetry-compatible JSON dictionary.
+
+### `SpanKind`
+Enum values: `INTERNAL`, `SERVER`, `CLIENT`, `AGENT`, `LLM`, `TOOL`, `WORKFLOW`, `HITL`.
+
+### Exporters
+- `ConsoleSpanExporter(stream: Any = None, logger: logging.Logger | None = None)`
+- `InMemorySpanExporter(max_spans: int = 10000)`
+- `JsonSpanExporter(filepath_or_stream: Any = None)`
+- `OpenTelemetryBridge(otel_tracer: Any = None)`: Bridges spans to OpenTelemetry TracerProvider if installed.
+

@@ -1,43 +1,147 @@
-# How-To: Debugging & Troubleshooting
+# How-To: Debugging, Logging & Distributed Tracing
 
-This guide covers diagnostic techniques, event tracing, and logging tools for debugging applications built on `selagent-framework`.
+This guide covers diagnostic techniques, structured logging, distributed tracing, and event streaming for applications built on `selagent-framework`.
 
 ---
 
-## 1. Enabling Verbose Logging
+## 1. Structured & Contextual Logging
 
-`selagent` uses Python's standard `logging` library under the logger name `"selagent"`:
+`selagent` provides high-performance, structured logging with automatic context propagation via `contextvars` and secret redaction.
+
+### Quick Setup
+
+Configure logging in one line with `configure_logging`:
 
 ```python
 import logging
+from selagent.logging import configure_logging
 
-# Configure standard root logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-)
+# Human-friendly colored terminal output with correlation tags
+configure_logging(level=logging.INFO, fmt="console")
 
-# Set selagent logger to DEBUG to inspect tool dispatches and model turns
-logging.getLogger("selagent").setLevel(logging.DEBUG)
+# Or production JSON output for Datadog / CloudWatch / ELK
+configure_logging(level=logging.INFO, fmt="json")
 ```
 
-### Log Levels
-- **`DEBUG`**: Raw prompts, tool schema serialization, retry backoff sleep intervals, and lease renewal ticks.
-- **`INFO`**: Turn start/end, session creation, and server startup/shutdown messages.
-- **`WARNING`**: Lease expiration warnings, graceful shutdown timeouts, and unretried tool errors.
-- **`ERROR`**: Fatal model failures, database conflicts, and unhandled exceptions.
+### Contextual Correlation
+
+Contextual fields (`session_id`, `user_id`, `agent_name`, `trace_id`, `span_id`) are stored in `contextvars` and automatically stamped on all log records produced across async coroutines and threadpools:
+
+```python
+from selagent.logging import log_context
+
+with log_context(session_id="sess_123", user_id="usr_abc", agent_name="finance_agent"):
+    # Any logging call within this scope automatically contains the context!
+    logger.info("Executing transaction check")
+```
+
+JSON output example:
+```json
+{
+  "timestamp": "2026-10-26T01:15:30.123456Z",
+  "level": "INFO",
+  "name": "selagent",
+  "message": "Executing transaction check",
+  "session_id": "sess_123",
+  "user_id": "usr_abc",
+  "agent_name": "finance_agent",
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "span_id": "00f067aa0ba902b7"
+}
+```
+
+Console output example:
+```text
+2026-10-26 01:15:30.123 [INFO] [agent:finance_agent sess:sess_123 trc:4bf92f35] selagent: Executing transaction check
+```
+
+### Built-in Secret Redaction
+
+The logging subsystem automatically redacts sensitive tokens, API keys, passwords, bearer tokens, and secrets from both messages and dictionary arguments.
 
 ---
 
-## 2. Event Stream Inspection
+## 2. Distributed Tracing
 
-Rather than waiting for the final output string, stream events to observe the exact sequence of reasoning and tool executions:
+`selagent` includes a zero-dependency distributed tracing subsystem aligned with **OpenTelemetry GenAI Semantic Conventions**.
+
+### Architecture Overview
+
+- **Automatic Span Emission**:
+  - `SpanKind.AGENT`: Root turn span (`agent.run <name>`) with session and user metadata.
+  - `SpanKind.LLM`: Model invocation (`llm.generate <model>`) tracking prompt/completion tokens and model IDs.
+  - `SpanKind.TOOL`: Function tool executions (`tool.<name>`) tracking duration, redacted arguments, and errors.
+  - `SpanKind.WORKFLOW`: Workflow pipeline steps (`workflow.sub_agent <name>`).
+  - `SpanKind.HITL`: Human-in-the-loop checkpoints (`hitl.approval <tool>`).
+  - `SpanKind.SERVER`: FastAPI HTTP requests with W3C `traceparent` extraction.
+- **Trace Context Propagation**:
+  - Automatically linked across parent/child spans via async `contextvars`.
+  - Automatically injected into `Event.trace_id` and `Event.span_id`.
+  - Serialized to and parsed from W3C Trace Context `traceparent` headers (`00-{trace_id}-{span_id}-01`).
+
+### Using the Tracer
+
+```python
+from selagent.tracing import tracer, trace, SpanKind
+
+# Global trace context manager
+with trace("custom_operation", kind=SpanKind.INTERNAL, attributes={"query": "test"}) as span:
+    span.add_event("stage_1_completed", {"items": 5})
+    # Do work...
+```
+
+### Exporters
+
+`selagent` supports pluggable exporters that can be registered on `tracer`:
+
+```python
+from selagent.tracing import (
+    tracer,
+    ConsoleSpanExporter,
+    InMemorySpanExporter,
+    JsonSpanExporter,
+    OpenTelemetryBridge,
+)
+
+# 1. Console exporter (logs human-readable traces to stderr / logger)
+tracer.add_exporter(ConsoleSpanExporter())
+
+# 2. JSON Lines file exporter
+tracer.add_exporter(JsonSpanExporter("traces.jsonl"))
+
+# 3. In-memory exporter (ideal for testing, assertions, and evals)
+memory_exporter = InMemorySpanExporter()
+tracer.add_exporter(memory_exporter)
+
+# 4. OpenTelemetry SDK bridge (for Datadog, Honeycomb, Jaeger, New Relic)
+# Zero external dependency required: forwards spans if opentelemetry is installed
+tracer.add_exporter(OpenTelemetryBridge())
+```
+
+### W3C Traceparent Header Propagation
+
+In distributed microservices, incoming HTTP headers containing `traceparent` automatically correlate agent runs with upstream API gateways:
+
+```python
+# Client request:
+# GET /sessions/{id}/runs HTTP/1.1
+# traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+
+# Response headers:
+# traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-5d41402abc4b2a76-01
+```
+
+---
+
+## 3. Event Stream Inspection
+
+Rather than waiting for the final output string, stream events to observe the exact sequence of reasoning, tool executions, and trace IDs:
 
 ```python
 from selagent import EventKind
 
-async for event in agent.run_stream("Calculate balance for account ACC-42"):
-    print(f"[{event.timestamp.strftime('%H:%M:%S')}] {event.kind.value.upper()}:")
+async for event in runner.run_stream("Calculate balance for account ACC-42"):
+    print(f"[{event.timestamp.strftime('%H:%M:%S')}] {event.kind.value.upper()} (trace={event.trace_id}):")
     
     if event.kind == EventKind.TOOL_CALL:
         calls = event.message.tool_calls if event.message else []
@@ -55,33 +159,31 @@ async for event in agent.run_stream("Calculate balance for account ACC-42"):
 
 ---
 
-## 3. Isolating Logic with `MockLlm`
+## 4. Isolating Logic with `MockLlm`
 
-If an agent behaves unexpectedly, determine whether the issue is caused by the model's non-deterministic reasoning or a bug in your tool logic by replacing the model with `MockLlm`:
+If an agent behaves unexpectedly, determine whether the issue is caused by non-deterministic reasoning or a bug in your tool logic by replacing the model with `MockLlm`:
 
 ```python
-from selagent import MockLlm
+from selagent import Agent, MockLlm, tool_call
 
-# Script the exact tool call you want to test
 mock_llm = MockLlm([
-    MockLlm.tool_call("my_tool", {"param_a": "test_value"}),
+    tool_call("my_tool", param_a="test_value"),
     "Final synthetic response after tool execution.",
 ])
 
 agent = Agent(model=mock_llm, name="debugger", tools=[my_tool])
-result = agent.run_sync("Trigger test")
+result = await agent.run("Trigger test")
 ```
 
 If this succeeds, the issue is with the LLM prompt or parameters; if it fails, the bug is inside `my_tool`.
 
 ---
 
-## 4. Recovering from Cut-Off Turns (`needs_recovery`)
+## 5. Recovering from Cut-Off Turns (`needs_recovery`)
 
 If a worker node crashes mid-turn after an LLM requested tools but before the tool results could be persisted:
 
 ```python
-# Check if the session was cut off mid-turn
 if await runner.needs_recovery(session_id="ses_abc"):
     print("Session was cut off mid-turn. Calling resume({}) to close unanswered calls...")
     # Resuming with empty responses reports 'unknown outcome' to the model safely
@@ -90,12 +192,11 @@ if await runner.needs_recovery(session_id="ses_abc"):
 
 ---
 
-## 5. Inspecting the Audit Trail
+## 6. Inspecting the Audit Trail
 
 The audit log maintains an append-only summary of decisions with credentials redacted:
 
 ```python
-# Query recent audit records for a session
 records = await audit_log.query(session_id="ses_abc", limit=20)
 
 for rec in records:

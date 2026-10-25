@@ -133,14 +133,45 @@ class Runner:
                 "recorded (a crash or restart). Call resume({}) to close it, then send your message."
             )
 
-        await self._record(
-            session, Event(author="user", kind=EventKind.MESSAGE, message=Message.user(message))
+        from selagent.logging import log_context
+        from selagent.tracing import (
+            SELAGENT_AGENT_NAME,
+            SELAGENT_SESSION_ID,
+            SELAGENT_USER_ID,
+            SpanKind,
+            trace,
         )
-        ctx = InvocationContext(
-            app_name=self.app_name, user_id=user_id, session=session, session_service=svc
-        )
-        async for event in self._drive(session, ctx):
-            yield event
+
+        with log_context(session_id=session.id, user_id=user_id, agent_name=self.agent.name):
+            with trace(
+                f"agent.run {self.agent.name}",
+                kind=SpanKind.AGENT,
+                attributes={
+                    SELAGENT_SESSION_ID: session.id,
+                    SELAGENT_USER_ID: user_id,
+                    SELAGENT_AGENT_NAME: self.agent.name,
+                    "selagent.input": message[:200],
+                },
+            ) as span:
+                log.info("Agent '%s' started turn for session '%s'", self.agent.name, session.id)
+                await self._record(
+                    session, Event(author="user", kind=EventKind.MESSAGE, message=Message.user(message))
+                )
+                ctx = InvocationContext(
+                    app_name=self.app_name, user_id=user_id, session=session, session_service=svc
+                )
+                total_events = 0
+                async for event in self._drive(session, ctx):
+                    total_events += 1
+                    yield event
+
+                log.info(
+                    "Agent '%s' completed turn for session '%s' in %.2fms (%d events)",
+                    self.agent.name,
+                    session.id,
+                    span.duration_ms,
+                    total_events,
+                )
 
     async def run(
         self, message: str, *, user_id: str = "default", session_id: str | None = None
@@ -210,28 +241,59 @@ class Runner:
                 )
             answers[request_id] = _normalize(request, raw)
 
-        # Claim first: saving each decision is what makes the request ours. Nothing has run yet,
-        # so losing this race is safe.
-        for request_id, answer in answers.items():
-            request = waiting[request_id]
-            event = (
-                decision_event(self.agent.name, request_id, request.tool, answer)
-                if isinstance(answer, ApprovalDecision)
-                else input_response_event(self.agent.name, request_id, answer)
-            )
-            await self._record(session, event)
-            yield event
-
-        ctx = InvocationContext(
-            app_name=self.app_name,
-            user_id=user_id,
-            session=session,
-            session_service=self.session_service,
-            resume=answers,
-            resume_requests=waiting,
+        from selagent.logging import log_context
+        from selagent.tracing import (
+            SELAGENT_AGENT_NAME,
+            SELAGENT_SESSION_ID,
+            SELAGENT_USER_ID,
+            SpanKind,
+            trace,
         )
-        async for event in self._drive(session, ctx):
-            yield event
+
+        with log_context(session_id=session.id, user_id=user_id, agent_name=self.agent.name):
+            with trace(
+                f"agent.resume {self.agent.name}",
+                kind=SpanKind.AGENT,
+                attributes={
+                    SELAGENT_SESSION_ID: session.id,
+                    SELAGENT_USER_ID: user_id,
+                    SELAGENT_AGENT_NAME: self.agent.name,
+                    "selagent.resumed_requests": list(answers.keys()),
+                },
+            ) as span:
+                log.info(
+                    "Agent '%s' resuming session '%s' with %d answer(s)",
+                    self.agent.name,
+                    session.id,
+                    len(answers),
+                )
+                for request_id, answer in answers.items():
+                    request = waiting[request_id]
+                    event = (
+                        decision_event(self.agent.name, request_id, request.tool, answer)
+                        if isinstance(answer, ApprovalDecision)
+                        else input_response_event(self.agent.name, request_id, answer)
+                    )
+                    await self._record(session, event)
+                    yield event
+
+                ctx = InvocationContext(
+                    app_name=self.app_name,
+                    user_id=user_id,
+                    session=session,
+                    session_service=self.session_service,
+                    resume=answers,
+                    resume_requests=waiting,
+                )
+                async for event in self._drive(session, ctx):
+                    yield event
+
+                log.info(
+                    "Agent '%s' finished resume for session '%s' in %.2fms",
+                    self.agent.name,
+                    session.id,
+                    span.duration_ms,
+                )
 
     async def resume(
         self,

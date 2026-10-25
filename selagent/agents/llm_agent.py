@@ -46,6 +46,21 @@ from selagent.tasks import (
 )
 from selagent.tools import BaseTool, FunctionTool, ToolContext, ToolLike
 from selagent.tools.function_tool import serialize_result
+from selagent.tracing import (
+    GEN_AI_REQUEST_MODEL,
+    GEN_AI_SYSTEM,
+    GEN_AI_USAGE_COMPLETION_TOKENS,
+    GEN_AI_USAGE_PROMPT_TOKENS,
+    GEN_AI_USAGE_TOTAL_TOKENS,
+    SELAGENT_AGENT_NAME,
+    SELAGENT_MAX_STEPS,
+    SELAGENT_TOOL_ARGUMENTS,
+    SELAGENT_TOOL_CALL_ID,
+    SELAGENT_TOOL_NAME,
+    SELAGENT_TURN_STEP,
+    SpanKind,
+    trace,
+)
 
 log = logging.getLogger("selagent")
 
@@ -306,16 +321,38 @@ class Agent(BaseAgent):
                 if event.kind is EventKind.INTERRUPT:
                     return
 
-        for _ in range(self.max_steps):
-            try:
-                request = LlmRequest(
-                    messages=await self._build_messages(ctx, recalled), tools=specs
-                )
-                response = await self.llm.generate(request)
-            except Exception as exc:
-                log.exception("agent %s: model call failed", self.name)
-                yield self._error(f"{type(exc).__name__}: {exc}")
-                return
+        for step in range(self.max_steps):
+            model_id = (
+                getattr(self.llm, "model", None)
+                or getattr(self.llm, "model_name", None)
+                or getattr(self._model_spec, "model", "model")
+            )
+            with trace(
+                f"llm.generate {model_id}",
+                kind=SpanKind.LLM,
+                attributes={
+                    GEN_AI_SYSTEM: getattr(self.llm, "provider", None) or "selagent",
+                    GEN_AI_REQUEST_MODEL: str(model_id),
+                    SELAGENT_AGENT_NAME: self.name,
+                    SELAGENT_TURN_STEP: step + 1,
+                    SELAGENT_MAX_STEPS: self.max_steps,
+                },
+            ) as llm_span:
+                try:
+                    request = LlmRequest(
+                        messages=await self._build_messages(ctx, recalled), tools=specs
+                    )
+                    response = await self.llm.generate(request)
+                    if response.usage:
+                        llm_span.set_attributes({
+                            GEN_AI_USAGE_PROMPT_TOKENS: response.usage.prompt_tokens,
+                            GEN_AI_USAGE_COMPLETION_TOKENS: response.usage.completion_tokens,
+                            GEN_AI_USAGE_TOTAL_TOKENS: response.usage.total_tokens,
+                        })
+                except Exception as exc:
+                    log.exception("agent %s: model call failed", self.name)
+                    yield self._error(f"{type(exc).__name__}: {exc}")
+                    return
 
             msg = response.message.model_copy(update={"role": "assistant"})
             if not msg.tool_calls:
@@ -489,47 +526,67 @@ class Agent(BaseAgent):
             emit=_threadsafe(emit),
             _session_service=ctx.session_service,
         )
-        try:
-            if isinstance(tool, AskHumanTool):
-                return await self._ask_human(tool, call, tool_ctx, emit, resumed)
+        with trace(
+            f"tool.{tool.name}",
+            kind=SpanKind.TOOL,
+            attributes={
+                SELAGENT_TOOL_NAME: tool.name,
+                SELAGENT_TOOL_CALL_ID: call.id,
+                SELAGENT_TOOL_ARGUMENTS: call.arguments,
+                SELAGENT_AGENT_NAME: self.name,
+            },
+        ) as tool_span:
+            try:
+                if isinstance(tool, AskHumanTool):
+                    return await self._ask_human(tool, call, tool_ctx, emit, resumed)
 
-            auth = await self._authorize(tool, call, tool_ctx, emit, resumed)
-            if auth.pending is not None:
-                return _ToolRun(pending=auth.pending)
-            if auth.denied is not None:
-                denial = TaskOutcome(call.name, OutcomeStatus.DENIED, decision=auth.denied)
-                denied_data = (
-                    denial.event_data()
-                    if isinstance(tool, TaskTool)
-                    else {"tool": call.name, "status": "denied"}
-                )
-                return self._result(call, denial.content, denial.error, denied_data)
+                auth = await self._authorize(tool, call, tool_ctx, emit, resumed)
+                if auth.pending is not None:
+                    tool_span.set_attribute("selagent.tool.status", "pending_approval")
+                    return _ToolRun(pending=auth.pending)
+                if auth.denied is not None:
+                    tool_span.set_attribute("selagent.tool.status", "denied")
+                    denial = TaskOutcome(call.name, OutcomeStatus.DENIED, decision=auth.denied)
+                    denied_data = (
+                        denial.event_data()
+                        if isinstance(tool, TaskTool)
+                        else {"tool": call.name, "status": "denied"}
+                    )
+                    return self._result(call, denial.content, denial.error, denied_data)
 
-            data: dict[str, Any] | None = None
-            if isinstance(tool, TaskTool):
-                # Approval waits and background jobs must not count against tool_timeout_sec;
-                # the executor applies it to the run itself.
-                outcome = await self._executor.execute(
-                    tool, auth.arguments, tool_ctx, default_timeout=self.tool_timeout_sec
-                )
-                content, data = outcome.content, outcome.event_data()
-            else:
-                async with asyncio.timeout(self.tool_timeout_sec):
-                    content = serialize_result(await tool.run(auth.arguments, tool_ctx))
-            return self._result(call, auth.note + content, None, data)
-        except ValidationError as exc:
-            return self._result(call, error=f"Invalid arguments for {call.name!r}: {exc}")
-        except TaskTimeoutError as exc:
-            return self._result(call, error=str(exc))
-        except TimeoutError:
-            return self._result(call, error=f"Tool {call.name!r} timed out after {self.tool_timeout_sec}s.")
-        except Exception as exc:
-            log.exception("agent %s: tool %s failed", self.name, call.name)
-            error = f"{type(exc).__name__}: {exc}"
-            attempts = tool_ctx.extras.get("attempts", 1)
-            if isinstance(tool, TaskTool) and attempts > 1:
-                error += f" (after {attempts} attempts)"
-            return self._result(call, error=error)
+                data: dict[str, Any] | None = None
+                if isinstance(tool, TaskTool):
+                    # Approval waits and background jobs must not count against tool_timeout_sec;
+                    # the executor applies it to the run itself.
+                    outcome = await self._executor.execute(
+                        tool, auth.arguments, tool_ctx, default_timeout=self.tool_timeout_sec
+                    )
+                    content, data = outcome.content, outcome.event_data()
+                else:
+                    async with asyncio.timeout(self.tool_timeout_sec):
+                        content = serialize_result(await tool.run(auth.arguments, tool_ctx))
+
+                tool_span.set_attribute("selagent.tool.status", "ok")
+                log.info("Tool '%s' executed successfully in %.2fms", tool.name, tool_span.duration_ms)
+                return self._result(call, auth.note + content, None, data)
+            except ValidationError as exc:
+                tool_span.record_exception(exc)
+                return self._result(call, error=f"Invalid arguments for {call.name!r}: {exc}")
+            except TaskTimeoutError as exc:
+                tool_span.record_exception(exc)
+                return self._result(call, error=str(exc))
+            except TimeoutError:
+                err_msg = f"Tool {call.name!r} timed out after {self.tool_timeout_sec}s."
+                tool_span.set_attribute("selagent.tool.error", err_msg)
+                return self._result(call, error=err_msg)
+            except Exception as exc:
+                tool_span.record_exception(exc)
+                log.exception("agent %s: tool %s failed", self.name, call.name)
+                error = f"{type(exc).__name__}: {exc}"
+                attempts = tool_ctx.extras.get("attempts", 1)
+                if isinstance(tool, TaskTool) and attempts > 1:
+                    error += f" (after {attempts} attempts)"
+                return self._result(call, error=error)
 
     # ---- human in the loop ------------------------------------------------------------------------
 

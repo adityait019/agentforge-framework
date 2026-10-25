@@ -469,6 +469,31 @@ selagent-evals replay report.json --case-id hitl-payment-approval-granted
 
 See the comprehensive [Developer Guide: Evaluation Platform](developer-guide/evaluations.md) for full YAML schemas and grading options.
 
+## Observability: Structured Logging & Distributed Tracing
+
+`selagent` comes out-of-the-box with production-grade structured logging and OpenTelemetry-aligned distributed tracing requiring **zero mandatory external dependencies**.
+
+```python
+from selagent import configure_logging, log_context, tracer, trace, SpanKind
+
+# 1. One-line logging setup (colored console or structured JSON for ELK/Datadog)
+configure_logging(level="INFO", fmt="console")
+
+# 2. Context propagation via contextvars (trace_id, span_id, session_id, user_id)
+with log_context(session_id="sess_123", user_id="usr_abc"):
+    # 3. Distributed tracing spans with W3C Trace Context support
+    with trace("my_custom_task", kind=SpanKind.INTERNAL) as span:
+        span.set_attribute("task.priority", "high")
+        # Agent turns, LLM calls, tools, workflows, and HITL decisions are traced automatically!
+```
+
+- **OpenTelemetry GenAI Conventions**: Automatically captures `gen_ai.system`, `gen_ai.request.model`, `gen_ai.usage.prompt_tokens`, `gen_ai.usage.completion_tokens`, and tool execution timings.
+- **W3C `traceparent` Propagation**: Automatically extracts incoming W3C traceparent headers in FastAPI HTTP requests and stamps response headers for end-to-end distributed transaction tracing.
+- **Automatic Secret Redaction**: Built-in protection masks API keys, bearer tokens, passwords, and authorization headers in all logs and span attributes.
+- **Pluggable Exporters**: Built-in `ConsoleSpanExporter`, `InMemorySpanExporter`, `JsonSpanExporter`, and zero-dependency `OpenTelemetryBridge` (for forwarding to Datadog, Honeycomb, Jaeger, or New Relic if `opentelemetry` is installed).
+
+See the [Developer Guide: Debugging, Logging & Distributed Tracing](developer-guide/guides/debugging.md) for deep-dive examples.
+
 ## Install / develop
 ```bash
 python3.12 -m venv .venv && . .venv/bin/activate
@@ -503,6 +528,12 @@ python examples/quickstart.py      # works offline with the built-in MockLlm
 | `TraceRecorder` | Non-intrusive runtime event recorder capturing execution traces, tool calls, latencies, and tokens. |
 | `TraceReplayer` | Forensic event timeline visualizer and offline assertion re-grading engine (`selagent-evals replay`). |
 | `SafetyGrader` | Hard-safety grader checking secret leakage, PII exposure, approval bypasses, and prompt injection defense. |
+| `configure_logging` | One-line structured JSON and contextual console logging setup with secret redaction. |
+| `log_context` | Context manager managing asynchronous correlation tags (`session_id`, `user_id`, `trace_id`, `span_id`). |
+| `Tracer` / `tracer` | OpenTelemetry-aligned distributed tracer supporting W3C Trace Context and contextvars propagation. |
+| `Span` | Core trace unit capturing timings, attributes, events, and exceptions with automatic secret redaction. |
+| `SpanKind` | Semantic categories: `AGENT`, `LLM`, `TOOL`, `WORKFLOW`, `HITL`, `SERVER`, `CLIENT`, `INTERNAL`. |
+| `OpenTelemetryBridge` | Zero-dependency span exporter bridging native spans directly to external OpenTelemetry SDKs if installed. |
 
 ## Behaviour worth knowing
 - Tool failures (bad arguments, exceptions, timeouts, unknown tool) are sent back to the model as

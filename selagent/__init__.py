@@ -78,7 +78,32 @@ from selagent.tasks import (
     console_approval,
     task,
 )
+from selagent.logging import (
+    clear_log_context,
+    configure_logging,
+    get_log_context,
+    get_logger,
+    log_context,
+    set_log_context,
+)
 from selagent.tools import BaseTool, FunctionTool, ToolContext, tool
+from selagent.tracing import (
+    BaseSpanExporter,
+    ConsoleSpanExporter,
+    InMemorySpanExporter,
+    JsonSpanExporter,
+    OpenTelemetryBridge,
+    Span,
+    SpanEvent,
+    SpanKind,
+    SpanStatus,
+    Tracer,
+    current_span,
+    current_span_id,
+    current_trace_id,
+    get_tracer,
+    trace,
+)
 
 __version__ = "0.7.2"
     
@@ -104,4 +129,10 @@ __all__ = [
     "InvocationContext", "LlmConfig", "LlmError", "Message", "MockLlm", "RunResult", "LlmSettings", "load_llm_config", "Runner",
     "SelAgentError", "Session", "SessionError", "ToolContext", "ToolDefinitionError",
     "register_provider", "tool", "tool_call", "tool_calls",
+    # Logging
+    "configure_logging", "get_logger", "log_context", "set_log_context", "get_log_context", "clear_log_context",
+    # Tracing
+    "Tracer", "Span", "SpanKind", "SpanStatus", "SpanEvent", "get_tracer", "current_span",
+    "current_trace_id", "current_span_id", "trace", "BaseSpanExporter", "InMemorySpanExporter",
+    "ConsoleSpanExporter", "JsonSpanExporter", "OpenTelemetryBridge",
 ]

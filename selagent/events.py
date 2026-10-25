@@ -27,6 +27,22 @@ class EventKind(StrEnum):
     SUB_AGENT_RESULT = "sub_agent_result"  # sub-agent returned (name, output, event count)
 
 
+def _active_trace_id() -> str | None:
+    try:
+        from selagent.tracing.tracer import current_trace_id
+        return current_trace_id()
+    except Exception:
+        return None
+
+
+def _active_span_id() -> str | None:
+    try:
+        from selagent.tracing.tracer import current_span_id
+        return current_span_id()
+    except Exception:
+        return None
+
+
 class Event(BaseModel):
     id: str = Field(default_factory=lambda: new_id("evt_"))
     author: str  # "user" or an agent name
@@ -37,6 +53,8 @@ class Event(BaseModel):
     data: dict[str, Any] | None = None  # structured details (approval info, task attempts, job id)
     usage: Usage | None = None
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    trace_id: str | None = Field(default_factory=_active_trace_id)
+    span_id: str | None = Field(default_factory=_active_span_id)
 
     @property
     def text(self) -> str:
