@@ -1,0 +1,22 @@
+{
+  "artifact_type": "Change Request Document (CRD)",
+  "session_id": "sdlc_c7581663",
+  "created_at": "2026-10-25T23:25:12.524504+00:00",
+  "evaluation": {
+    "score": 95,
+    "passed": false,
+    "summary": "The CRD is well-structured, comprehensive, and meets the majority of quality criteria. It provides clear traceability to input and baseline evidence with specific Jira ticket references and baseline documents. There are no hallucinated facts or invalid Jira IDs; all references appear legitimate and consistent. The document explicitly defines in-scope functional capabilities and out-of-scope boundaries, ensuring clear scope demarcation. The template conformance is excellent, including all required sections: Executive Summary, Scope, Stakeholders, Jira Tickets, and Assumptions. Minor improvements could be made in explicitly linking some Jira tickets to specific requirements for enhanced traceability.",
+    "rubric_scores": {
+      "Traceability to input & baseline evidence": 23,
+      "Zero hallucinated facts/Jira IDs": 25,
+      "Explicit in-scope and out-of-scope boundaries": 24,
+      "Template conformance": 23
+    },
+    "defects": [
+      "Traceability could be improved by explicitly linking each in-scope capability to specific Jira tickets.",
+      "Minor formatting inconsistency: The document contains nested markdown code fences at the start which is redundant."
+    ],
+    "feedback": "Overall, this CRD is of high quality and suitable for approval. To further enhance traceability, consider mapping each functional capability directly to its corresponding Jira ticket(s). Also, remove redundant markdown code fences at the top to improve document cleanliness. The explicit scope boundaries and comprehensive stakeholder listing are commendable. Continue maintaining this level of detail and clarity in future CRDs."
+  },
+  "metadata": {}
+}
