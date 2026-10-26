@@ -65,7 +65,7 @@ flowchart TD
 ### 4. Advanced Capabilities & Safety
 - **[Semantic Memory](memory.md)**: User-scoped long-term memory, vector embeddings (`pgvector`, Ollama, Sentence Transformers), and auto-recall.
 - **[Human-in-the-Loop (HITL)](core-concepts.md#human-in-the-loop-hitl)**: Approval gates, inline parameter editing, questions with `AskHumanTool`, and zero-resource pause/resume.
-- **[Evaluation & Safety Platform](evaluations.md)**: Benchmark datasets in YAML, multi-tier graders, hard safety override rule, trace replay, and CI/CD gates.
+- **[Evaluation & Safety Platform](evaluations.md)**: Declarative YAML datasets, dataset authoring rules, application entrypoints, multi-tier graders, trace replay, and CI/CD gates.
 
 ### 5. API Reference
 - **[Complete API Reference](api-reference.md)**: Detailed signatures, parameter tables, exceptions, and usage examples for all public symbols.
