@@ -5,7 +5,10 @@ from examples.sdlc_agent.agents.hitl_approval_agent import (
     HITLApprovalAgent,
     HITLDecisionAction,
 )
-from examples.sdlc_agent.agents.router_agent import create_router_agent
+from examples.sdlc_agent.agents.router_agent import create_router_agent, create_sdlc_router
+from examples.sdlc_agent.agents.security_compliance_agent import (
+    create_security_compliance_agent,
+)
 from examples.sdlc_agent.agents.solution_architecture_agent import (
     create_solution_architecture_agent,
 )
@@ -18,6 +21,8 @@ __all__ = [
     "HITLDecisionAction",
     "create_general_talk_agent",
     "create_router_agent",
+    "create_sdlc_router",
+    "create_security_compliance_agent",
     "create_solution_architecture_agent",
     "create_source_intake_agent",
     "create_user_story_agent",

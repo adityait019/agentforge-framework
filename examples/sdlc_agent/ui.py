@@ -2,10 +2,17 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any
+
+# Ensure framework root is in sys.path
+_repo_root = Path(__file__).resolve().parent.parent.parent
+if str(_repo_root) not in sys.path:
+    sys.path.insert(0, str(_repo_root))
 
 import gradio as gr
 
@@ -252,6 +259,167 @@ body, .gradio-container {
 .badge-running { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); }
 .badge-pending { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
 .badge-queued { background: rgba(148, 163, 184, 0.12); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.2); }
+
+/* Event Stream & Traces Aesthetic */
+.events-feed-container {
+    background: rgba(15, 23, 42, 0.75) !important;
+    border: 1px solid rgba(99, 102, 241, 0.28) !important;
+    border-radius: 12px !important;
+    padding: 16px !important;
+    min-height: 280px !important;
+    max-height: 560px !important;
+    overflow-y: auto !important;
+    box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.35) !important;
+}
+
+.event-timeline-container {
+    background: rgba(15, 23, 42, 0.8) !important;
+    border: 1px solid rgba(99, 102, 241, 0.3) !important;
+    border-radius: 14px !important;
+    padding: 22px !important;
+    max-height: 640px !important;
+    overflow-y: auto !important;
+    box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.4) !important;
+}
+
+.events-scroll-container {
+    max-height: 540px;
+    overflow-y: auto;
+    padding-right: 6px;
+}
+
+.events-scroll-container::-webkit-scrollbar {
+    width: 6px;
+}
+
+.events-scroll-container::-webkit-scrollbar-thumb {
+    background: rgba(99, 102, 241, 0.35);
+    border-radius: 4px;
+}
+
+.event-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.event-metric-card {
+    background: rgba(30, 41, 59, 0.7);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 10px;
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    transition: transform 0.2s ease;
+}
+
+.event-metric-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(99, 102, 241, 0.45);
+}
+
+.event-metric-num {
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.event-metric-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 4px;
+}
+
+.event-item {
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-left: 4px solid #6366f1;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 10px;
+    transition: all 0.2s ease;
+}
+
+.event-item:hover {
+    background: rgba(30, 41, 59, 0.85);
+    border-color: rgba(99, 102, 241, 0.4);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.event-item.kind-agent_call { border-left-color: #818cf8; }
+.event-item.kind-tool_call { border-left-color: #38bdf8; }
+.event-item.kind-tool_result { border-left-color: #06b6d4; }
+.event-item.kind-skill_call { border-left-color: #ec4899; }
+.event-item.kind-hitl_gate { border-left-color: #f59e0b; }
+.event-item.kind-evaluation { border-left-color: #10b981; }
+.event-item.kind-stage { border-left-color: #a855f7; }
+
+.event-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.event-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2.5px 9px;
+    border-radius: 9999px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.badge-kind-agent_call { background: rgba(129, 140, 248, 0.18); color: #a5b4fc; border: 1px solid rgba(129, 140, 248, 0.35); }
+.badge-kind-tool_call { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+.badge-kind-tool_result { background: rgba(6, 182, 212, 0.18); color: #67e8f9; border: 1px solid rgba(6, 182, 212, 0.35); }
+.badge-kind-skill_call { background: rgba(236, 72, 153, 0.18); color: #f472b6; border: 1px solid rgba(236, 72, 153, 0.35); }
+.badge-kind-hitl_gate { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+.badge-kind-evaluation { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+.badge-kind-stage { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.35); }
+
+.event-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    color: #94a3b8;
+}
+
+.event-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #f1f5f9;
+    margin: 0;
+}
+
+.event-author {
+    font-size: 12px;
+    font-weight: 600;
+    color: #cbd5e1;
+    margin-right: 6px;
+}
+
+.event-details {
+    margin-top: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: #cbd5e1;
+    background: rgba(0, 0, 0, 0.3);
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.1);
+    word-break: break-all;
+    white-space: pre-wrap;
+}
 """
 
 MERMAID_JS = """
@@ -305,6 +473,93 @@ def clean_markdown_fences(text: str) -> str:
     elif cleaned.startswith("```\n") and not cleaned.startswith("```mermaid"):
         cleaned = cleaned[len("```\n"):].strip()
     return cleaned
+
+
+def render_event_metrics_html(events: list[dict[str, Any]]) -> str:
+    """Render executive KPI counters for execution events."""
+    total = len(events)
+    agent_calls = sum(1 for e in events if e.get("kind") == "agent_call")
+    tool_calls = sum(1 for e in events if e.get("kind") in ("tool_call", "tool_result"))
+    skill_calls = sum(1 for e in events if e.get("kind") == "skill_call")
+    eval_calls = sum(1 for e in events if e.get("kind") == "evaluation")
+    hitl_calls = sum(1 for e in events if e.get("kind") == "hitl_gate")
+
+    return f"""
+    <div class="event-metrics-grid">
+        <div class="event-metric-card">
+            <span class="event-metric-num" style="color: #60a5fa;">{total}</span>
+            <span class="event-metric-label">⚡ Total Events</span>
+        </div>
+        <div class="event-metric-card">
+            <span class="event-metric-num" style="color: #818cf8;">{agent_calls}</span>
+            <span class="event-metric-label">🤖 Agent Dispatches</span>
+        </div>
+        <div class="event-metric-card">
+            <span class="event-metric-num" style="color: #38bdf8;">{tool_calls}</span>
+            <span class="event-metric-label">🛠️ Tool Invocations</span>
+        </div>
+        <div class="event-metric-card">
+            <span class="event-metric-num" style="color: #ec4899;">{skill_calls}</span>
+            <span class="event-metric-label">📚 Skills Activated</span>
+        </div>
+        <div class="event-metric-card">
+            <span class="event-metric-num" style="color: #34d399;">{eval_calls}</span>
+            <span class="event-metric-label">📊 Quality Rubrics</span>
+        </div>
+        <div class="event-metric-card">
+            <span class="event-metric-num" style="color: #f59e0b;">{hitl_calls}</span>
+            <span class="event-metric-label">⚖️ Governance Gates</span>
+        </div>
+    </div>
+    """
+
+
+def render_events_html(events: list[dict[str, Any]], max_items: int = 80) -> str:
+    """Render real-time execution events feed into interactive styled HTML cards."""
+    if not events:
+        return (
+            '<div style="text-align: center; padding: 40px 20px; color: #94a3b8; font-style: italic;">'
+            '⚡ No execution events captured yet. Launch the pipeline to track Agent Calls, Tool Invocations, '
+            'Dynamic Skill Loads, and Governance Gates in real time.'
+            '</div>'
+        )
+
+    # Show newest events first
+    display_events = list(reversed(events))[:max_items]
+    items_html = []
+
+    for evt in display_events:
+        kind = evt.get("kind", "event")
+        author = evt.get("author", "Framework")
+        title = evt.get("title", "")
+        details = evt.get("details", "")
+        badge = evt.get("badge", kind.upper())
+        icon = evt.get("icon", "⚡")
+        timestamp = evt.get("timestamp", "")
+
+        safe_title = html.escape(str(title))
+        safe_author = html.escape(str(author))
+        safe_details = html.escape(str(details))
+
+        details_block = ""
+        if safe_details:
+            details_block = f'<div class="event-details">{safe_details}</div>'
+
+        items_html.append(
+            f'<div class="event-item kind-{kind}">'
+            f'  <div class="event-header">'
+            f'    <div style="display: flex; align-items: center; gap: 8px;">'
+            f'      <span class="event-badge badge-kind-{kind}">{icon} {badge}</span>'
+            f'      <span class="event-author">{safe_author}</span>'
+            f'    </div>'
+            f'    <span class="event-time">{timestamp}</span>'
+            f'  </div>'
+            f'  <div class="event-title">{safe_title}</div>'
+            f'  {details_block}'
+            f'</div>'
+        )
+
+    return f'<div class="events-scroll-container">{"".join(items_html)}</div>'
 
 
 def create_sdlc_ui() -> gr.Blocks:
@@ -413,6 +668,11 @@ def create_sdlc_ui() -> gr.Blocks:
                                     sanitize_html=False,
                                     elem_classes=["rendered-markdown-container"],
                                 )
+                            with gr.Tab("⚡ Live Events (Agent, Tool, Skill)"):
+                                live_events_feed = gr.HTML(
+                                    value=render_events_html([]),
+                                    elem_classes=["events-feed-container"],
+                                )
                             with gr.Tab("📋 Stage Telemetry Logs"):
                                 live_logs = gr.Textbox(
                                     label="Real-Time Stage Telemetry & Quality Gate Events",
@@ -494,7 +754,21 @@ def create_sdlc_ui() -> gr.Blocks:
                         arch_eval_display = gr.JSON(label="Stage 3 Evaluation Result", value={})
 
             # -------------------------------------------------------------
-            # TAB 3: Artifact Vault & Visual Diagrams
+            # TAB 3: Event Stream & Framework Traces
+            # -------------------------------------------------------------
+            with gr.Tab("⚡ Event Stream & Traces", id="tab_events"):
+                gr.Markdown("### ⚡ SEL Framework Event Bus & Multi-Agent Telemetry Traces")
+                gr.Markdown(
+                    "*Real-time observable stream of Sub-Agent Dispatches, Tool Invocations (`query_rag_knowledge`, `get_rag_envelope`), Dynamic Skill Activations (`crd-parsing`, `architecture-diagrams`), Evaluator Rubric Evaluations, and HITL Governance Checkpoints.*"
+                )
+                events_metrics_bar = gr.HTML(value=render_event_metrics_html([]))
+                full_events_feed = gr.HTML(
+                    value=render_events_html([]),
+                    elem_classes=["event-timeline-container"],
+                )
+
+            # -------------------------------------------------------------
+            # TAB 4: Artifact Vault & Visual Diagrams
             # -------------------------------------------------------------
             with gr.Tab("Artifact Vault & Diagrams", id="tab_artifacts"):
                 gr.Markdown("### 📦 Deliverable Package & System Architecture Visualizer")
@@ -537,23 +811,80 @@ def create_sdlc_ui() -> gr.Blocks:
         # Event Handlers & Callbacks
         # -------------------------------------------------------------
 
-        def on_load_sample() -> tuple[str, str]:
-            return SAMPLE_MOM_TEXT, SAMPLE_MOM_TEXT
+        def on_load_sample() -> tuple[str, str, Any, Any]:
+            gr.Info("📄 Sample MoM Specification Loaded!")
+            return (
+                SAMPLE_MOM_TEXT,
+                SAMPLE_MOM_TEXT,
+                gr.update(value="✓ Sample Loaded!"),
+                gr.update(value="🗑️ Clear"),
+            )
 
-        load_sample_btn.click(fn=on_load_sample, outputs=[prompt_input, prompt_preview])
-        clear_input_btn.click(fn=lambda: ("", "*No input content.*"), outputs=[prompt_input, prompt_preview])
+        load_sample_btn.click(
+            fn=on_load_sample,
+            outputs=[prompt_input, prompt_preview, load_sample_btn, clear_input_btn],
+        )
 
-        def on_file_upload(file: Any) -> tuple[str, str]:
+        def on_clear_input() -> tuple[str, str, Any, Any]:
+            gr.Info("🗑️ Ingestion text cleared.")
+            return (
+                "",
+                "*No input content.*",
+                gr.update(value="📄 Load Sample MoM"),
+                gr.update(value="✓ Cleared!"),
+            )
+
+        clear_input_btn.click(
+            fn=on_clear_input,
+            outputs=[prompt_input, prompt_preview, load_sample_btn, clear_input_btn],
+        )
+
+        def on_file_upload(file: Any) -> tuple[str, str, Any]:
             if not file:
-                return "", "*No input content.*"
+                return "", "*No input content.*", gr.update(value="📄 Load Sample MoM")
+            filename = Path(file.name).name
+            gr.Info(f"📁 Ingesting {filename}...")
             parsed = MoMParser.parse_file(file.name)
             md = parsed.to_markdown()
-            return md, md
+            gr.Info(f"✓ {filename} parsed and converted to markdown specification!")
+            return md, md, gr.update(value="📄 Load Sample MoM")
 
-        mom_file_input.change(fn=on_file_upload, inputs=[mom_file_input], outputs=[prompt_input, prompt_preview])
-        prompt_input.change(fn=clean_markdown_fences, inputs=[prompt_input], outputs=[prompt_preview])
+        mom_file_input.change(
+            fn=on_file_upload,
+            inputs=[mom_file_input],
+            outputs=[prompt_input, prompt_preview, load_sample_btn],
+        )
 
-        async def on_launch(prompt: str, mode: str) -> tuple[str, str, str, str, str, str]:
+        def on_prompt_change(text: str) -> tuple[str, Any, Any]:
+            cleaned = clean_markdown_fences(text)
+            return cleaned, gr.update(value="📄 Load Sample MoM"), gr.update(value="🗑️ Clear")
+
+        prompt_input.change(
+            fn=on_prompt_change,
+            inputs=[prompt_input],
+            outputs=[prompt_preview, load_sample_btn, clear_input_btn],
+        )
+
+        async def on_launch(prompt: str, mode: str) -> tuple[
+            str, str, str, str, str, str, str, str, str, Any, Any
+        ]:
+            if not prompt or not prompt.strip():
+                gr.Warning("Please enter or load requirements before launching.")
+                return (
+                    "",
+                    "Error: Requirements input is empty.",
+                    "Input is required to launch pipeline.",
+                    "*No content.*",
+                    "**Stage 1 (CRD)**: `QUEUED`",
+                    "**Stage 2 (Stories)**: `QUEUED`",
+                    render_events_html([]),
+                    render_events_html([]),
+                    render_event_metrics_html([]),
+                    gr.update(value="▶ Launch SDLC Pipeline"),
+                    gr.update(value="⏹ Stop Session"),
+                )
+
+            gr.Info("🚀 Launching SDLC autonomous pipeline...")
             handle = execution_manager.create_session(
                 prompt=prompt,
                 intake_mode=mode,
@@ -563,6 +894,20 @@ def create_sdlc_ui() -> gr.Blocks:
             task = asyncio.create_task(_run_sdlc_background(handle))
             handle.task = task
             init_log = f"[{handle.session_id}] Launched pipeline in {mode} mode.\nWaiting for Stage 1..."
+            init_events = [
+                {
+                    "id": "evt_0",
+                    "timestamp": "Now",
+                    "kind": "stage",
+                    "author": "PipelineOrchestrator",
+                    "title": f"SDLC Pipeline Dispatched ({mode})",
+                    "details": f"Session ID: {handle.session_id}",
+                    "badge": "LAUNCH",
+                    "icon": "🚀",
+                }
+            ]
+            init_events_html = render_events_html(init_events)
+            init_metrics_html = render_event_metrics_html(init_events)
             return (
                 handle.session_id,
                 f"🚀 Running Stage 1: Source Intake (SDLC-01) [Session: {handle.session_id}]",
@@ -570,6 +915,11 @@ def create_sdlc_ui() -> gr.Blocks:
                 "*Pipeline started. Stage 1 CRD is generating...*",
                 "**Stage 1 (CRD)**: `RUNNING`",
                 "**Stage 2 (Stories)**: `QUEUED`",
+                init_events_html,
+                init_events_html,
+                init_metrics_html,
+                gr.update(value="🚀 Pipeline Running..."),
+                gr.update(value="⏹ Stop Session"),
             )
 
         launch_btn.click(
@@ -582,14 +932,51 @@ def create_sdlc_ui() -> gr.Blocks:
                 live_artifact_stream,
                 stage_1_badge,
                 stage_2_badge,
+                live_events_feed,
+                full_events_feed,
+                events_metrics_bar,
+                launch_btn,
+                stop_btn,
             ],
+        )
+
+        def on_stop(session_id: str) -> tuple[str, Any, Any]:
+            if not session_id:
+                gr.Warning("No active pipeline session to stop.")
+                return "No active session.", gr.update(value="▶ Launch SDLC Pipeline"), gr.update(value="⏹ Stop Session")
+            handle = execution_manager.get_session(session_id)
+            if handle:
+                if handle.task and not handle.task.done():
+                    handle.task.cancel()
+                handle.state.status = OverallWorkflowStatus.STOPPED
+                handle.state.active_stage = "Pipeline Stopped by User"
+                handle.state.log("Pipeline stopped by operator via UI Stop button.")
+                handle.state.record_event(
+                    kind="stage",
+                    author="HumanOperator",
+                    title="Session Halted",
+                    details="User clicked 'Stop Session' in Studio Console",
+                    badge="STOPPED",
+                    icon="⏹",
+                )
+            gr.Info("⏹ Pipeline execution halted.")
+            return (
+                "⏹ Pipeline Stopped by Operator.",
+                gr.update(value="▶ Launch SDLC Pipeline"),
+                gr.update(value="✓ Stopped"),
+            )
+
+        stop_btn.click(
+            fn=on_stop,
+            inputs=[current_session_id],
+            outputs=[active_stage_display, launch_btn, stop_btn],
         )
 
         # Sync editor input to rendered preview
         hitl_editor.change(fn=lambda text: clean_markdown_fences(text) or "*No deliverable content to render.*", inputs=[hitl_editor], outputs=[hitl_preview])
 
         async def poll_session_state(session_id: str) -> tuple[
-            str, str, str, str, str, str, str, str, str, dict, dict, dict, str, str, str, dict, Any
+            str, str, str, str, str, str, str, str, str, dict, dict, dict, str, str, str, dict, Any, str, str, str
         ]:
             if not session_id:
                 return (
@@ -610,6 +997,9 @@ def create_sdlc_ui() -> gr.Blocks:
                     "*No Solution Architecture generated yet.*",
                     {},
                     None,
+                    render_events_html([]),
+                    render_events_html([]),
+                    render_event_metrics_html([]),
                 )
 
             handle = execution_manager.get_session(session_id)
@@ -632,6 +1022,9 @@ def create_sdlc_ui() -> gr.Blocks:
                     "",
                     {},
                     None,
+                    render_events_html([]),
+                    render_events_html([]),
+                    render_event_metrics_html([]),
                 )
 
             st = handle.state
@@ -691,6 +1084,12 @@ def create_sdlc_ui() -> gr.Blocks:
 
             preview_content = clean_markdown_fences(editor_content) or "*No pending checkpoint deliverable to preview.*"
 
+            # Execution events & KPI metrics
+            events = st.events or []
+            live_events_html = render_events_html(events, max_items=40)
+            full_events_html = render_events_html(events, max_items=150)
+            metrics_html = render_event_metrics_html(events)
+
             return (
                 f"Status: {st.status.value.upper()} | Active: {st.active_stage}",
                 log_text,
@@ -709,6 +1108,9 @@ def create_sdlc_ui() -> gr.Blocks:
                 arc_p,
                 manifest_p,
                 zip_file,
+                live_events_html,
+                full_events_html,
+                metrics_html,
             )
 
         # Polling Timer (every 2 seconds)
@@ -734,11 +1136,20 @@ def create_sdlc_ui() -> gr.Blocks:
                 arch_preview,
                 manifest_preview,
                 download_zip_btn,
+                live_events_feed,
+                full_events_feed,
+                events_metrics_bar,
             ],
         )
 
+        async def on_refresh_vault(session_id: str):
+            gr.Info("🔄 Refreshing deliverables vault and trace telemetry...")
+            res = await poll_session_state(session_id)
+            gr.Info("✓ Deliverables and event traces up to date!")
+            return res
+
         refresh_artifacts_btn.click(
-            fn=poll_session_state,
+            fn=on_refresh_vault,
             inputs=[current_session_id],
             outputs=[
                 active_stage_display,
@@ -758,15 +1169,20 @@ def create_sdlc_ui() -> gr.Blocks:
                 arch_preview,
                 manifest_preview,
                 download_zip_btn,
+                live_events_feed,
+                full_events_feed,
+                events_metrics_bar,
             ],
         )
 
         # HITL Decision Submission Helpers
-        async def submit_decision(session_id: str, action: str, feedback: str, edited_text: str) -> str:
+        def submit_decision(session_id: str, action: str, feedback: str, edited_text: str) -> str:
             if not session_id:
+                gr.Warning("No active session found.")
                 return "No active session."
             handle = execution_manager.get_session(session_id)
             if not handle or not handle.broker._pending:
+                gr.Warning("No pending checkpoint found to submit decision.")
                 return "No pending checkpoint found to submit decision."
 
             req_id, (req, _fut) = next(iter(handle.broker._pending.items()))
@@ -781,25 +1197,47 @@ def create_sdlc_ui() -> gr.Blocks:
                     "final_content": edited_text or req.arguments.get("draft_content", ""),
                 },
             )
+            feedback_messages = {
+                "approve": "✓ Deliverable Approved! Advancing to the next SDLC stage...",
+                "approve_with_edits": "✎ Deliverable Approved with Human Edits! Advancing pipeline...",
+                "request_regeneration": "↻ Regeneration Requested! Restarting Generator-Evaluator loop...",
+                "reject": "✕ Stage Rejected. Pipeline halted.",
+            }
+            if action == "reject":
+                gr.Warning(feedback_messages["reject"])
+            else:
+                gr.Info(feedback_messages.get(action, f"Decision '{action.upper()}' recorded!"))
             return f"Decision '{action.upper()}' submitted successfully."
 
+        def on_approve(sid: str, fb: str, ed: str) -> str:
+            return submit_decision(sid, "approve", fb, ed)
+
+        def on_approve_edit(sid: str, fb: str, ed: str) -> str:
+            return submit_decision(sid, "approve_with_edits", fb, ed)
+
+        def on_regenerate(sid: str, fb: str, ed: str) -> str:
+            return submit_decision(sid, "request_regeneration", fb, ed)
+
+        def on_reject(sid: str, fb: str, ed: str) -> str:
+            return submit_decision(sid, "reject", fb, ed)
+
         approve_btn.click(
-            fn=lambda sid, fb, ed: submit_decision(sid, "approve", fb, ed),
+            fn=on_approve,
             inputs=[current_session_id, hitl_feedback, hitl_editor],
             outputs=[hitl_status_text],
         )
         approve_edit_btn.click(
-            fn=lambda sid, fb, ed: submit_decision(sid, "approve_with_edits", fb, ed),
+            fn=on_approve_edit,
             inputs=[current_session_id, hitl_feedback, hitl_editor],
             outputs=[hitl_status_text],
         )
         regen_btn.click(
-            fn=lambda sid, fb, ed: submit_decision(sid, "request_regeneration", fb, ed),
+            fn=on_regenerate,
             inputs=[current_session_id, hitl_feedback, hitl_editor],
             outputs=[hitl_status_text],
         )
         reject_btn.click(
-            fn=lambda sid, fb, ed: submit_decision(sid, "reject", fb, ed),
+            fn=on_reject,
             inputs=[current_session_id, hitl_feedback, hitl_editor],
             outputs=[hitl_status_text],
         )

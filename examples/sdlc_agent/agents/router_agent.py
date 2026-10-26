@@ -1,23 +1,37 @@
-"""RouterAgent: Triages incoming requests between casual advisory and the SDLC pipeline."""
+"""RouterAgent: Intent triage delegating between conversational advisory and the SDLC pipeline."""
 from __future__ import annotations
 
-import json
-import re
-from typing import Any
+from typing import Sequence
 
-from selagent import Agent, AgentIdentity, AgentSpec, Capabilities, PrimarySpecialization, Specialization
+from selagent.agents.base import BaseAgent
+from selagent.agents.workflow import RouterAgent
+from selagent.models.config import LlmConfig
 from examples.sdlc_agent.configs.settings import SDLCConfig, get_sdlc_agent_model
 
-ROUTER_INSTRUCTION = (
-    "You are the Enterprise Triage & Orchestration Router for the SDLC Multi-Agent Colony.\n"
-    "Your objective is to inspect user requests and route them accurately:\n"
-    "1. Route to 'general_talk': Greetings, small talk, high-level theoretical questions about SDLC or the platform.\n"
-    "2. Route to 'sdlc_pipeline': Any engineering task, meeting minutes, feature request, change request, user story drafting, or architecture design.\n\n"
-    "Respond with a JSON object containing keys: 'route' ('sdlc_pipeline' or 'general_talk'), 'confidence' (float), and 'reason' (string)."
-)
+
+def create_sdlc_router(
+    agents: Sequence[BaseAgent],
+    config: SDLCConfig | None = None,
+    default_agent: BaseAgent | None = None,
+) -> RouterAgent:
+    """Create a native selagent RouterAgent for intelligent triage."""
+    cfg = config or SDLCConfig()
+    model = get_sdlc_agent_model("router", cfg)
+
+    return RouterAgent(
+        name="SDLCRouter",
+        model=model,
+        agents=agents,
+        description="Inspects incoming requests and routes between conversational advisory and SDLC pipeline execution.",
+        default_agent=default_agent,
+    )
 
 
-def create_router_agent(config: SDLCConfig | None = None) -> Agent:
+# Backwards compatibility alias
+def create_router_agent(config: SDLCConfig | None = None) -> BaseAgent:
+    """Fallback router agent definition."""
+    from selagent import Agent, AgentIdentity, AgentSpec, Capabilities, PrimarySpecialization, Specialization
+
     cfg = config or SDLCConfig()
     model = get_sdlc_agent_model("router", cfg)
 
@@ -41,6 +55,11 @@ def create_router_agent(config: SDLCConfig | None = None) -> Agent:
         model=model,
         name="RouterAgent",
         description="Inspects incoming messages and classifies them into conversational chat or staged SDLC pipeline.",
-        instruction=ROUTER_INSTRUCTION,
+        instruction=(
+            "Inspect user requests and route them accurately:\n"
+            "1. Route to 'general_talk': Greetings, small talk, high-level questions about SDLC or platform.\n"
+            "2. Route to 'sdlc_pipeline': Any engineering task, meeting minutes, feature request, user story drafting, or architecture design.\n"
+            "Respond with a JSON object: {'route': 'sdlc_pipeline' | 'general_talk', 'confidence': float, 'reason': string}"
+        ),
         spec=spec,
     )

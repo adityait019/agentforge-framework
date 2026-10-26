@@ -79,12 +79,38 @@ class SDLCWorkflowState:
     # Final outputs
     export_bundle: ExportBundle | None = None
     logs: list[str] = field(default_factory=list)
+    events: list[dict[str, Any]] = field(default_factory=list)
 
     def log(self, message: str) -> None:
         """Append a timestamped telemetry log message."""
         time_str = datetime.now(UTC).strftime("%H:%M:%S")
         entry = f"[{time_str}] {message}"
         self.logs.append(entry)
+
+    def record_event(
+        self,
+        kind: str,
+        author: str,
+        title: str,
+        details: str = "",
+        badge: str = "EVENT",
+        icon: str = "⚡",
+    ) -> dict[str, Any]:
+        """Record a structured execution event (agent call, tool call, skill call, etc.)."""
+        time_str = datetime.now(UTC).strftime("%H:%M:%S")
+        evt = {
+            "id": f"evt_{len(self.events) + 1}",
+            "timestamp": time_str,
+            "kind": kind,
+            "author": author,
+            "title": title,
+            "details": details,
+            "badge": badge,
+            "icon": icon,
+        }
+        self.events.append(evt)
+        self.log(f"[{badge}] {author}: {title}")
+        return evt
 
     def to_summary_dict(self) -> dict[str, Any]:
         """Convert state to serializable dictionary for UI/API consumption."""

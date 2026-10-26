@@ -1,5 +1,5 @@
 ---
-name: a1-impact-analysis
+name: impact-analysis
 description: Produces an evidence-backed impact analysis by combining the CRD with verified architecture, policy, Jira, and repository evidence.
 allowed-tools: knowledge_search, knowledge_get_section, jira_get_ticket, repo_read_file, repo_list_files
 ---

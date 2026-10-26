@@ -1,5 +1,5 @@
 ---
-name: a1-sdd-alignment
+name: sdd-alignment
 description: Uses application RAG evidence to compare a change request with the existing EA Software Design Document and documented architecture constraints.
 allowed-tools: knowledge_search, knowledge_get_section
 ---

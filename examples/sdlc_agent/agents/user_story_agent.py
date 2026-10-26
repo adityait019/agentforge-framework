@@ -5,15 +5,30 @@ and Given-When-Then BDD acceptance criteria.
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
-from selagent import Agent, AgentIdentity, AgentSpec, Capabilities, PrimarySpecialization, Specialization
+from selagent import (
+    Agent,
+    AgentIdentity,
+    AgentSpec,
+    Capabilities,
+    PrimarySpecialization,
+    Specialization,
+    load_skills,
+)
 from examples.sdlc_agent.configs.settings import SDLCConfig, get_sdlc_agent_model
+from examples.sdlc_agent.tools.rag_tasks import query_rag_knowledge
+
+SKILLS_DIR = Path(__file__).resolve().parent.parent / "skills"
 
 USER_STORY_INSTRUCTION = (
     "You are SDLC-02: The Lead Agile Requirements & BDD Engineering Specialist.\n"
     "Your objective is to decompose the approved Change Request Document (CRD) and RAG domain evidence "
     "into structured Epics, INVEST-compliant User Stories, and rigorous Given-When-Then BDD acceptance criteria.\n\n"
+    "Skills & Tools Available:\n"
+    "- Call `load_skill('user-story-writing')` for INVEST criteria checklists and Gherkin BDD templates.\n"
+    "- Call `query_rag_knowledge` to retrieve specific domain rules, tier velocity limits, or error conditions.\n\n"
     "Formatting Specifications:\n"
     "1. Artifact Header with Artifact ID (e.g. REQ-DW-2026-001), Version, and Traceability to CRD.\n"
     "2. Group stories under logical Epics (e.g. Epic 1: Initiation, Epic 2: Real-Time Fraud & AML).\n"
@@ -32,9 +47,14 @@ USER_STORY_INSTRUCTION = (
 )
 
 
-def create_user_story_agent(config: SDLCConfig | None = None) -> Agent:
+def create_user_story_agent(
+    config: SDLCConfig | None = None,
+    skills_path: Path | None = None,
+) -> Agent:
     cfg = config or SDLCConfig()
     model = get_sdlc_agent_model("user_story", cfg)
+    target_skills_dir = skills_path or SKILLS_DIR
+    skills = load_skills(target_skills_dir) if target_skills_dir.exists() else None
 
     spec = AgentSpec(
         identity=AgentIdentity(
@@ -52,10 +72,14 @@ def create_user_story_agent(config: SDLCConfig | None = None) -> Agent:
         ),
     )
 
+    tools = [query_rag_knowledge]
+
     return Agent(
         model=model,
         name="UserStoryAgent",
         description="Generates INVEST-compliant user stories and BDD test scenarios from approved CRDs.",
         instruction=USER_STORY_INSTRUCTION,
+        tools=tools,
+        skills=skills,
         spec=spec,
     )

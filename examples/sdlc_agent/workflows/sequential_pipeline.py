@@ -1,8 +1,8 @@
 """Sequential SDLC Pipeline.
 
 Executes the staged SDLC workflow:
-Stage 1 (SDLC-01 CRD) -> Stage 2 (SDLC-02 User Stories) -> Stage 3 (SDLC-03 Solution Architecture)
-with automated Evaluator quality loops and Human-In-The-Loop review gates between every stage.
+Stage 1 (SDLC-01 CRD) -> Stage 2 (SDLC-02 User Stories) -> Stage 3 (SDLC-03 Solution Architecture & SDLC-04 Security in Parallel)
+with native selagent workflow primitives, automated Evaluator quality loops, and Human-In-The-Loop review gates between every stage.
 """
 from __future__ import annotations
 
@@ -10,10 +10,14 @@ import logging
 from datetime import UTC, datetime
 from typing import Any, Callable
 
+from selagent.agents.workflow import ParallelAgent, SequentialAgent
 from examples.sdlc_agent.agents.hitl_approval_agent import (
     CheckpointVerdict,
     HITLApprovalAgent,
     HITLDecisionAction,
+)
+from examples.sdlc_agent.agents.security_compliance_agent import (
+    create_security_compliance_agent,
 )
 from examples.sdlc_agent.agents.solution_architecture_agent import (
     create_solution_architecture_agent,
@@ -27,7 +31,11 @@ from examples.sdlc_agent.evaluators.user_story_evaluator import UserStoryEvaluat
 from examples.sdlc_agent.tools.artifact_exporter import ArtifactExporter
 from examples.sdlc_agent.tools.mom_parser import MoMParser, ParsedMoM
 from examples.sdlc_agent.tools.rag_client import RAGClient
-from examples.sdlc_agent.workflows.evaluator_loop import run_evaluator_loop
+from examples.sdlc_agent.workflows.evaluator_loop import (
+    EvaluatorLoopAgent,
+    create_evaluator_loop_agent,
+    run_evaluator_loop,
+)
 from examples.sdlc_agent.workflows.state import (
     OverallWorkflowStatus,
     SDLCWorkflowState,
@@ -37,8 +45,23 @@ from examples.sdlc_agent.workflows.state import (
 logger = logging.getLogger("selagent.sdlc.sequential_pipeline")
 
 
+def merge_architecture_reports(outputs: list[str]) -> str:
+    """Merge system architecture design and security review outputs into a unified SDD."""
+    arch_doc = outputs[0].strip() if len(outputs) > 0 else ""
+    sec_doc = outputs[1].strip() if len(outputs) > 1 else ""
+
+    if sec_doc and "## Security" not in arch_doc and "## 6. Financial Ledger" not in arch_doc:
+        return (
+            f"{arch_doc}\n\n"
+            f"---\n\n"
+            f"## 6. Financial Ledger, Tenancy & Security Compliance Guardrails (SDLC-04)\n\n"
+            f"{sec_doc}"
+        )
+    return arch_doc or sec_doc
+
+
 class SequentialSDLCPipeline:
-    """End-to-end staged pipeline with autonomous quality gates and human sign-offs."""
+    """End-to-end staged pipeline with autonomous quality gates, parallel analysis, and human sign-offs."""
 
     def __init__(
         self,
@@ -64,16 +87,47 @@ class SequentialSDLCPipeline:
         self.user_story_evaluator = UserStoryEvaluator(self.config)
 
         self.solution_arch_agent = create_solution_architecture_agent(self.config)
+        self.security_compliance_agent = create_security_compliance_agent(self.config)
         self.arch_evaluator = ArchitectureEvaluator(self.config)
+
+        # Stage 3 Parallel Fan-Out: Architecture + Security
+        self.arch_parallel_stage = ParallelAgent(
+            name="ArchitectureSynthesisParallel",
+            agents=[self.solution_arch_agent, self.security_compliance_agent],
+            merge_fn=merge_architecture_reports,
+            description="Concurrently synthesizes system architecture specs and security compliance guardrails.",
+            fail_fast=True,
+        )
+
+    def build_declarative_pipeline(self) -> SequentialAgent:
+        """Construct a native selagent SequentialAgent representing the complete SDLC pipeline."""
+        crd_loop = create_evaluator_loop_agent(
+            generator_agent=self.source_intake_agent,
+            evaluator_func=self.crd_evaluator.evaluate,
+            threshold=self.config.crd_threshold,
+            max_retries=self.config.max_eval_retries,
+        )
+        story_loop = create_evaluator_loop_agent(
+            generator_agent=self.user_story_agent,
+            evaluator_func=self.user_story_evaluator.evaluate,
+            threshold=self.config.story_threshold,
+            max_retries=self.config.max_eval_retries,
+        )
+        return SequentialAgent(
+            name="DeclarativeSDLCPipeline",
+            agents=[crd_loop, story_loop, self.arch_parallel_stage],
+            description="Autonomous 3-stage SDLC pipeline chaining CRD, User Stories, and Parallel Architecture design.",
+            fail_fast=True,
+        )
 
     async def execute(
         self,
         state: SDLCWorkflowState,
         on_state_change: Callable[[SDLCWorkflowState], None] | None = None,
     ) -> SDLCWorkflowState:
-        """Execute the sequential SDLC pipeline with state updates."""
+        """Execute the sequential SDLC pipeline with state updates and HITL checkpoints."""
         state.status = OverallWorkflowStatus.RUNNING
-        state.log(f"Starting SDLC Pipeline [Session: {state.session_id}]")
+        state.log(f"Starting Modernized SDLC Pipeline [Session: {state.session_id}]")
 
         def notify() -> None:
             if on_state_change:
@@ -81,13 +135,109 @@ class SequentialSDLCPipeline:
 
         notify()
 
+        def record_stream_event(evt: Any, stage_agent: str) -> None:
+            kind_val = getattr(evt.kind, "value", str(evt.kind))
+            if kind_val == "tool_call":
+                calls = []
+                if evt.message and getattr(evt.message, "tool_calls", None):
+                    for tc in evt.message.tool_calls:
+                        name = getattr(tc, "name", "tool")
+                        args = str(getattr(tc, "arguments", {}))
+                        if len(args) > 130:
+                            args = args[:127] + "..."
+                        calls.append((name, args))
+                if not calls and evt.data:
+                    name = evt.data.get("name") or evt.data.get("tool", "tool")
+                    calls.append((name, str(evt.data)))
+                for name, args in calls:
+                    state.record_event(
+                        kind="tool_call",
+                        author=evt.author or stage_agent,
+                        title=f"Tool Call: {name}",
+                        details=f"Arguments: {args}",
+                        badge="TOOL CALL",
+                        icon="🛠️",
+                    )
+                notify()
+            elif kind_val == "tool_result":
+                tool_name = ""
+                result_prev = ""
+                if evt.message:
+                    tool_name = getattr(evt.message, "name", "")
+                    result_prev = (getattr(evt.message, "content", "") or "")[:130]
+                if not tool_name and evt.data:
+                    tool_name = evt.data.get("tool", "tool")
+                state.record_event(
+                    kind="tool_result",
+                    author=evt.author or stage_agent,
+                    title=f"Tool Result: {tool_name or 'tool'}",
+                    details=f"Output: {result_prev or 'Completed successfully'}",
+                    badge="TOOL RESULT",
+                    icon="📦",
+                )
+                notify()
+            elif kind_val == "skill_loaded":
+                skill_name = evt.data.get("skill") if evt.data else "skill"
+                sha = evt.data.get("sha256", "") if evt.data else ""
+                state.record_event(
+                    kind="skill_call",
+                    author=evt.author or stage_agent,
+                    title=f"Skill Loaded: {skill_name}",
+                    details=f"SHA-256 Digest: {sha[:16]}..." if sha else "Loaded on-demand instructions",
+                    badge="SKILL LOADED",
+                    icon="📚",
+                )
+                notify()
+            elif kind_val == "skill_file_read":
+                path = evt.data.get("path") if evt.data else ""
+                state.record_event(
+                    kind="skill_call",
+                    author=evt.author or stage_agent,
+                    title=f"Skill File Read: {path}",
+                    details=f"Referenced file from {evt.data.get('skill', 'skill') if evt.data else ''}",
+                    badge="SKILL FILE",
+                    icon="📖",
+                )
+                notify()
+            elif kind_val == "sub_agent_call":
+                sub_name = evt.data.get("sub_agent", "Agent") if evt.data else "SubAgent"
+                inp = evt.data.get("input", "") if evt.data else ""
+                state.record_event(
+                    kind="agent_call",
+                    author=evt.author or stage_agent,
+                    title=f"Sub-Agent Call: {sub_name}",
+                    details=f"Context: {inp[:100]}...",
+                    badge="AGENT CALL",
+                    icon="🤖",
+                )
+                notify()
+            elif kind_val == "sub_agent_result":
+                sub_name = evt.data.get("sub_agent", "Agent") if evt.data else "SubAgent"
+                status = evt.data.get("status", "ok") if evt.data else "ok"
+                state.record_event(
+                    kind="agent_call",
+                    author=evt.author or stage_agent,
+                    title=f"Sub-Agent Finished: {sub_name}",
+                    details=f"Status: {status.upper()}",
+                    badge="AGENT RESULT",
+                    icon="✅",
+                )
+                notify()
+
         try:
             # -------------------------------------------------------------
             # Stage 1: Source Intake Agent (SDLC-01) -> CRD
             # -------------------------------------------------------------
             state.active_stage = "Stage 1: Source Intake (SDLC-01)"
             state.stage_1_status = StageStatus.RUNNING
-            state.log("SDLC-01: Querying RAG envelope and preparing intake context...")
+            state.record_event(
+                kind="agent_call",
+                author="SourceIntakeAgent",
+                title="Stage 1: SDLC-01 Source Intake Initiated",
+                details="Grounding change request against RAG baseline architecture",
+                badge="STAGE 1",
+                icon="🚀",
+            )
             notify()
 
             # Retrieve RAG envelope for SDLC-01
@@ -99,6 +249,15 @@ class SequentialSDLCPipeline:
                 stage_execution_id=f"stage-01-{state.session_id}",
             )
             state.application_context = env_01.get("application_context", {})
+            state.record_event(
+                kind="tool_call",
+                author="SourceIntakeAgent",
+                title="RAG Context Ingested",
+                details=f"Retrieved {len(env_01.get('rag_evidence', []))} evidence chunks from {state.application_context.get('application_name')}",
+                badge="RAG ENVELOPE",
+                icon="🔍",
+            )
+            notify()
 
             stage_1_prompt = (
                 f"### SDLC Stage 1 Input: Source Intake & CRD Generation\n\n"
@@ -122,19 +281,32 @@ class SequentialSDLCPipeline:
                 threshold=self.config.crd_threshold,
                 max_retries=self.config.max_eval_retries,
                 context={"direct_input": state.direct_input},
+                on_event=lambda evt: record_stream_event(evt, "SourceIntakeAgent"),
             )
             state.crd_draft = crd_draft
             state.crd_evaluation = crd_eval
             state.crd_retries = crd_retries
-            state.log(
-                f"SDLC-01: Quality evaluation completed (Score: {crd_eval.score}/100, "
-                f"Retries: {crd_retries})"
+            state.record_event(
+                kind="evaluation",
+                author="CRDEvaluator",
+                title=f"Stage 1 Quality Score: {crd_eval.score}/100",
+                details=f"{'PASSED' if crd_eval.passed else 'DEFECTS NOTED'} (Retries: {crd_retries}) | {crd_eval.feedback[:120]}",
+                badge="EVALUATION",
+                icon="📊",
             )
+            notify()
 
             # HITL Gate 1
             state.stage_1_status = StageStatus.PENDING_REVIEW
             state.status = OverallWorkflowStatus.WAITING_HITL
-            state.log("HITL Gate 1: Awaiting human operator sign-off on CRD...")
+            state.record_event(
+                kind="hitl_gate",
+                author="HITLApprovalBroker",
+                title="HITL Checkpoint: Stage 1 CRD Sign-off",
+                details="Awaiting human reviewer sign-off (Approve / Edit / Regenerate / Reject)",
+                badge="HITL GATE",
+                icon="⚖️",
+            )
             notify()
 
             verdict_1 = await self.hitl_agent.review_checkpoint(
@@ -146,6 +318,15 @@ class SequentialSDLCPipeline:
             )
             state.crd_verdict = verdict_1
             state.crd_final = verdict_1.final_content
+            state.record_event(
+                kind="hitl_gate",
+                author="HumanOperator",
+                title=f"Human Decision: {verdict_1.action.value.upper()}",
+                details=f"Feedback: {verdict_1.feedback or 'Approved deliverable'}",
+                badge="HUMAN VERDICT",
+                icon="✍️",
+            )
+            notify()
 
             if verdict_1.action == HITLDecisionAction.REJECT:
                 state.stage_1_status = StageStatus.REJECTED
@@ -164,7 +345,14 @@ class SequentialSDLCPipeline:
             # -------------------------------------------------------------
             state.active_stage = "Stage 2: User Stories & BDD (SDLC-02)"
             state.stage_2_status = StageStatus.RUNNING
-            state.log("SDLC-02: Querying RAG envelope with approved CRD context...")
+            state.record_event(
+                kind="agent_call",
+                author="UserStoryAgent",
+                title="Stage 2: SDLC-02 User Stories & BDD Initiated",
+                details="Decomposing approved CRD into INVEST User Stories and Given-When-Then BDD scenarios",
+                badge="STAGE 2",
+                icon="🚀",
+            )
             notify()
 
             env_02 = await self.rag_client.envelope(
@@ -174,6 +362,15 @@ class SequentialSDLCPipeline:
                 run_id=state.session_id,
                 stage_execution_id=f"stage-02-{state.session_id}",
             )
+            state.record_event(
+                kind="tool_call",
+                author="UserStoryAgent",
+                title="RAG Context Ingested",
+                details=f"Retrieved {len(env_02.get('rag_evidence', []))} evidence chunks for velocity rules & fraud checks",
+                badge="RAG ENVELOPE",
+                icon="🔍",
+            )
+            notify()
 
             stage_2_prompt = (
                 f"### SDLC Stage 2 Input: User Stories & Acceptance Criteria\n\n"
@@ -194,19 +391,32 @@ class SequentialSDLCPipeline:
                 threshold=self.config.story_threshold,
                 max_retries=self.config.max_eval_retries,
                 context={"crd": state.crd_final},
+                on_event=lambda evt: record_stream_event(evt, "UserStoryAgent"),
             )
             state.stories_draft = stories_draft
             state.stories_evaluation = stories_eval
             state.stories_retries = stories_retries
-            state.log(
-                f"SDLC-02: Quality evaluation completed (Score: {stories_eval.score}/100, "
-                f"Retries: {stories_retries})"
+            state.record_event(
+                kind="evaluation",
+                author="UserStoryEvaluator",
+                title=f"Stage 2 Quality Score: {stories_eval.score}/100",
+                details=f"{'PASSED' if stories_eval.passed else 'DEFECTS NOTED'} (Retries: {stories_retries}) | {stories_eval.feedback[:120]}",
+                badge="EVALUATION",
+                icon="📊",
             )
+            notify()
 
             # HITL Gate 2
             state.stage_2_status = StageStatus.PENDING_REVIEW
             state.status = OverallWorkflowStatus.WAITING_HITL
-            state.log("HITL Gate 2: Awaiting human operator sign-off on User Stories & BDD...")
+            state.record_event(
+                kind="hitl_gate",
+                author="HITLApprovalBroker",
+                title="HITL Checkpoint: Stage 2 User Stories Sign-off",
+                details="Awaiting human reviewer sign-off",
+                badge="HITL GATE",
+                icon="⚖️",
+            )
             notify()
 
             verdict_2 = await self.hitl_agent.review_checkpoint(
@@ -218,6 +428,15 @@ class SequentialSDLCPipeline:
             )
             state.stories_verdict = verdict_2
             state.stories_final = verdict_2.final_content
+            state.record_event(
+                kind="hitl_gate",
+                author="HumanOperator",
+                title=f"Human Decision: {verdict_2.action.value.upper()}",
+                details=f"Feedback: {verdict_2.feedback or 'Approved deliverable'}",
+                badge="HUMAN VERDICT",
+                icon="✍️",
+            )
+            notify()
 
             if verdict_2.action == HITLDecisionAction.REJECT:
                 state.stage_2_status = StageStatus.REJECTED
@@ -232,11 +451,18 @@ class SequentialSDLCPipeline:
             notify()
 
             # -------------------------------------------------------------
-            # Stage 3: Solution Architecture Design Agent (SDLC-03) -> SDD & Mermaid
+            # Stage 3: Multi-Perspective System Architecture (ParallelAgent: SDLC-03 & SDLC-04)
             # -------------------------------------------------------------
-            state.active_stage = "Stage 3: Solution Architecture (SDLC-03)"
+            state.active_stage = "Stage 3: Parallel Architecture & Security (SDLC-03 + SDLC-04)"
             state.stage_3_status = StageStatus.RUNNING
-            state.log("SDLC-03: Querying RAG envelope with approved Stories & CRD...")
+            state.record_event(
+                kind="agent_call",
+                author="ArchitectureSynthesisParallel",
+                title="Stage 3: SDLC-03 & SDLC-04 Parallel Fan-Out",
+                details="Executing SolutionArchitectureAgent and SecurityComplianceAgent concurrently",
+                badge="PARALLEL FAN-OUT",
+                icon="🔀",
+            )
             notify()
 
             env_03 = await self.rag_client.envelope(
@@ -249,6 +475,15 @@ class SequentialSDLCPipeline:
                 run_id=state.session_id,
                 stage_execution_id=f"stage-03-{state.session_id}",
             )
+            state.record_event(
+                kind="tool_call",
+                author="ArchitectureSynthesisParallel",
+                title="RAG Context Ingested",
+                details=f"Retrieved {len(env_03.get('rag_evidence', []))} evidence chunks for ledger hold and REST contracts",
+                badge="RAG ENVELOPE",
+                icon="🔍",
+            )
+            notify()
 
             stage_3_prompt = (
                 f"### SDLC Stage 3 Input: Solution Architecture & System Design Document\n\n"
@@ -259,29 +494,42 @@ class SequentialSDLCPipeline:
             )
 
             state.stage_3_status = StageStatus.EVALUATING
-            state.log("SDLC-03: Running Generator-Evaluator loop (Quality Threshold: 90/100)...")
+            state.log("Stage 3: Running ParallelAgent with Generator-Evaluator loop (Quality Threshold: 90/100)...")
             notify()
 
             arch_draft, arch_eval, arch_retries = await run_evaluator_loop(
-                generator_agent=self.solution_arch_agent,
+                generator_agent=self.arch_parallel_stage,  # Runs SDLC-03 & SDLC-04 in parallel!
                 evaluator_func=self.arch_evaluator.evaluate,
                 initial_prompt=stage_3_prompt,
                 threshold=self.config.arch_threshold,
                 max_retries=self.config.max_eval_retries,
                 context={"stories": state.stories_final, "crd": state.crd_final},
+                on_event=lambda evt: record_stream_event(evt, "ParallelArchitectureStage"),
             )
             state.arch_draft = arch_draft
             state.arch_evaluation = arch_eval
             state.arch_retries = arch_retries
-            state.log(
-                f"SDLC-03: Quality evaluation completed (Score: {arch_eval.score}/100, "
-                f"Retries: {arch_retries})"
+            state.record_event(
+                kind="evaluation",
+                author="ArchitectureEvaluator",
+                title=f"Stage 3 Quality Score: {arch_eval.score}/100",
+                details=f"{'PASSED' if arch_eval.passed else 'DEFECTS NOTED'} (Retries: {arch_retries}) | {arch_eval.feedback[:120]}",
+                badge="EVALUATION",
+                icon="📊",
             )
+            notify()
 
             # HITL Gate 3
             state.stage_3_status = StageStatus.PENDING_REVIEW
             state.status = OverallWorkflowStatus.WAITING_HITL
-            state.log("HITL Gate 3: Awaiting human operator sign-off on Solution Architecture...")
+            state.record_event(
+                kind="hitl_gate",
+                author="HITLApprovalBroker",
+                title="HITL Checkpoint: Stage 3 Solution Architecture Sign-off",
+                details="Awaiting human reviewer sign-off",
+                badge="HITL GATE",
+                icon="⚖️",
+            )
             notify()
 
             verdict_3 = await self.hitl_agent.review_checkpoint(
@@ -293,6 +541,15 @@ class SequentialSDLCPipeline:
             )
             state.arch_verdict = verdict_3
             state.arch_final = verdict_3.final_content
+            state.record_event(
+                kind="hitl_gate",
+                author="HumanOperator",
+                title=f"Human Decision: {verdict_3.action.value.upper()}",
+                details=f"Feedback: {verdict_3.feedback or 'Approved deliverable'}",
+                badge="HUMAN VERDICT",
+                icon="✍️",
+            )
+            notify()
 
             if verdict_3.action == HITLDecisionAction.REJECT:
                 state.stage_3_status = StageStatus.REJECTED
@@ -327,7 +584,14 @@ class SequentialSDLCPipeline:
             state.export_bundle = bundle
             state.completed_at = datetime.now(UTC)
             state.status = OverallWorkflowStatus.COMPLETED
-            state.log(f"SDLC Pipeline Completed successfully! Deliverables package saved to {bundle.zip_path.name}")
+            state.record_event(
+                kind="tool_call",
+                author="ArtifactExporter",
+                title="Deliverables Exported to Artifact Vault",
+                details=f"Created {bundle.zip_path.name} with all markdown deliverables and JSON schemas",
+                badge="EXPORT COMPLETE",
+                icon="🎉",
+            )
             notify()
 
             return state

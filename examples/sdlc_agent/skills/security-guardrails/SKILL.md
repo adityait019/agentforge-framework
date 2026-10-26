@@ -1,5 +1,5 @@
 ---
-name: a1-policy-guardrails
+name: security-guardrails
 description: Retrieves applicable policy and guardrail evidence from application RAG and assesses a change against documented requirements.
 allowed-tools: knowledge_search, knowledge_get_section
 ---

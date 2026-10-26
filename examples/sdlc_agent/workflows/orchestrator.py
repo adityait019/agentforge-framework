@@ -1,6 +1,6 @@
 """SDLC Master Orchestrator.
 
-Combines the Router Agent, General Advisory Agent, and the Sequential SDLC Pipeline.
+Combines the native Router Agent, General Advisory Agent, and the Sequential SDLC Pipeline.
 Handles Dual Intake Modes:
 - Mode A: Meeting Minutes / Specification file ingestion
 - Mode B: Autonomous Knowledge Exploration (Zero upload)
@@ -15,9 +15,10 @@ from pathlib import Path
 from typing import Any, Callable
 
 from selagent import Runner
+from selagent.agents.workflow import RouterAgent
 from examples.sdlc_agent.agents.general_talk_agent import create_general_talk_agent
 from examples.sdlc_agent.agents.hitl_approval_agent import HITLApprovalAgent
-from examples.sdlc_agent.agents.router_agent import create_router_agent
+from examples.sdlc_agent.agents.router_agent import create_router_agent, create_sdlc_router
 from examples.sdlc_agent.configs.settings import IntakeMode, SDLCConfig
 from examples.sdlc_agent.tools.artifact_exporter import ArtifactExporter
 from examples.sdlc_agent.tools.mom_parser import MoMParser, ParsedMoM
@@ -32,7 +33,7 @@ logger = logging.getLogger("selagent.sdlc.orchestrator")
 
 
 class SDLCOrchestrator:
-    """Master orchestrator managing routing, intake parsing, and pipeline dispatch."""
+    """Master orchestrator managing native routing, intake parsing, and pipeline dispatch."""
 
     def __init__(
         self,
@@ -47,7 +48,6 @@ class SDLCOrchestrator:
             mock_mode=self.config.use_mock_rag,
         )
         self.hitl_agent = hitl_agent or HITLApprovalAgent(config=self.config)
-        self.router_agent = create_router_agent(self.config)
         self.general_talk_agent = create_general_talk_agent(self.config)
         self.pipeline = SequentialSDLCPipeline(
             config=self.config,
@@ -55,23 +55,39 @@ class SDLCOrchestrator:
             hitl_agent=self.hitl_agent,
             exporter=ArtifactExporter(self.config.artifacts_dir),
         )
+        self.declarative_pipeline = self.pipeline.build_declarative_pipeline()
+        self.native_router = create_sdlc_router(
+            agents=[self.general_talk_agent, self.declarative_pipeline],
+            config=self.config,
+            default_agent=self.general_talk_agent,
+        )
+        self.fallback_router_agent = create_router_agent(self.config)
 
     async def route_request(self, user_input: str) -> dict[str, Any]:
-        """Classify user intent via RouterAgent."""
-        runner = Runner(self.router_agent, validate_config=False)
+        """Classify user intent via native routing or fallback agent."""
+        lower = user_input.lower().strip()
+
+        # Fast-path keywords for obvious SDLC tasks
+        if any(w in lower for w in ("crd", "user stor", "sdd", "withdrawal", "mom", "pipeline", "meeting minute", "change request")):
+            return {"route": "sdlc_pipeline", "confidence": 0.95, "reason": "SDLC engineering keyword detected"}
+
+        # Fast-path for casual greetings
+        if lower in {"hi", "hello", "hey", "who are you", "what can you do", "help"}:
+            return {"route": "general_talk", "confidence": 0.99, "reason": "Conversational greeting"}
+
+        # Use RouterAgent for ambiguous cases
+        runner = Runner(self.fallback_router_agent, validate_config=False)
         res = await runner.run(f"User Message:\n{user_input}")
         match = re.search(r"\{.*\}", res.text, re.DOTALL)
         if match:
             try:
-                return json.loads(match.group(0))
+                data = json.loads(match.group(0))
+                if "route" in data:
+                    return data
             except json.JSONDecodeError:
                 pass
-        
-        # Default fallback logic
-        lower = user_input.lower()
-        if any(w in lower for w in ("crd", "user story", "sdd", "withdrawal", "mom", "pipeline")):
-            return {"route": "sdlc_pipeline", "confidence": 0.9, "reason": "Keyword trigger"}
-        return {"route": "general_talk", "confidence": 0.85, "reason": "General inquiry"}
+
+        return {"route": "general_talk", "confidence": 0.85, "reason": "General advisory inquiry"}
 
     async def chat(self, user_input: str) -> str:
         """Handle direct conversational query."""
@@ -99,43 +115,49 @@ class SDLCOrchestrator:
         elif file_content:
             parsed_mom = MoMParser.parse_text(file_content, title="Uploaded MoM / CRD Transcript")
             effective_mode = IntakeMode.MOM_UPLOAD
-        elif intake_mode == IntakeMode.MOM_UPLOAD and prompt:
-            parsed_mom = MoMParser.parse_text(prompt, title="Prompt-Initiated Requirements")
-            effective_mode = IntakeMode.MOM_UPLOAD
         else:
-            # Mode B: Autonomous RAG Knowledge Exploration
-            effective_mode = IntakeMode.RAG_DISCOVERY
-            parsed_mom = ParsedMoM(
-                title=f"Autonomous Exploration: {prompt[:40]}",
-                source_type="rag_discovery",
-                raw_content=prompt,
-                business_objective=prompt or "Autonomous discovery of Digital Withdrawal modernization scope",
-                requested_changes=["Instant micro-disbursements", "Real-time fraud screening", "Ledger reservation"],
-                action_items=["Ingest baseline policies", "Decompose INVEST stories", "Design component topology"],
-                stakeholders=["Retail Banking Customer", "AML Risk Officer", "Core Banking Architect"],
-                jira_tickets=["DW-1024", "DW-1025"],
-                constraints=["P99 Latency < 850ms", "PCI-DSS Level 1"],
-                assumptions=["Ledger hold reservation supported", "Fraud engine latency < 150ms"],
-            )
+            effective_mode = intake_mode
 
-        direct_input = parsed_mom.to_direct_input() if parsed_mom else {"prompt": prompt}
+        direct_input: dict[str, Any]
+        if parsed_mom:
+            direct_input = parsed_mom.to_direct_input()
+        else:
+            direct_input = {
+                "title": "Autonomous SDLC Exploration",
+                "source_type": "autonomous_prompt",
+                "business_objective": prompt,
+                "requested_changes": [prompt],
+                "action_items": [],
+                "stakeholders": ["Customer", "Core Banking Platform"],
+                "referenced_jira_tickets": [],
+                "constraints": ["PCI-DSS Level 1", "Sub-second P99 Latency"],
+                "assumptions": ["Existing digital withdrawal ledger services are operational."],
+                "raw_text": prompt,
+            }
 
         state = SDLCWorkflowState(
             session_id=sid,
             user_id=user_id,
-            intake_mode=effective_mode.value,
+            intake_mode=effective_mode.value if hasattr(effective_mode, "value") else str(effective_mode),
             prompt=prompt,
             parsed_mom=parsed_mom,
             direct_input=direct_input,
-            status=OverallWorkflowStatus.RUNNING,
+            status=OverallWorkflowStatus.IDLE,
         )
-        state.log(f"Initialized state in {effective_mode.value} mode for session {sid}")
         return state
+
+    async def run_pipeline(
+        self,
+        state: SDLCWorkflowState,
+        on_state_change: Callable[[SDLCWorkflowState], None] | None = None,
+    ) -> SDLCWorkflowState:
+        """Execute the end-to-end SDLC pipeline."""
+        return await self.pipeline.execute(state, on_state_change=on_state_change)
 
     async def execute_sdlc(
         self,
         state: SDLCWorkflowState,
         on_state_change: Callable[[SDLCWorkflowState], None] | None = None,
     ) -> SDLCWorkflowState:
-        """Run the sequential SDLC pipeline for the prepared state."""
-        return await self.pipeline.execute(state, on_state_change=on_state_change)
+        """Alias for run_pipeline for backwards compatibility with CLI and server."""
+        return await self.run_pipeline(state, on_state_change=on_state_change)

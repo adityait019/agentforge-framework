@@ -1,0 +1,21 @@
+{
+  "artifact_type": "Change Request Document (CRD)",
+  "session_id": "sdlc_9fc92a68",
+  "created_at": "2026-10-26T06:33:13.616435+00:00",
+  "evaluation": {
+    "score": 95,
+    "passed": false,
+    "summary": "The Change Request Document (CRD) for Instant Micro-Withdrawals Enhancement is comprehensive and well-structured. It demonstrates strong traceability to input and baseline evidence through clear references to Jira tickets and knowledge base documents. There are no hallucinated facts or invalid Jira IDs; all references appear legitimate and relevant. The document explicitly defines in-scope and out-of-scope boundaries, providing clarity on functional coverage and exclusions. The template conformance is excellent, with all required sections present and well-articulated, including Executive Summary, Scope, Stakeholders, Jira Tickets, and Assumptions. Minor improvement could be made by explicitly stating any open questions or missing information, even if none exist, to maintain completeness.",
+    "rubric_scores": {
+      "traceability": 24,
+      "zero_hallucinated_facts": 25,
+      "scope_boundaries": 24,
+      "template_conformance": 22
+    },
+    "defects": [
+      "Section 8 'Open Questions / Missing Information' states 'None explicitly stated in the source input' but could explicitly confirm no open questions or provide a placeholder statement for completeness."
+    ],
+    "feedback": "Overall, this CRD is of high quality and meets the requirements for approval. The traceability to Jira tickets and knowledge base references is strong, supporting validation and future audits. The scope is clearly delineated, which will help prevent scope creep. The document follows the expected template with all critical sections included. For future CRDs, consider explicitly stating 'No open questions at this time' or similar in the Open Questions section to avoid ambiguity. Keep up the excellent work in maintaining clarity and completeness."
+  },
+  "metadata": {}
+}

@@ -1,0 +1,23 @@
+{
+  "artifact_type": "Change Request Document (CRD)",
+  "session_id": "sdlc_b9dd5e44",
+  "created_at": "2026-10-26T07:25:51.485075+00:00",
+  "evaluation": {
+    "score": 90,
+    "passed": false,
+    "summary": "The Change Request Document (CRD) is well-structured and mostly complete. It provides clear traceability to baseline knowledge artifacts and Jira tickets, though the Jira tickets are not verified within the document. The scope boundaries are explicitly stated with clear in-scope and out-of-scope items. The document conforms well to the expected template sections, including Executive Summary (Business Problem and Objective), Scope, Stakeholders, Jira Tickets, and Assumptions. Minor gaps exist in the verification of Jira ticket details and some missing implementation specifics, but these are acknowledged as open questions.",
+    "rubric_scores": {
+      "traceability": 22,
+      "zero_hallucinations": 23,
+      "scope_boundaries": 24,
+      "template_conformance": 21
+    },
+    "defects": [
+      "Referenced Jira tickets DW-1024 and DW-1025 are not verified or detailed within the document.",
+      "Kafka event schema and topic details are missing, noted as open questions.",
+      "Security and compliance audit logging mechanisms lack detailed specification."
+    ],
+    "feedback": "The document demonstrates strong traceability to baseline knowledge artifacts and Jira tickets, though verification of Jira ticket details should be completed to strengthen traceability. The scope is clearly defined with explicit in-scope and out-of-scope boundaries, which is commendable. Template conformance is good, but the document would benefit from including an explicit Executive Summary section header to improve clarity. Additionally, providing more detailed implementation specifics, especially for Kafka event schemas and audit logging, would enhance completeness. Overall, this CRD is well-prepared and meets the quality standards for approval with minor improvements recommended."
+  },
+  "metadata": {}
+}

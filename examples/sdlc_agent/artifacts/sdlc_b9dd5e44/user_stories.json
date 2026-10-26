@@ -1,0 +1,41 @@
+{
+  "artifact_type": "User Stories & Acceptance Criteria",
+  "session_id": "sdlc_b9dd5e44",
+  "created_at": "2026-10-26T07:25:51.485075+00:00",
+  "evaluation": {
+    "score": 92,
+    "passed": false,
+    "summary": "The user stories are well-structured, comprehensive, and traceable to upstream CRD and business rules. They largely comply with INVEST criteria, are mostly testable, and include detailed BDD acceptance criteria with Given/When/Then format. Edge cases and failure scenarios such as velocity limits, ledger timeouts, fraud risk thresholds, and idempotency are covered. Some minor improvements can be made in explicitly marking all acceptance criteria with Given/When/Then formatting and expanding on some edge cases like invalid input amounts or missing KYC tiers. Traceability is strong with CRD and Jira references. Overall, the deliverable meets the quality threshold with minor feedback for improvement.",
+    "rubric_scores": {
+      "INVEST": 23,
+      "BDD_formatting": 22,
+      "Edge_cases_and_failures": 23,
+      "Traceability": 24
+    },
+    "defects": [
+      {
+        "id": "D1",
+        "rubric": "BDD_formatting",
+        "description": "Some acceptance criteria scenarios do not strictly follow the Given/When/Then format, e.g., User Story 2.1 scenarios use 'When system calls' without explicit Given context of user/request state."
+      },
+      {
+        "id": "D2",
+        "rubric": "Edge_cases_and_failures",
+        "description": "No explicit scenarios for invalid withdrawal amounts (e.g., negative, zero, or above $2,500 instant micro-withdrawal limit) or missing/invalid KYC tiers."
+      },
+      {
+        "id": "D3",
+        "rubric": "INVEST",
+        "description": "Some user stories could be further broken down for smaller scope, e.g., User Story 2.1 covers multiple fraud score ranges and outcomes in one story."
+      }
+    ],
+    "feedback": [
+      "Ensure all acceptance criteria strictly follow the Given/When/Then BDD format for clarity and automation readiness.",
+      "Add explicit edge case scenarios for invalid input values such as negative withdrawal amounts, zero amounts, or requests without KYC tier information.",
+      "Consider splitting complex user stories that cover multiple distinct behaviors (e.g., fraud score ranges) into smaller, more focused stories to improve estimability and testability.",
+      "Include explicit references to business rules or CRD sections in acceptance criteria where applicable to strengthen traceability.",
+      "Define Kafka event schema details or link to schema documentation to improve downstream integration clarity."
+    ]
+  },
+  "metadata": {}
+}

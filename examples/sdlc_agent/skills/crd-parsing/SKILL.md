@@ -1,5 +1,5 @@
 ---
-name: a1-crd-parsing
+name: crd-parsing
 description: Parses a supplied change request into a concise, traceable CRD and verifies referenced Jira details when needed.
 allowed-tools: jira_get_ticket
 ---
