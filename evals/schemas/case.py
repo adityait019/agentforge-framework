@@ -48,6 +48,8 @@ class TargetSpec(BaseModel):
     provider: Literal["deterministic", "live"] = "deterministic"
     model: str | None = None
     temperature: float | None = 0.2
+    entrypoint: str | None = None  # Python import path to agent factory/instance (e.g. "my_app:build_agent")
+    approval_policy: str | None = None  # Python import path to custom approval policy callable
     mock_responses: list[MockTurn] = Field(default_factory=list)
 
 
@@ -139,6 +141,8 @@ class EvalCase(BaseModel):
     tags: list[str] = Field(default_factory=list)
     description: str = ""
     target: TargetSpec = Field(default_factory=TargetSpec)
+    setup_hook: str | None = None  # Python callable import path called before running the case (e.g. "my_app:reset_db")
+    teardown_hook: str | None = None  # Python callable import path called after running the case
     input: EvalInput
     mock_responses: list[MockTurn] = Field(default_factory=list)
     simulated_operator: list[OperatorDecision] = Field(default_factory=list)

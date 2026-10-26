@@ -25,6 +25,7 @@ class CaseExecutionRunner:
         self,
         case: EvalCase,
         timeout_override_s: float | None = None,
+        target_agent: Any = None,
     ) -> ExecutionTrace:
         """Execute a case using Runner.run_stream and record all events into a trace."""
         recorder = TraceRecorder(case_id=case.id, session_id=case.input.session_id)
@@ -35,7 +36,7 @@ class CaseExecutionRunner:
         )
 
         try:
-            agent = build_target_agent(case)
+            agent = target_agent if target_agent is not None else build_target_agent(case)
             runner = Runner(agent=agent, validate_config=False)
 
             session_id = recorder.session_id
@@ -58,3 +59,16 @@ class CaseExecutionRunner:
         except Exception as exc:
             err_msg = f"Case execution failed: {type(exc).__name__}: {str(exc)}"
             return recorder.build_trace(error=err_msg)
+        finally:
+            if case.teardown_hook:
+                try:
+                    from evals.adapters.agent_adapter import import_symbol
+                    hook_fn = import_symbol(case.teardown_hook)
+                    if callable(hook_fn):
+                        import inspect
+                        if inspect.iscoroutinefunction(hook_fn):
+                            await hook_fn()
+                        else:
+                            hook_fn()
+                except Exception:
+                    pass

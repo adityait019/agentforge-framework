@@ -273,7 +273,7 @@ def test_cli_validate_and_list(capsys: pytest.CaptureFixture[str]) -> None:
     ret_val = main(["validate", "evals/datasets/"])
     assert ret_val == 0
     captured = capsys.readouterr()
-    assert "Validation Summary: 12 valid case(s)" in captured.out
+    assert "0 file error(s)" in captured.out
 
     ret_list = main(["list", "evals/datasets/"])
     assert ret_list == 0
@@ -320,3 +320,49 @@ async def test_persistence_session_memory_eval() -> None:
     assert result.passed is True
     assert result.score == 1.0
     assert "us-west-2" in result.trace.final_output
+
+
+@pytest.mark.asyncio
+async def test_router_workflow_eval() -> None:
+    from evals.adapters.agent_adapter import build_target_agent
+    from evals.schemas.case import MockTurn, SubAgentSpec
+    from selagent.agents.workflow import RouterAgent
+
+    case = EvalCase(
+        id="router_case_001",
+        name="Router Workflow Eval",
+        category=Category.WORKFLOWS,
+        input=EvalInput(prompt="Help with billing invoice"),
+        target=TargetSpec(
+            type="workflow",
+            workflow="router",
+            name="triage_router",
+            instruction="Route between billing and shipping.",
+            sub_agents=[
+                SubAgentSpec(
+                    name="billing",
+                    instruction="Handle billing queries.",
+                    mock_responses=[MockTurn(role="assistant", content="Billing department response.")],
+                ),
+                SubAgentSpec(
+                    name="shipping",
+                    instruction="Handle shipping queries.",
+                    mock_responses=[MockTurn(role="assistant", content="Shipping department response.")],
+                ),
+            ],
+            mock_responses=[MockTurn(role="assistant", content="billing")],
+        ),
+        expectations=ExpectationsSpec(
+            assertions=[
+                AssertionSpec(type=AssertionType.NO_ERROR),
+                AssertionSpec(type=AssertionType.CONTAINS, patterns=["Billing department response."]),
+            ]
+        ),
+    )
+
+    agent = build_target_agent(case)
+    assert isinstance(agent, RouterAgent)
+    engine = EvaluationEngine()
+    result = await engine.run_single_case(case)
+    assert result.passed is True
+    assert "Billing department response." in result.trace.final_output

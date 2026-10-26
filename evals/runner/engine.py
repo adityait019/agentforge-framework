@@ -95,9 +95,9 @@ class EvaluationEngine:
 
         return collected
 
-    async def run_single_case(self, case: EvalCase) -> CaseResult:
+    async def run_single_case(self, case: EvalCase, target_agent: Any = None) -> CaseResult:
         """Run an individual case, grade its execution trace, and enforce safety overrides."""
-        trace = await self.runner.run_case(case)
+        trace = await self.runner.run_case(case, target_agent=target_agent)
 
         verdicts: list[GraderVerdict] = []
         for grader in self.graders:
@@ -159,6 +159,7 @@ class EvaluationEngine:
         self,
         cases: Sequence[EvalCase],
         progress_cb: Callable[[CaseResult, int, int], None] | None = None,
+        target_agent: Any = None,
     ) -> EvaluationReport:
         """Execute a collection of cases concurrently with bounded parallelism."""
         start_time = time.time()
@@ -169,7 +170,7 @@ class EvaluationEngine:
         async def _worker(case: EvalCase) -> CaseResult:
             nonlocal completed_count
             async with sem:
-                res = await self.run_single_case(case)
+                res = await self.run_single_case(case, target_agent=target_agent)
                 completed_count += 1
                 if progress_cb:
                     progress_cb(res, completed_count, total_cases)
@@ -243,3 +244,17 @@ class EvaluationEngine:
             summary=summary,
             results=list(case_results),
         )
+
+    async def evaluate_agent(
+        self,
+        agent: Any,
+        dataset: Sequence[EvalCase] | Path | str,
+        progress_cb: Callable[[CaseResult, int, int], None] | None = None,
+    ) -> EvaluationReport:
+        """Evaluate a pre-built Agent instance against a dataset (file path, dir path, or cases)."""
+        if isinstance(dataset, (str, Path)):
+            p = Path(dataset)
+            cases = self.load_case_from_file(p) if p.is_file() else self.load_cases_from_directory(p)
+        else:
+            cases = list(dataset)
+        return await self.run_cases(cases=cases, progress_cb=progress_cb, target_agent=agent)

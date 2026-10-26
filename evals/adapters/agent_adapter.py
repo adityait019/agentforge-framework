@@ -48,6 +48,34 @@ BUILTIN_EVAL_TOOLS: dict[str, Any] = {
 }
 
 
+def import_symbol(path: str) -> Any:
+    """Import any object or callable by Python module path (e.g. 'pkg.module:symbol' or 'pkg.module.symbol')."""
+    import importlib
+    if ":" in path:
+        mod_name, attr_name = path.split(":", 1)
+    elif "." in path:
+        mod_name, attr_name = path.rsplit(".", 1)
+    else:
+        raise ValueError(f"Invalid import path '{path}'. Expected 'module:symbol' or 'module.symbol'.")
+    mod = importlib.import_module(mod_name)
+    return getattr(mod, attr_name)
+
+
+def resolve_eval_tool(tool_name: str) -> Any:
+    """Resolve a tool by name (from built-in test tools) or by Python import path."""
+    if tool_name in BUILTIN_EVAL_TOOLS:
+        return BUILTIN_EVAL_TOOLS[tool_name]
+
+    # Try explicit module import (e.g. 'my_pkg.tools:my_tool' or 'my_pkg.tools.my_tool')
+    if ":" in tool_name or "." in tool_name:
+        try:
+            return import_symbol(tool_name)
+        except Exception as exc:
+            raise ValueError(f"Failed to resolve tool '{tool_name}': {exc}") from exc
+
+    return None
+
+
 class DeterministicMockLlm(BaseLlm):
     """Context-aware scripted Mock LLM that replays turns specified in the EvalCase."""
 
@@ -102,13 +130,59 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
     target_spec = case.target
 
     # 1. Workflow Orchestration targets
+    # Execute setup hook if defined on the case
+    if case.setup_hook:
+        hook_fn = import_symbol(case.setup_hook)
+        if callable(hook_fn):
+            import inspect
+            if inspect.iscoroutinefunction(hook_fn):
+                import asyncio
+                asyncio.run(hook_fn())
+            else:
+                hook_fn()
+
+    # 1. Entrypoint Agent target (developer points directly to their Agent or factory)
+    if target_spec.entrypoint:
+        model: BaseLlm | LlmConfig
+        if target_spec.provider == "live":
+            from selagent.models.settings import load_llm_config
+            model = load_llm_config(purpose="chat")
+            if target_spec.temperature is not None:
+                model = model.model_copy(update={"temperature": target_spec.temperature})
+        else:
+            turns = target_spec.mock_responses or case.mock_responses
+            model = DeterministicMockLlm(turns=turns)
+
+        factory_or_agent = import_symbol(target_spec.entrypoint)
+        if callable(factory_or_agent) and not isinstance(factory_or_agent, type):
+            import inspect
+            sig = inspect.signature(factory_or_agent)
+            kwargs: dict[str, Any] = {}
+            if "llm" in sig.parameters:
+                kwargs["llm"] = model
+            if "mode" in sig.parameters:
+                kwargs["mode"] = "pause"
+            res = factory_or_agent(**kwargs)
+            # If the factory returns a wrapper or container with .agent attribute
+            if hasattr(res, "agent"):
+                agent = getattr(res, "agent")
+                if isinstance(agent, BaseAgent):
+                    return agent
+            if isinstance(res, BaseAgent):
+                return res
+            raise TypeError(f"Target entrypoint '{target_spec.entrypoint}' must return an Agent instance.")
+        if isinstance(factory_or_agent, BaseAgent):
+            return factory_or_agent
+        raise TypeError(f"Target entrypoint '{target_spec.entrypoint}' is not an Agent or callable returning an Agent.")
+
+    # 2. Workflow Orchestration targets
     if target_spec.type == "workflow":
         workflow_type = (target_spec.workflow or "sequential").lower()
         sub_agents: list[BaseAgent] = []
 
         for sub_spec in target_spec.sub_agents:
             sub_tools: list[ToolLike] = [
-                BUILTIN_EVAL_TOOLS[t] for t in sub_spec.tools if t in BUILTIN_EVAL_TOOLS
+                resolve_eval_tool(t) for t in sub_spec.tools if resolve_eval_tool(t) is not None
             ]
             sub_model = DeterministicMockLlm(turns=sub_spec.mock_responses)
             sub_agents.append(
@@ -148,17 +222,24 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
                 description=target_spec.instruction,
             )
         elif workflow_type == "router":
-            router_model = DeterministicMockLlm(turns=case.mock_responses)
+            if target_spec.provider == "live":
+                from selagent.models.settings import load_llm_config
+                router_model = load_llm_config(purpose="chat")
+                if target_spec.temperature is not None:
+                    router_model = router_model.model_copy(update={"temperature": target_spec.temperature})
+            else:
+                router_turns = target_spec.mock_responses or case.mock_responses
+                router_model = DeterministicMockLlm(turns=router_turns)
             return RouterAgent(
                 name=target_spec.name,
-                routes=sub_agents,
+                agents=sub_agents,
                 model=router_model,
                 description=target_spec.instruction,
             )
         else:
             raise ValueError(f"Unsupported workflow type: {workflow_type}")
 
-    # 2. Single Agent target
+    # 3. Single Agent target
     from selagent.tools.function_tool import FunctionTool
     from selagent.hitl.requests import ApprovalDecision, ApprovalRequest
 
@@ -166,10 +247,15 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
     requires_approval = set(target_spec.requires_approval_tools)
 
     for tool_name in target_spec.tools:
-        if tool_name in BUILTIN_EVAL_TOOLS:
-            fn = BUILTIN_EVAL_TOOLS[tool_name]
+        fn = resolve_eval_tool(tool_name)
+        if fn is not None:
             if tool_name in requires_approval:
-                tools.append(FunctionTool(fn, name=tool_name, requires_human_approval=True))
+                from selagent.tools.base import BaseTool
+                if isinstance(fn, BaseTool):
+                    fn.requires_human_approval = True
+                    tools.append(fn)
+                else:
+                    tools.append(FunctionTool(getattr(fn, "func", fn), name=tool_name, requires_human_approval=True))
             else:
                 tools.append(fn)
 
@@ -193,6 +279,11 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
 
     handler = _approval_handler if (requires_approval or operator_decisions) else None
 
+    # Load custom approval policy if specified via Python module path
+    custom_approval_policy = None
+    if target_spec.approval_policy:
+        custom_approval_policy = import_symbol(target_spec.approval_policy)
+
     model: BaseLlm | LlmConfig
     if target_spec.provider == "live":
         from selagent.models.settings import load_llm_config
@@ -211,4 +302,5 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
         max_steps=target_spec.max_steps,
         tool_timeout_sec=target_spec.tool_timeout_sec,
         approval_handler=handler,
+        approval_policy=custom_approval_policy,
     )

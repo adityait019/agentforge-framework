@@ -55,11 +55,20 @@ def cmd_list(args: argparse.Namespace) -> int:
         print(f"Error: Suite directory '{suite_dir}' does not exist.", file=sys.stderr)
         return 1
 
-    cases = EvaluationEngine.load_cases_from_directory(
-        directory=suite_dir,
-        tags=args.tags.split(",") if args.tags else None,
-        categories=args.categories.split(",") if args.categories else None,
-    )
+    if suite_dir.is_file():
+        cases = EvaluationEngine.load_case_from_file(suite_dir)
+        if args.tags:
+            tags = args.tags.split(",")
+            cases = [c for c in cases if any(t in c.tags for t in tags)]
+        if args.categories:
+            cats = args.categories.split(",")
+            cases = [c for c in cases if c.category.value in cats]
+    else:
+        cases = EvaluationEngine.load_cases_from_directory(
+            directory=suite_dir,
+            tags=args.tags.split(",") if args.tags else None,
+            categories=args.categories.split(",") if args.categories else None,
+        )
 
     if not cases:
         print(f"No cases found matching filter in: {suite_dir}")
