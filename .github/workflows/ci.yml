@@ -1,0 +1,127 @@
+name: CI
+
+# -------------------------------------------------------------------------------------------------
+# Triggers: Decide WHEN this workflow should run
+# -------------------------------------------------------------------------------------------------
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  # workflow_dispatch allows you to manually trigger this workflow with a button in GitHub UI
+  workflow_dispatch:
+
+# -------------------------------------------------------------------------------------------------
+# Concurrency: If a new commit is pushed to an open PR, automatically cancel the older in-progress run
+# -------------------------------------------------------------------------------------------------
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # -----------------------------------------------------------------------------------------------
+  # Job 1: Linting and Code Formatting Check (Ruff)
+  # Runs extremely fast (~5s) to catch syntax, style, import errors early before running full tests
+  # -----------------------------------------------------------------------------------------------
+  lint:
+    name: "Lint & Format (Ruff)"
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Checkout repository code"
+        uses: actions/checkout@v4
+
+      - name: "Install uv"
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: "Set up Python 3.12"
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: "Install dev dependencies"
+        run: uv sync --extra dev
+
+      - name: "Check code formatting"
+        run: uv run ruff format --check .
+
+      - name: "Lint code with Ruff"
+        run: uv run ruff check .
+
+  # -----------------------------------------------------------------------------------------------
+  # Job 2: Static Type Checking (Mypy)
+  # Catches type mismatches and interface bugs without executing the code
+  # -----------------------------------------------------------------------------------------------
+  typecheck:
+    name: "Type Check (Mypy)"
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Checkout repository code"
+        uses: actions/checkout@v4
+
+      - name: "Install uv"
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: "Set up Python 3.12"
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: "Install dependencies (including server & dev extras)"
+        run: uv sync --all-extras
+
+      - name: "Run Mypy type checker"
+        run: uv run mypy agentforge
+
+  # -----------------------------------------------------------------------------------------------
+  # Job 3: Automated Test Matrix (Pytest)
+  # Tests across supported Python versions in parallel on Ubuntu
+  # -----------------------------------------------------------------------------------------------
+  test:
+    name: "Test (Python ${{ matrix.python-version }})"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+
+    steps:
+      - name: "Checkout repository code"
+        uses: actions/checkout@v4
+
+      - name: "Install uv"
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: "Set up Python ${{ matrix.python-version }}"
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: "Install all extras (test dependencies, server, etc.)"
+        run: uv sync --all-extras
+
+      - name: "Run Pytest test suite"
+        run: uv run pytest -v
+
+  # -----------------------------------------------------------------------------------------------
+  # Job 4: Package Build Check
+  # Ensures the repository can successfully produce valid wheel and source (.tar.gz) distributions
+  # -----------------------------------------------------------------------------------------------
+  build:
+    name: "Build Distribution (uv build)"
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Checkout repository code"
+        uses: actions/checkout@v4
+
+      - name: "Install uv"
+        uses: astral-sh/setup-uv@v5
+
+      - name: "Build sdist and wheel"
+        run: uv build
+
