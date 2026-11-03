@@ -8,6 +8,80 @@ resolution-markers = [
 ]
 
 [[package]]
+name = "agentforge"
+version = "0.7.2"
+source = { editable = "." }
+dependencies = [
+    { name = "httpx" },
+    { name = "mcp", extra = ["cli"] },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+    { name = "pyyaml" },
+]
+
+[package.optional-dependencies]
+dev = [
+    { name = "asyncpg" },
+    { name = "httpx" },
+    { name = "mypy" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "redis" },
+    { name = "ruff" },
+]
+examples = [
+    { name = "asyncpg" },
+    { name = "httpx" },
+    { name = "python-dotenv" },
+    { name = "redis" },
+]
+huggingface = [
+    { name = "sentence-transformers" },
+]
+ollama = [
+    { name = "httpx" },
+]
+postgres = [
+    { name = "asyncpg" },
+]
+redis = [
+    { name = "redis" },
+]
+server = [
+    { name = "fastapi" },
+    { name = "uvicorn", extra = ["standard"] },
+    { name = "websockets" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "asyncpg", marker = "extra == 'dev'", specifier = ">=0.29" },
+    { name = "asyncpg", marker = "extra == 'examples'", specifier = ">=0.29" },
+    { name = "asyncpg", marker = "extra == 'postgres'", specifier = ">=0.29" },
+    { name = "fastapi", marker = "extra == 'server'", specifier = ">=0.161.1" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27" },
+    { name = "httpx", marker = "extra == 'examples'", specifier = ">=0.27" },
+    { name = "httpx", marker = "extra == 'ollama'", specifier = ">=0.27" },
+    { name = "mcp", extras = ["cli"], specifier = ">=2.3.0" },
+    { name = "mypy", marker = "extra == 'dev'" },
+    { name = "pydantic", specifier = ">=2.7" },
+    { name = "pydantic-settings", specifier = ">=2.0" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
+    { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23" },
+    { name = "python-dotenv", marker = "extra == 'examples'" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "redis", marker = "extra == 'dev'", specifier = ">=5" },
+    { name = "redis", marker = "extra == 'examples'", specifier = ">=5" },
+    { name = "redis", marker = "extra == 'redis'", specifier = ">=5" },
+    { name = "ruff", marker = "extra == 'dev'" },
+    { name = "sentence-transformers", marker = "extra == 'huggingface'", specifier = ">=3" },
+    { name = "uvicorn", extras = ["standard"], marker = "extra == 'server'", specifier = ">=0.30" },
+    { name = "websockets", marker = "extra == 'server'", specifier = ">=17.3" },
+]
+provides-extras = ["postgres", "redis", "ollama", "huggingface", "examples", "dev", "server"]
+
+[[package]]
 name = "annotated-doc"
 version = "0.0.5"
 source = { registry = "https://pypi.org/simple" }
@@ -2076,80 +2150,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/5c/a2/5b7d5270621ab7cfa3f7766067bf95dc360b5efb6394694e8143b4156e2b/scipy-1.18.1-cp315-cp315t-win_amd64.whl", hash = "sha256:5632e3ae3d09197c446310cd5187de63e28448ce22f0f67b2b93d97503c0c230", size = 37408295, upload-time = "2026-08-21T23:28:40.724Z" },
     { url = "https://files.pythonhosted.org/packages/63/ad/741c19fcb66755ff953daf9243af8480e4bf3d7fbe57583c178c7d2b6b51/scipy-1.18.1-cp315-cp315t-win_arm64.whl", hash = "sha256:eda632a7981f69730d6281f451db9c1c370993a2c0d7ddb43e2a809a2862b83a", size = 25319710, upload-time = "2026-08-21T23:28:45.713Z" },
 ]
-
-[[package]]
-name = "selagent"
-version = "0.7.2"
-source = { editable = "." }
-dependencies = [
-    { name = "httpx" },
-    { name = "mcp", extra = ["cli"] },
-    { name = "pydantic" },
-    { name = "pydantic-settings" },
-    { name = "pyyaml" },
-]
-
-[package.optional-dependencies]
-dev = [
-    { name = "asyncpg" },
-    { name = "httpx" },
-    { name = "mypy" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "redis" },
-    { name = "ruff" },
-]
-examples = [
-    { name = "asyncpg" },
-    { name = "httpx" },
-    { name = "python-dotenv" },
-    { name = "redis" },
-]
-huggingface = [
-    { name = "sentence-transformers" },
-]
-ollama = [
-    { name = "httpx" },
-]
-postgres = [
-    { name = "asyncpg" },
-]
-redis = [
-    { name = "redis" },
-]
-server = [
-    { name = "fastapi" },
-    { name = "uvicorn", extra = ["standard"] },
-    { name = "websockets" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "asyncpg", marker = "extra == 'dev'", specifier = ">=0.29" },
-    { name = "asyncpg", marker = "extra == 'examples'", specifier = ">=0.29" },
-    { name = "asyncpg", marker = "extra == 'postgres'", specifier = ">=0.29" },
-    { name = "fastapi", marker = "extra == 'server'", specifier = ">=0.161.1" },
-    { name = "httpx", specifier = ">=0.27" },
-    { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27" },
-    { name = "httpx", marker = "extra == 'examples'", specifier = ">=0.27" },
-    { name = "httpx", marker = "extra == 'ollama'", specifier = ">=0.27" },
-    { name = "mcp", extras = ["cli"], specifier = ">=2.3.0" },
-    { name = "mypy", marker = "extra == 'dev'" },
-    { name = "pydantic", specifier = ">=2.7" },
-    { name = "pydantic-settings", specifier = ">=2.0" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
-    { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23" },
-    { name = "python-dotenv", marker = "extra == 'examples'" },
-    { name = "pyyaml", specifier = ">=6.0" },
-    { name = "redis", marker = "extra == 'dev'", specifier = ">=5" },
-    { name = "redis", marker = "extra == 'examples'", specifier = ">=5" },
-    { name = "redis", marker = "extra == 'redis'", specifier = ">=5" },
-    { name = "ruff", marker = "extra == 'dev'" },
-    { name = "sentence-transformers", marker = "extra == 'huggingface'", specifier = ">=3" },
-    { name = "uvicorn", extras = ["standard"], marker = "extra == 'server'", specifier = ">=0.30" },
-    { name = "websockets", marker = "extra == 'server'", specifier = ">=17.3" },
-]
-provides-extras = ["postgres", "redis", "ollama", "huggingface", "examples", "dev", "server"]
 
 [[package]]
 name = "sentence-transformers"
