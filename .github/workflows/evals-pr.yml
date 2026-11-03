@@ -1,4 +1,4 @@
-﻿name: "agentforge Evaluation Gate (Tier 1 & Tier 2)"
+name: "agentforge Evaluation Gate (Tier 1 & Tier 2)"
 
 on:
   push:
@@ -19,7 +19,7 @@ jobs:
 
     steps:
       - name: "Checkout repository"
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
