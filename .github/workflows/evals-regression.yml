@@ -1,4 +1,4 @@
-﻿name: "agentforge Nightly Regression & Delta Analysis (Tier 3)"
+name: "agentforge Nightly Regression & Delta Analysis (Tier 3)"
 
 on:
   schedule:
@@ -60,7 +60,7 @@ jobs:
 
       - name: "Upload Regression Artifacts"
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: regression-artifacts
           path: |
