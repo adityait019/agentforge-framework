@@ -1,12 +1,12 @@
-# How-To: Debugging, Logging & Distributed Tracing
+﻿# How-To: Debugging, Logging & Distributed Tracing
 
-This guide covers diagnostic techniques, structured logging, distributed tracing, and event streaming for applications built on `selagent-framework`.
+This guide covers diagnostic techniques, structured logging, distributed tracing, and event streaming for applications built on `agentforge-framework`.
 
 ---
 
 ## 1. Structured & Contextual Logging
 
-`selagent` provides high-performance, structured logging with automatic context propagation via `contextvars` and secret redaction.
+`agentforge` provides high-performance, structured logging with automatic context propagation via `contextvars` and secret redaction.
 
 ### Quick Setup
 
@@ -14,7 +14,7 @@ Configure logging in one line with `configure_logging`:
 
 ```python
 import logging
-from selagent.logging import configure_logging
+from agentforge.logging import configure_logging
 
 # Human-friendly colored terminal output with correlation tags
 configure_logging(level=logging.INFO, fmt="console")
@@ -28,7 +28,7 @@ configure_logging(level=logging.INFO, fmt="json")
 Contextual fields (`session_id`, `user_id`, `agent_name`, `trace_id`, `span_id`) are stored in `contextvars` and automatically stamped on all log records produced across async coroutines and threadpools:
 
 ```python
-from selagent.logging import log_context
+from agentforge.logging import log_context
 
 with log_context(session_id="sess_123", user_id="usr_abc", agent_name="finance_agent"):
     # Any logging call within this scope automatically contains the context!
@@ -40,7 +40,7 @@ JSON output example:
 {
   "timestamp": "2026-10-26T01:15:30.123456Z",
   "level": "INFO",
-  "name": "selagent",
+  "name": "agentforge",
   "message": "Executing transaction check",
   "session_id": "sess_123",
   "user_id": "usr_abc",
@@ -52,7 +52,7 @@ JSON output example:
 
 Console output example:
 ```text
-2026-10-26 01:15:30.123 [INFO] [agent:finance_agent sess:sess_123 trc:4bf92f35] selagent: Executing transaction check
+2026-10-26 01:15:30.123 [INFO] [agent:finance_agent sess:sess_123 trc:4bf92f35] agentforge: Executing transaction check
 ```
 
 ### Built-in Secret Redaction
@@ -63,7 +63,7 @@ The logging subsystem automatically redacts sensitive tokens, API keys, password
 
 ## 2. Distributed Tracing
 
-`selagent` includes a zero-dependency distributed tracing subsystem aligned with **OpenTelemetry GenAI Semantic Conventions**.
+`agentforge` includes a zero-dependency distributed tracing subsystem aligned with **OpenTelemetry GenAI Semantic Conventions**.
 
 ### Architecture Overview
 
@@ -82,7 +82,7 @@ The logging subsystem automatically redacts sensitive tokens, API keys, password
 ### Using the Tracer
 
 ```python
-from selagent.tracing import tracer, trace, SpanKind
+from agentforge.tracing import tracer, trace, SpanKind
 
 # Global trace context manager
 with trace("custom_operation", kind=SpanKind.INTERNAL, attributes={"query": "test"}) as span:
@@ -92,10 +92,10 @@ with trace("custom_operation", kind=SpanKind.INTERNAL, attributes={"query": "tes
 
 ### Exporters
 
-`selagent` supports pluggable exporters that can be registered on `tracer`:
+`agentforge` supports pluggable exporters that can be registered on `tracer`:
 
 ```python
-from selagent.tracing import (
+from agentforge.tracing import (
     tracer,
     ConsoleSpanExporter,
     InMemorySpanExporter,
@@ -138,7 +138,7 @@ In distributed microservices, incoming HTTP headers containing `traceparent` aut
 Rather than waiting for the final output string, stream events to observe the exact sequence of reasoning, tool executions, and trace IDs:
 
 ```python
-from selagent import EventKind
+from agentforge import EventKind
 
 async for event in runner.run_stream("Calculate balance for account ACC-42"):
     print(f"[{event.timestamp.strftime('%H:%M:%S')}] {event.kind.value.upper()} (trace={event.trace_id}):")
@@ -164,7 +164,7 @@ async for event in runner.run_stream("Calculate balance for account ACC-42"):
 If an agent behaves unexpectedly, determine whether the issue is caused by non-deterministic reasoning or a bug in your tool logic by replacing the model with `MockLlm`:
 
 ```python
-from selagent import Agent, MockLlm, tool_call
+from agentforge import Agent, MockLlm, tool_call
 
 mock_llm = MockLlm([
     tool_call("my_tool", param_a="test_value"),

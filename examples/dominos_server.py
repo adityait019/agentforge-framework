@@ -1,4 +1,4 @@
-"""Domino's assistant REST + WebSocket server (Phase 6 example).
+﻿"""Domino's assistant REST + WebSocket server (Phase 6 example).
 
 Usage::
 
@@ -6,7 +6,7 @@ Usage::
     #    DEPLOYMENT_NAME=...  AZURE_API_KEY=...  AZURE_API_BASE=...  AZURE_API_VERSION=...
     #
     # 2. Add an API key:
-    #    SELAGENT_API_KEYS=mysecretkey16chars=alice:user,approver
+    #    agentforge_API_KEYS=mysecretkey16chars=alice:user,approver
     #
     # 3. Run:
     python examples/dominos_server.py
@@ -31,16 +31,16 @@ try:
     from examples.dominos_assistant import build_agent  # type: ignore[import]
 except ImportError:
     from dominos_assistant import build_agent  # type: ignore[import]
-from selagent import Runner
-from selagent.server import ApiKeyAuth, ServerConfig, create_app, serve_async
-from selagent.sessions import InMemorySessionService
+from agentforge import Runner
+from agentforge.server import ApiKeyAuth, ServerConfig, create_app, serve_async
+from agentforge.sessions import InMemorySessionService
 
 
 def _print_curl(host: str, port: int, key: str) -> None:
     base = f"http://{host}:{port}"
     auth = f'-H "Authorization: Bearer {key}"'
     print("\n" + "=" * 65)
-    print("  selagent server is running — try these curl commands:")
+    print("  agentforge server is running — try these curl commands:")
     print("=" * 65)
     print(f"\n  Health (no auth):")
     print(f"    curl {base}/health")
@@ -93,7 +93,7 @@ async def main() -> None:
 
     # Auth: read from env var, or use a demo key
     demo_key = "demo-key-for-local-dev-only"
-    keys_env = os.environ.get("SELAGENT_API_KEYS", "")
+    keys_env = os.environ.get("agentforge_API_KEYS", "")
     active_key = demo_key
     if keys_env:
         auth = ApiKeyAuth.from_env()
@@ -101,7 +101,7 @@ async def main() -> None:
         if "=" in first_entry:
             active_key = first_entry.split("=")[0].strip()
     else:
-        print("[warn] SELAGENT_API_KEYS not set; using demo key for local testing.")
+        print("[warn] agentforge_API_KEYS not set; using demo key for local testing.")
         auth = ApiKeyAuth({demo_key: "alice:user,approver"})
 
     config = ServerConfig(

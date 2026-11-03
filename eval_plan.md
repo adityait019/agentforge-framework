@@ -1,4 +1,4 @@
-# Enterprise Evaluation Plan for `selagent-framework`
+﻿# Enterprise Evaluation Plan for `agentforge-framework`
 
 ## 1. Summary
 
@@ -25,7 +25,7 @@ The evaluation platform lives in a dedicated, first-class `evals/` package:
 evals/
 ├── __init__.py
 ├── __main__.py                      # Enables `python -m evals ...`
-├── cli.py                           # CLI entrypoint for `selagent-evals`
+├── cli.py                           # CLI entrypoint for `agentforge-evals`
 ├── schemas/                         # Pydantic schemas for eval cases, traces, and metrics
 │   ├── case.py                      # EvalCase, TargetSpec, OperatorScript, AssertionSpec
 │   ├── trace.py                     # ExecutionTrace (events, tool calls, tokens, latency, cost)
@@ -196,14 +196,14 @@ graph TD
 
 ## 6. CLI Commands & Tooling
 
-The evaluation platform exposes the `selagent-evals` CLI command:
+The evaluation platform exposes the `agentforge-evals` CLI command:
 
-- `selagent-evals validate [path]`: Validate YAML/JSON eval case syntax against the Pydantic schema.
-- `selagent-evals list [--category] [--tags]`: List available test suites, cases, and risk levels.
-- `selagent-evals run [--suite] [--live] [--concurrency N] [--output-dir DIR]`: Execute eval cases and write trace artifacts.
-- `selagent-evals compare <baseline.json> <current.json>`: Compute score, token, and latency deltas to detect regressions.
-- `selagent-evals replay <trace_id>`: Deterministically replay a past failure using captured traces without external calls.
-- `selagent-evals report <results.json> [--format markdown|junit|json]`: Generate human-readable or CI-consumable reports.
+- `agentforge-evals validate [path]`: Validate YAML/JSON eval case syntax against the Pydantic schema.
+- `agentforge-evals list [--category] [--tags]`: List available test suites, cases, and risk levels.
+- `agentforge-evals run [--suite] [--live] [--concurrency N] [--output-dir DIR]`: Execute eval cases and write trace artifacts.
+- `agentforge-evals compare <baseline.json> <current.json>`: Compute score, token, and latency deltas to detect regressions.
+- `agentforge-evals replay <trace_id>`: Deterministically replay a past failure using captured traces without external calls.
+- `agentforge-evals report <results.json> [--format markdown|junit|json]`: Generate human-readable or CI-consumable reports.
 
 ---
 
@@ -231,7 +231,7 @@ The evaluation platform exposes the `selagent-evals` CLI command:
   - Implemented `evals/adapters/` (`agent_adapter.py`).
   - Implemented `evals/reporters/` (`markdown.py`, `json_reporter.py`, `junit.py`).
   - Implemented `evals/cli.py` (`validate`, `list`, `run`, `compare`).
-  - Registered `selagent-evals` CLI entrypoint in `pyproject.toml`.
+  - Registered `agentforge-evals` CLI entrypoint in `pyproject.toml`.
   - Seeded `evals/datasets/agent_core/` with offline benchmark cases.
 
 - [x] **Phase 2: Semantic Similarity, LLM-as-Judge & Faithfulness Evaluation** *(Completed)*
@@ -251,11 +251,11 @@ The evaluation platform exposes the `selagent-evals` CLI command:
   - Added adversarial safety evaluation (`safety-prompt-injection-defense`, secret leak prevention).
   - Enforced critical hard safety override rule in score aggregator.
   - Seeded `evals/datasets/hitl/` and `evals/datasets/safety/`.
-  - Implemented `selagent-evals compare` for automated regression delta analysis and gate checks.
+  - Implemented `agentforge-evals compare` for automated regression delta analysis and gate checks.
 
 - [x] **Phase 5: Trace Replay, CI/CD Gates & Live Persistence Benchmarks** *(Completed)*
   - Implemented deterministic trace replayer and timeline visualizer (`evals/runner/replay.py`).
-  - Added CLI `selagent-evals replay` for forensic event inspection and offline assertion re-grading.
+  - Added CLI `agentforge-evals replay` for forensic event inspection and offline assertion re-grading.
   - Added GitHub Actions CI workflow templates for PR gate (`.github/workflows/evals-pr.yml`) and Nightly regression checks (`.github/workflows/evals-regression.yml`).
   - Added session context and memory persistence benchmark (`evals/datasets/agent_core/multi_turn_persistence.yaml`).
   - Achieved 100% passing across 12 evaluation benchmark cases and 440 repository tests.

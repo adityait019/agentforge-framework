@@ -1,4 +1,4 @@
-"""LLM-as-a-Judge grader evaluating complex outputs against qualitative rubrics.
+﻿"""LLM-as-a-Judge grader evaluating complex outputs against qualitative rubrics.
 
 Supports evaluating clarity, correctness, domain relevance, and faithfulness.
 Works in offline mock mode or with live LLM judge models (Azure OpenAI / Gemini).
@@ -14,7 +14,7 @@ from evals.graders.base import BaseGrader
 from evals.schemas.case import AssertionType, EvalCase
 from evals.schemas.result import AssertionResult, GraderVerdict
 from evals.schemas.trace import ExecutionTrace
-from selagent.models.base import BaseLlm, LlmRequest, Message
+from agentforge.models.base import BaseLlm, LlmRequest, Message
 
 
 DEFAULT_JUDGE_PROMPT = """You are an impartial, highly rigorous AI evaluation judge.
@@ -51,7 +51,7 @@ class MockJudgeLlm(BaseLlm):
         self.default_passed = default_passed
 
     async def generate(self, request: LlmRequest) -> Any:
-        from selagent.models.base import LlmResponse
+        from agentforge.models.base import LlmResponse
         payload = {
             "score": self.default_score,
             "passed": self.default_passed,
@@ -76,11 +76,11 @@ class LLMJudgeGrader(BaseGrader):
         if self.judge_model is not None:
             return self.judge_model
         try:
-            from selagent.models.settings import load_llm_config
-            from selagent.models.custom_adapter import register_custom_providers
+            from agentforge.models.settings import load_llm_config
+            from agentforge.models.custom_adapter import register_custom_providers
             register_custom_providers()
             config = load_llm_config(purpose="eval")
-            from selagent.models.custom_adapter import CustomLlm
+            from agentforge.models.custom_adapter import CustomLlm
             return CustomLlm(config, backend=config.provider.removeprefix("custom_"), api_key=config.resolve_api_key())
         except Exception:
             # Fall back to deterministic mock judge if no live environment is available

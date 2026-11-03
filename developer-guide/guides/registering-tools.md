@@ -1,12 +1,12 @@
-# How-To: Registering Tools & Tasks
+﻿# How-To: Registering Tools & Tasks
 
-This guide explains how to write, type-annotate, document, and register tools and tasks in `selagent-framework`.
+This guide explains how to write, type-annotate, document, and register tools and tasks in `agentforge-framework`.
 
 ---
 
 ## 1. Type Annotations & Schemas
 
-`selagent` uses Python 3.12+ type hints to automatically build OpenAPI-compliant JSON schemas for the LLM.
+`agentforge` uses Python 3.12+ type hints to automatically build OpenAPI-compliant JSON schemas for the LLM.
 
 ### Supported Parameter Types
 
@@ -26,7 +26,7 @@ This guide explains how to write, type-annotate, document, and register tools an
 ```python
 from enum import StrEnum
 from typing import Literal
-from selagent import tool
+from agentforge import tool
 
 class Priority(StrEnum):
     LOW = "low"
@@ -71,8 +71,8 @@ The docstring parser expects Google-style format:
 If your tool requires state, client handles, or custom schema generation, subclass `BaseTool`:
 
 ```python
-from selagent.tools.base import BaseTool, ToolContext
-from selagent.models.base import ToolSpec
+from agentforge.tools.base import BaseTool, ToolContext
+from agentforge.models.base import ToolSpec
 
 class DatabaseQueryTool(BaseTool):
     def __init__(self, db_client) -> None:
@@ -109,7 +109,7 @@ class DatabaseQueryTool(BaseTool):
 When registering tools that make external API calls, convert them to `@task` with retry policies:
 
 ```python
-from selagent import task
+from agentforge import task
 
 @task(
     idempotent=True,              # Required when retries > 0

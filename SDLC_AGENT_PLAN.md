@@ -1,17 +1,17 @@
-# Enterprise Multi-Agent SDLC Platform Plan (Modernized for selagent-framework)
+﻿# Enterprise Multi-Agent SDLC Platform Plan (Modernized for agentforge-framework)
 
 ## 1. Executive Summary & Core Objective
 
-The **SEL SDLC Multi-Agent Platform** is an enterprise-grade autonomous software engineering solution built on the [`selagent-framework`](file:///c:/Users/adity/project/selagent-framework). It automates the transition from raw business inputs (client Meeting Minutes / MoM, Jira tickets, or change requests) to verified, traceable, and production-ready SDLC deliverables:
+The **SEL SDLC Multi-Agent Platform** is an enterprise-grade autonomous software engineering solution built on the [`agentforge-framework`](file:///c:/Users/adity/project/agentforge-framework). It automates the transition from raw business inputs (client Meeting Minutes / MoM, Jira tickets, or change requests) to verified, traceable, and production-ready SDLC deliverables:
 
 1. **CRD (Change Request Document)** by the **Source Intake Agent (`SDLC-01`)**
 2. **User Stories & Acceptance Criteria (BDD)** by the **User Story & Requirements Agent (`SDLC-02`)**
 3. **Solution Architecture & System Design Document (SDD with Mermaid diagrams)** by the **Solution Architecture Agent (`SDLC-03`)** and **Security / Compliance Architect**
 
-This plan modernizes the existing `examples/sdlc_agent` implementation from a procedural scripting model to an **idiomatic, high-performance architecture utilizing the full suite of `selagent-framework` capabilities**:
+This plan modernizes the existing `examples/sdlc_agent` implementation from a procedural scripting model to an **idiomatic, high-performance architecture utilizing the full suite of `agentforge-framework` capabilities**:
 
-- **Workflow Primitives (`selagent.agents.workflow`)**: Native `RouterAgent`, `SequentialAgent`, `ParallelAgent`, and `LoopAgent`.
-- **On-Demand Skills (`selagent.skills`)**: Standardized `SKILL.md` catalogs loaded dynamically via `load_skill` / `read_skill_file` with SHA-256 audit events.
+- **Workflow Primitives (`agentforge.agents.workflow`)**: Native `RouterAgent`, `SequentialAgent`, `ParallelAgent`, and `LoopAgent`.
+- **On-Demand Skills (`agentforge.skills`)**: Standardized `SKILL.md` catalogs loaded dynamically via `load_skill` / `read_skill_file` with SHA-256 audit events.
 - **Enterprise Tools & Tasks (`@tool`, `@task`)**: Schema validation, exponential backoff retries, timeouts, and background execution for RAG and artifact exports.
 - **Hierarchical Delegation (`as_tool`)**: Namespaced child sessions (`{parent}:child:{name}:{step}`) protecting context windows.
 - **Resumable Zero-Resource HITL**: Non-blocking `ApprovalBroker` gates, `requires_human_approval=True`, `pause_for_human`, and `Runner.resume()`.
@@ -22,13 +22,13 @@ This plan modernizes the existing `examples/sdlc_agent` implementation from a pr
 
 ## 2. Core Framework Capabilities & Modernization Matrix
 
-The table below contrasts the legacy approach in `examples/sdlc_agent` with the modernized, native `selagent-framework` design:
+The table below contrasts the legacy approach in `examples/sdlc_agent` with the modernized, native `agentforge-framework` design:
 
-| Capability                 | Legacy `sdlc_agent` Approach                                                                                                                        | Modernized `selagent` Architecture                                                                                                               |
+| Capability                 | Legacy `sdlc_agent` Approach                                                                                                                        | Modernized `agentforge` Architecture                                                                                                               |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Workflow Orchestration** | Custom procedural class `SequentialSDLCPipeline` in `sequential_pipeline.py` calling agents imperatively.                                           | Native **`SequentialAgent`** pipeline combining stages, supporting composition, nested workflows, and event emission.                            |
-| **Intent Triage**          | Custom `Agent` outputting JSON, parsed via ad-hoc regex in `orchestrator.py`.                                                                       | Native **`RouterAgent`** (`selagent.agents.workflow.RouterAgent`) classifying intent and delegating directly.                                    |
-| **Iterative Refinement**   | Custom procedural `while` loop in `evaluator_loop.py` doing manual prompt formatting and `runner.run()`.                                            | Native **`LoopAgent`** (`selagent.agents.workflow.LoopAgent`) with evaluator-driven `stop_condition(output, step)`.                              |
+| **Intent Triage**          | Custom `Agent` outputting JSON, parsed via ad-hoc regex in `orchestrator.py`.                                                                       | Native **`RouterAgent`** (`agentforge.agents.workflow.RouterAgent`) classifying intent and delegating directly.                                    |
+| **Iterative Refinement**   | Custom procedural `while` loop in `evaluator_loop.py` doing manual prompt formatting and `runner.run()`.                                            | Native **`LoopAgent`** (`agentforge.agents.workflow.LoopAgent`) with evaluator-driven `stop_condition(output, step)`.                              |
 | **Parallel Execution**     | Completely absent. Architecture and reviews ran sequentially or were omitted.                                                                       | Native **`ParallelAgent`** running concurrent Architecture Design and Security/Compliance Audits with custom `merge_fn`.                         |
 | **Skills System**          | Inactive: skill files existed in `skills/` but were never passed to `Agent(skills=...)`. Nested folders in `source_intake_skills/` broke discovery. | Flat, compliant skill catalogs discovered via **`load_skills()`** and injected into `Agent(skills=...)`. Model calls `load_skill` on demand.     |
 | **Tools vs. Tasks**        | `RAGClient` and `MoMParser` were plain classes; agents had zero tools (`tools=[]`) and were fed raw prompt blocks.                                  | Tools decorated with **`@tool`** and **`@task`** (with `idempotent=True`, `retries=3`, `timeout_sec=15.0`) passed directly to agents.            |
@@ -114,11 +114,11 @@ flowchart TD
 
 ---
 
-## 4. Skills Catalog Architecture (`selagent.skills`)
+## 4. Skills Catalog Architecture (`agentforge.skills`)
 
 ### 4.1 Directory Structure Compliance
 
-Skills must follow the `selagent` catalog structure: every skill directory must contain a valid `SKILL.md` with YAML front-matter (`name`, `description`) conforming to `_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")`.
+Skills must follow the `agentforge` catalog structure: every skill directory must contain a valid `SKILL.md` with YAML front-matter (`name`, `description`) conforming to `_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")`.
 
 ```text
 examples/sdlc_agent/skills/
@@ -157,7 +157,7 @@ examples/sdlc_agent/skills/
 
 - When the agent initializes:
   ```python
-  from selagent import load_skills
+  from agentforge import load_skills
   skill_catalog = load_skills(Path(__file__).parent.parent / "skills")
   ```
 - The agent's system prompt receives **only** the names and short descriptions (low token cost).
@@ -173,7 +173,7 @@ Instead of making external HTTP calls in procedural Python and injecting the raw
 ### 5.1 RAG Query Tasks (`tools/rag_tasks.py`)
 
 ```python
-from selagent import task
+from agentforge import task
 
 @task(
     idempotent=True,
@@ -209,8 +209,8 @@ async def query_rag_knowledge(
 ### 6.1 Intent Triage via Native `RouterAgent`
 
 ```python
-from selagent.agents.workflow import RouterAgent
-from selagent import load_llm_config
+from agentforge.agents.workflow import RouterAgent
+from agentforge import load_llm_config
 
 model = load_llm_config()
 
@@ -225,7 +225,7 @@ sdlc_router = RouterAgent(
 ### 6.2 Evaluator Refinement via Native `LoopAgent`
 
 ```python
-from selagent.agents.workflow import LoopAgent
+from agentforge.agents.workflow import LoopAgent
 
 def make_evaluator_loop(agent: Agent, evaluator, threshold: int, max_iterations: int = 3) -> LoopAgent:
     """Wrap any generator agent in an autonomous LoopAgent quality gate."""
@@ -240,7 +240,7 @@ def make_evaluator_loop(agent: Agent, evaluator, threshold: int, max_iterations:
 ### 6.3 Multi-Perspective System Design via Native `ParallelAgent`
 
 ```python
-from selagent.agents.workflow import ParallelAgent
+from agentforge.agents.workflow import ParallelAgent
 
 def merge_architecture_outputs(outputs: list[str]) -> str:
     """Combine system architecture and security audit into a unified SDD."""
@@ -258,7 +258,7 @@ architecture_parallel = ParallelAgent(
 ### 6.4 End-to-End Orchestration via `SequentialAgent`
 
 ```python
-from selagent.agents.workflow import SequentialAgent
+from agentforge.agents.workflow import SequentialAgent
 
 sdlc_pipeline = SequentialAgent(
     name="sdlc_enterprise_pipeline",
@@ -371,7 +371,7 @@ Between each major pipeline stage, human verification is enforced:
 
 ### Phase 4: Workflow Re-architecture
 
-1. Implement `RouterAgent` from `selagent.agents.workflow` replacing custom regex triage.
+1. Implement `RouterAgent` from `agentforge.agents.workflow` replacing custom regex triage.
 2. Implement `ParallelAgent` for combined System Architecture + Security Review.
 3. Implement `LoopAgent` for the Generator-Evaluator cycles.
 4. Combine into a master `SequentialAgent` pipeline with `ApprovalBroker` HITL gates.

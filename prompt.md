@@ -1,11 +1,11 @@
-Here's a stronger, more detailed prompt you can give to an AI agent to generate comprehensive documentation for selagent-framework:
+﻿Here's a stronger, more detailed prompt you can give to an AI agent to generate comprehensive documentation for agentforge-framework:
 
 You are a senior technical writer and framework architect.
 
-Your task is to create a complete developer documentation portal for the framework named "selagent-framework".
+Your task is to create a complete developer documentation portal for the framework named "agentforge-framework".
 
 ## Objective
-Generate a production-quality developer guide that helps new and experienced developers understand, install, configure, extend, and build applications using selagent-framework.
+Generate a production-quality developer guide that helps new and experienced developers understand, install, configure, extend, and build applications using agentforge-framework.
 
 ## Documentation Structure
 

@@ -1,8 +1,8 @@
-import json
+﻿import json
 
 import pytest
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentIdentity,
     AgentRunError,
@@ -16,8 +16,8 @@ from selagent import (
     check_config,
     load_spec,
 )
-from selagent.secret_sources import get_secret
-from selagent.spec import Config, build_card, spec_json_schema, write_card
+from agentforge.secret_sources import get_secret
+from agentforge.spec import Config, build_card, spec_json_schema, write_card
 
 
 def make_spec(**config) -> AgentSpec:

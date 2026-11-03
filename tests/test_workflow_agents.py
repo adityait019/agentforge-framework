@@ -1,9 +1,9 @@
-"""Tests for SequentialAgent, ParallelAgent, LoopAgent, RouterAgent (Phase 7)."""
+﻿"""Tests for SequentialAgent, ParallelAgent, LoopAgent, RouterAgent (Phase 7)."""
 from __future__ import annotations
 
 import pytest
 
-from selagent import (
+from agentforge import (
     Agent,
     Event,
     EventKind,
@@ -12,8 +12,8 @@ from selagent import (
     SubAgentError,
     tool_call,
 )
-from selagent.agents.workflow import LoopAgent, ParallelAgent, RouterAgent, SequentialAgent
-from selagent.sessions import InMemorySessionService
+from agentforge.agents.workflow import LoopAgent, ParallelAgent, RouterAgent, SequentialAgent
+from agentforge.sessions import InMemorySessionService
 
 
 # ---- helpers ----------------------------------------------------------------------------------
@@ -25,7 +25,7 @@ def echo_agent(name: str, reply: str) -> Agent:
 
 def failing_agent(name: str) -> Agent:
     """Produces an error event."""
-    from selagent.models.base import BaseLlm, LlmRequest, LlmResponse
+    from agentforge.models.base import BaseLlm, LlmRequest, LlmResponse
     class BoomLlm(BaseLlm):
         async def generate(self, request: LlmRequest) -> LlmResponse:
             raise RuntimeError("boom")
@@ -59,7 +59,7 @@ async def test_sequential_chains_output() -> None:
     """Output of step N becomes input of step N+1."""
     received: list[str] = []
 
-    from selagent.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
+    from agentforge.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
 
     class CaptureLlm(BaseLlm):
         def __init__(self, reply: str) -> None:
@@ -96,7 +96,7 @@ async def test_sequential_fail_fast() -> None:
     )
     svc = InMemorySessionService()
     runner = Runner(seq, session_service=svc, validate_config=False)
-    from selagent.errors import AgentRunError
+    from agentforge.errors import AgentRunError
     with pytest.raises(AgentRunError):
         await runner.run("go", user_id="u1")
 
@@ -124,7 +124,7 @@ async def test_sequential_emits_sub_agent_events() -> None:
     svc = InMemorySessionService()
     runner = Runner(seq, session_service=svc, validate_config=False)
     result = await runner.run("go", user_id="u1")
-    session = await svc.get_session(app_name="selagent", user_id="u1", session_id=result.session_id)
+    session = await svc.get_session(app_name="agentforge", user_id="u1", session_id=result.session_id)
     assert session is not None
     kinds = [e.kind for e in session.events]
     assert EventKind.SUB_AGENT_CALL in kinds
@@ -167,7 +167,7 @@ async def test_parallel_fail_fast_mode() -> None:
     )
     svc = InMemorySessionService()
     runner = Runner(par, session_service=svc, validate_config=False)
-    from selagent.errors import AgentRunError
+    from agentforge.errors import AgentRunError
     with pytest.raises(AgentRunError):
         await runner.run("go", user_id="u1")
 
@@ -190,7 +190,7 @@ async def test_parallel_order_preserved() -> None:
     """Outputs appear in agents list order, not arrival order."""
     import asyncio
 
-    from selagent.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
+    from agentforge.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
 
     class SlowLlm(BaseLlm):
         def __init__(self, delay: float, reply: str) -> None:
@@ -224,7 +224,7 @@ async def test_parallel_order_preserved() -> None:
 async def test_loop_stops_on_condition() -> None:
     counter = {"n": 0}
 
-    from selagent.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
+    from agentforge.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
 
     class CounterLlm(BaseLlm):
         async def generate(self, request: LlmRequest) -> LlmResponse:
@@ -278,7 +278,7 @@ async def test_loop_fails_on_child_error() -> None:
     )
     svc = InMemorySessionService()
     runner = Runner(loop, session_service=svc, validate_config=False)
-    from selagent.errors import AgentRunError
+    from agentforge.errors import AgentRunError
     with pytest.raises(AgentRunError):
         await runner.run("go", user_id="u1")
 
@@ -330,7 +330,7 @@ async def test_router_error_without_default() -> None:
     )
     svc = InMemorySessionService()
     runner = Runner(router, session_service=svc, validate_config=False)
-    from selagent.errors import AgentRunError
+    from agentforge.errors import AgentRunError
     with pytest.raises(AgentRunError):
         await runner.run("help", user_id="u1")
 
@@ -347,7 +347,7 @@ async def test_router_emits_sub_agent_events() -> None:
     svc = InMemorySessionService()
     runner = Runner(router, session_service=svc, validate_config=False)
     result = await runner.run("invoice help", user_id="u1")
-    session = await svc.get_session(app_name="selagent", user_id="u1", session_id=result.session_id)
+    session = await svc.get_session(app_name="agentforge", user_id="u1", session_id=result.session_id)
     assert session is not None
     kinds = [e.kind for e in session.events]
     assert EventKind.SUB_AGENT_CALL in kinds

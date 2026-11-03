@@ -1,12 +1,12 @@
-"""One contract, three stores: in-memory, Redis, Postgres."""
+﻿"""One contract, three stores: in-memory, Redis, Postgres."""
 import asyncio
 
 import pytest
 
-from selagent import Event, EventKind, Message, SessionConflictError, SessionError
-from selagent.events import EventKind as K
-from selagent.models import ToolCall, Usage
-from selagent.models.base import ToolCall as TC
+from agentforge import Event, EventKind, Message, SessionConflictError, SessionError
+from agentforge.events import EventKind as K
+from agentforge.models import ToolCall, Usage
+from agentforge.models.base import ToolCall as TC
 
 
 def msg_event(text, author="user"):

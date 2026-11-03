@@ -1,11 +1,11 @@
-"""Run:  python examples/agent_with_spec.py
+﻿"""Run:  python examples/agent_with_spec.py
 
 Shows SEL metadata on an agent: card export and fail-fast config validation.
 """
 import tempfile
 from pathlib import Path
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentIdentity,
     AgentSpec,
@@ -14,7 +14,7 @@ from selagent import (
     MockLlm,
     Specialization,
 )
-from selagent.spec import Config, Ownership, SemanticVersioning
+from agentforge.spec import Config, Ownership, SemanticVersioning
 
 spec = AgentSpec(
     identity=AgentIdentity(

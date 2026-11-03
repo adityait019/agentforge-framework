@@ -1,7 +1,7 @@
-"""GeneralTalkAgent: handles casual conversations, greetings, jokes, and general questions."""
+﻿"""GeneralTalkAgent: handles casual conversations, greetings, jokes, and general questions."""
 from __future__ import annotations
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentIdentity,
     AgentSpec,
@@ -9,8 +9,8 @@ from selagent import (
     PrimarySpecialization,
     Specialization,
 )
-from selagent.models.base import BaseLlm
-from selagent.models.config import LlmConfig
+from agentforge.models.base import BaseLlm
+from agentforge.models.config import LlmConfig
 from examples.hybrid_hitl_workflow.configs.settings import WorkflowConfig, get_agent_model
 
 
@@ -41,7 +41,7 @@ def create_general_talk_agent(config: WorkflowConfig | None = None) -> Agent:
         specialization=Specialization(primary=PrimarySpecialization.REQUIREMENT_INTERPRETATION),
         capabilities=Capabilities(
             languages=["Python"],
-            frameworks=["selagent"],
+            frameworks=["agentforge"],
             platforms=["Linux", "Windows"],
         ),
     )

@@ -1,4 +1,4 @@
-# Example: Complete Project
+﻿# Example: Complete Project
 
 This guide walks through a production-grade, end-to-end customer support assistant inspired by the Domino's Assistant example (`examples/dominos_assistant.py` and `examples/dominos_server.py`). It brings together tools, tasks, human-in-the-loop policies, skills, memory, and FastAPI deployment.
 
@@ -31,7 +31,7 @@ Save this code as `app.py`:
 """app.py: Production pizza ordering assistant with FastAPI server."""
 import asyncio
 from pathlib import Path
-from selagent import (
+from agentforge import (
     Agent,
     ApprovalBroker,
     ApprovalDecision,
@@ -47,7 +47,7 @@ from selagent import (
     task,
     tool,
 )
-from selagent.server import ApiKeyAuth, ServerConfig, create_app, serve_async
+from agentforge.server import ApiKeyAuth, ServerConfig, create_app, serve_async
 
 # --- 1. Tools and Tasks ---
 

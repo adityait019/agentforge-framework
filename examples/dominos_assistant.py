@@ -1,4 +1,4 @@
-"""Domino's order assistant: every selagent feature, on your Azure OpenAI deployment.
+﻿"""Domino's order assistant: every agentforge feature, on your Azure OpenAI deployment.
 
     python examples/dominos_assistant.py                 # approvals/questions are asked inline (default)
     python examples/dominos_assistant.py --mode pause    # runs PAUSE, then you answer and they resume
@@ -44,7 +44,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from dotenv import load_dotenv
-from selagent import (
+from agentforge import (
     Agent,
     AgentIdentity,
     AgentSpec,
@@ -66,7 +66,7 @@ from selagent import (
     LlmConfig,
     LlmSettings,
     Runner,
-    SelAgentError,
+    agentforgeError,
     Specialization,
     TaskManager,
     ToolContext,
@@ -76,9 +76,9 @@ from selagent import (
     task,
     tool,
 )
-from selagent.spec.schema import ReleaseStatus
-from selagent.sessions import InMemorySessionService
-from selagent.spec import Config, Ownership, SemanticVersioning
+from agentforge.spec.schema import ReleaseStatus
+from agentforge.sessions import InMemorySessionService
+from agentforge.spec import Config, Ownership, SemanticVersioning
 
 load_dotenv(override=True)
 APP_NAME = "dominos"
@@ -221,7 +221,7 @@ SPEC = AgentSpec(
     ),
     # The taxonomy is SDLC-oriented; this is the closest fit for "interpret what the user wants".
     specialization=Specialization(primary=PrimarySpecialization.REQUIREMENT_INTERPRETATION),
-    capabilities=Capabilities(languages=["English"], frameworks=["selagent"], platforms=["CLI"]),
+    capabilities=Capabilities(languages=["English"], frameworks=["agentforge"], platforms=["CLI"]),
     ownership=Ownership(org="Example Org", creator="Your Name"),  # <- edit me
     versioning=SemanticVersioning(version="0.1.0", status=ReleaseStatus.ALPHA),
     config=Config(
@@ -328,11 +328,11 @@ async def open_storage(
                        min_score=min_score)
 
     if kind == "redis":
-        from selagent.storage.redis_sessions import RedisSessionService
+        from agentforge.storage.redis_sessions import RedisSessionService
 
         url = env.get("REDIS_URL", "redis://localhost:6379/0")
         svc = RedisSessionService.from_url(
-            url, prefix=env.get("REDIS_PREFIX", "selagent"), ttl_sec=7 * 86400
+            url, prefix=env.get("REDIS_PREFIX", "agentforge"), ttl_sec=7 * 86400
         )
         note = " + in-process memory (NOT persistent: memory needs --storage postgres)" if embed else ""
         storage = Storage(svc, description=f"Redis sessions at {url}, 7-day expiry{note}",
@@ -341,7 +341,7 @@ async def open_storage(
         return storage
 
     if kind == "postgres":
-        from selagent.storage.postgres import (
+        from agentforge.storage.postgres import (
             PgVectorMemory,
             PostgresAuditLog,
             PostgresDatabase,
@@ -351,7 +351,7 @@ async def open_storage(
 
         dsn = env.get("DATABASE_URL")
         if not dsn:
-            raise ConfigurationError("set DATABASE_URL, e.g. postgresql://selagent:selagent@localhost:5432/selagent")
+            raise ConfigurationError("set DATABASE_URL, e.g. postgresql://agentforge:agentforge@localhost:5432/agentforge")
         db = await PostgresDatabase.connect(dsn)
         try:
             await db.migrate(embedding_dimensions=await embed.dimensions() if embed else None)
@@ -739,7 +739,7 @@ async def chat_loop(bot: Bot, *, user: str, session: str, verbose: bool = False)
             continue
         try:
             await chat_turn(bot, text, user, session, verbose=verbose)
-        except SelAgentError as exc:  # config problems, a paused session, ...
+        except agentforgeError as exc:  # config problems, a paused session, ...
             print(f"\n  [problem]  {exc}\n")
         except EOFError:  # Ctrl-D / Ctrl-Z at an approval prompt: leave cleanly
             print("\n  input closed. A paused request stays pending in the session.")
@@ -759,7 +759,7 @@ async def chat(args: argparse.Namespace) -> int:
             getattr(args, "storage", "memory"), embedder=getattr(args, "embedder", None),
             embedding_model=getattr(args, "embedding_model", None),
         )
-    except (SelAgentError, OSError) as exc:
+    except (agentforgeError, OSError) as exc:
         print(f"Cannot start: {type(exc).__name__}: {exc}")
         print("Is the service running? Try: docker compose up -d")
         return 1
@@ -779,8 +779,8 @@ def main() -> None:
     parser.add_argument("--mode", choices=["wait", "pause"], default="wait")
     parser.add_argument("--verbose", action="store_true", help="print every event in full")
     parser.add_argument("--storage", choices=["memory", "redis", "postgres"],
-                        default=os.environ.get("SELAGENT_STORAGE", "memory"))
-    parser.add_argument("--embedder", choices=sorted(EMBEDDERS), default=os.environ.get("SELAGENT_EMBEDDER"),
+                        default=os.environ.get("agentforge_STORAGE", "memory"))
+    parser.add_argument("--embedder", choices=sorted(EMBEDDERS), default=os.environ.get("agentforge_EMBEDDER"),
                         help="turns on long-term memory with this embedding model")
     parser.add_argument("--embedding-model", help="override the embedder's default model")
     parser.add_argument("--user", default="customer-1")

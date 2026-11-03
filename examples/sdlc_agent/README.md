@@ -1,6 +1,6 @@
-# Enterprise SDLC Autonomous Multi-Agent Platform (Modernized for selagent-framework)
+﻿# Enterprise SDLC Autonomous Multi-Agent Platform (Modernized for agentforge-framework)
 
-The **SEL SDLC Multi-Agent Platform** is an enterprise software engineering solution built on the [`selagent-framework`](file:///c:/Users/adity/project/selagent-framework). It orchestrates specialized AI agents to autonomously transition from raw business inputs (client Meeting Minutes / MoM, Jira tickets, or change requests) to verified, traceable, and production-ready SDLC deliverables:
+The **SEL SDLC Multi-Agent Platform** is an enterprise software engineering solution built on the [`agentforge-framework`](file:///c:/Users/adity/project/agentforge-framework). It orchestrates specialized AI agents to autonomously transition from raw business inputs (client Meeting Minutes / MoM, Jira tickets, or change requests) to verified, traceable, and production-ready SDLC deliverables:
 
 1. **CRD (Change Request Document)** by the **Source Intake Agent (`SDLC-01`)**
 2. **User Stories & Acceptance Criteria (BDD)** by the **User Story & Requirements Agent (`SDLC-02`)**
@@ -10,12 +10,12 @@ The **SEL SDLC Multi-Agent Platform** is an enterprise software engineering solu
 
 ## Key Features & Framework Capabilities
 
-- **Native Workflow Primitives (`selagent.agents.workflow`)**:
+- **Native Workflow Primitives (`agentforge.agents.workflow`)**:
   - **`RouterAgent`**: LLM-based intent triage routing between casual conversational guidance and the engineering pipeline.
   - **`SequentialAgent`**: Pipeline orchestrator executing stages in sequence with isolated session namespacing (`{parent}:child:{name}:{step}`).
   - **`ParallelAgent`**: Concurrent fan-out running System Architecture (`SDLC-03`) and Security/Compliance (`SDLC-04`) in parallel, then synthesizing a unified SDD via a custom `merge_fn`.
   - **`LoopAgent`**: Automated Generator-Evaluator refinement loop repeating drafts until quality thresholds are satisfied.
-- **On-Demand Skills Catalog (`selagent.skills`)**:
+- **On-Demand Skills Catalog (`agentforge.skills`)**:
   - Flat, compliant skill bundles discovered via `load_skills(SKILLS_DIR)`.
   - Injected directly into agents: agents autonomously invoke `load_skill` and `read_skill_file` with SHA-256 audit logging.
   - Includes: `crd-parsing`, `impact-analysis`, `user-story-writing`, `architecture-diagrams`, `security-guardrails`, `sdd-alignment`.

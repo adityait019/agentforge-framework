@@ -1,8 +1,8 @@
-"""Sequential SDLC Pipeline.
+﻿"""Sequential SDLC Pipeline.
 
 Executes the staged SDLC workflow:
 Stage 1 (SDLC-01 CRD) -> Stage 2 (SDLC-02 User Stories) -> Stage 3 (SDLC-03 Solution Architecture & SDLC-04 Security in Parallel)
-with native selagent workflow primitives, automated Evaluator quality loops, and Human-In-The-Loop review gates between every stage.
+with native agentforge workflow primitives, automated Evaluator quality loops, and Human-In-The-Loop review gates between every stage.
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Any, Callable
 
-from selagent.agents.workflow import ParallelAgent, SequentialAgent
+from agentforge.agents.workflow import ParallelAgent, SequentialAgent
 from examples.sdlc_agent.agents.hitl_approval_agent import (
     CheckpointVerdict,
     HITLApprovalAgent,
@@ -42,7 +42,7 @@ from examples.sdlc_agent.workflows.state import (
     StageStatus,
 )
 
-logger = logging.getLogger("selagent.sdlc.sequential_pipeline")
+logger = logging.getLogger("agentforge.sdlc.sequential_pipeline")
 
 
 def merge_architecture_reports(outputs: list[str]) -> str:
@@ -100,7 +100,7 @@ class SequentialSDLCPipeline:
         )
 
     def build_declarative_pipeline(self) -> SequentialAgent:
-        """Construct a native selagent SequentialAgent representing the complete SDLC pipeline."""
+        """Construct a native agentforge SequentialAgent representing the complete SDLC pipeline."""
         crd_loop = create_evaluator_loop_agent(
             generator_agent=self.source_intake_agent,
             evaluator_func=self.crd_evaluator.evaluate,

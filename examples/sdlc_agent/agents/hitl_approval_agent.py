@@ -1,4 +1,4 @@
-"""HITLApprovalAgent: Governance gatekeeper for Human-In-The-Loop review of SDLC deliverables."""
+﻿"""HITLApprovalAgent: Governance gatekeeper for Human-In-The-Loop review of SDLC deliverables."""
 from __future__ import annotations
 
 import asyncio
@@ -7,11 +7,11 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-from selagent.agents.base import BaseAgent
-from selagent.agents.context import InvocationContext
-from selagent.events import Event, EventKind
-from selagent.hitl import ApprovalBroker, ApprovalDecision, ApprovalRequest
-from selagent.models.base import Message
+from agentforge.agents.base import BaseAgent
+from agentforge.agents.context import InvocationContext
+from agentforge.events import Event, EventKind
+from agentforge.hitl import ApprovalBroker, ApprovalDecision, ApprovalRequest
+from agentforge.models.base import Message
 from examples.sdlc_agent.configs.settings import HITLMode, SDLCConfig
 from examples.sdlc_agent.evaluators.crd_evaluator import EvaluationResult
 

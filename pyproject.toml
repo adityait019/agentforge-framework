@@ -1,9 +1,9 @@
-[build-system]
+﻿[build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "selagent"
+name = "agentforge"
 version = "0.7.2"
 description = "A small, async-first agent framework (Python 3.12+)."
 readme = "README.md"
@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.scripts]
-selagent-evals = "evals.cli:main"
+agentforge-evals = "evals.cli:main"
 
 [project.optional-dependencies]
 postgres = ["asyncpg>=0.29"]
@@ -33,7 +33,7 @@ server = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["selagent", "evals"]
+packages = ["agentforge", "evals"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

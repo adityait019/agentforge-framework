@@ -1,6 +1,6 @@
-"""Source Intake Agent (SIA): create a traceable CRD for downstream SDLC agents.
+﻿"""Source Intake Agent (SIA): create a traceable CRD for downstream SDLC agents.
 
-Run from ``selagent-framework`` with Azure OpenAI settings in the environment or ``.env``:
+Run from ``agentforge-framework`` with Azure OpenAI settings in the environment or ``.env``:
     python examples/sdlc_agent_colony/sia_agent.py
     python examples/sdlc_agent_colony/sia_agent.py --storage postgres --embedder hash
 
@@ -23,7 +23,7 @@ import aiofiles
 import httpx
 from dotenv import load_dotenv
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentIdentity,
     AgentSpec,
@@ -46,15 +46,15 @@ from selagent import (
     LlmSettings,
     PrimarySpecialization,
     Runner,
-    SelAgentError,
+    agentforgeError,
     Specialization,
     TaskManager,
     check_config,
     pause_for_human,
 )
-from selagent.sessions import InMemorySessionService
-from selagent.spec import Config, Ownership, SemanticVersioning
-from selagent.spec.schema import ReleaseStatus
+from agentforge.sessions import InMemorySessionService
+from agentforge.spec import Config, Ownership, SemanticVersioning
+from agentforge.spec.schema import ReleaseStatus
 try:
     from .tools.tool_collection import knowledge_search, knowledge_get_section, jira_get_ticket, repo_list_files, repo_read_file, save_into_markdown
 except (ImportError, ValueError):
@@ -88,7 +88,7 @@ SPEC = AgentSpec(
         agent_type="SDLC-01",
     ),
     specialization=Specialization(primary=PrimarySpecialization.REQUIREMENT_INTERPRETATION),
-    capabilities=Capabilities(languages=["English"], frameworks=["selagent", "sdlc-rag"], platforms=["CLI"]),
+    capabilities=Capabilities(languages=["English"], frameworks=["agentforge", "sdlc-rag"], platforms=["CLI"]),
     ownership=Ownership(org="Enterprise Architecture", creator="SDLC Framework Team"),
     versioning=SemanticVersioning(version="1.0.0", status=ReleaseStatus.ALPHA),
     config=Config(
@@ -207,11 +207,11 @@ async def open_storage(
         )
 
     if kind == "redis":
-        from selagent.storage.redis_sessions import RedisSessionService
+        from agentforge.storage.redis_sessions import RedisSessionService
 
         url = env.get("REDIS_URL", "redis://localhost:6379/0")
         service = RedisSessionService.from_url(
-            url, prefix=env.get("REDIS_PREFIX", "selagent"), ttl_sec=7 * 86400
+            url, prefix=env.get("REDIS_PREFIX", "agentforge"), ttl_sec=7 * 86400
         )
         note = " + in-process memory (not persistent; memory needs --storage postgres)" if embed else ""
         storage = Storage(
@@ -224,7 +224,7 @@ async def open_storage(
         return storage
 
     if kind == "postgres":
-        from selagent.storage.postgres import (
+        from agentforge.storage.postgres import (
             PgVectorMemory,
             PostgresAuditLog,
             PostgresDatabase,
@@ -722,7 +722,7 @@ async def chat_loop(bot: Bot, *, user: str, session: str, verbose: bool = False)
             continue
         try:
             await chat_turn(bot, text, user, session, verbose=verbose)
-        except SelAgentError as exc:  # config problems, a paused session, ...
+        except agentforgeError as exc:  # config problems, a paused session, ...
             print(f"\n  [problem]  {exc}\n")
         except EOFError:  # Ctrl-D / Ctrl-Z at an approval prompt: leave cleanly
             print("\n  input closed. A paused request stays pending in the session.")
@@ -743,7 +743,7 @@ async def chat(args: argparse.Namespace) -> int:
             embedder=getattr(args, "embedder", None),
             embedding_model=getattr(args, "embedding_model", None),
         )
-    except (SelAgentError, OSError) as exc:
+    except (agentforgeError, OSError) as exc:
         print(f"Cannot start: {type(exc).__name__}: {exc}")
         print("Is the selected storage service running?")
         return 1
@@ -764,12 +764,12 @@ def main() -> None:
     parser.add_argument(
         "--storage",
         choices=["memory", "redis", "postgres"],
-        default=os.environ.get("SELAGENT_STORAGE", "memory"),
+        default=os.environ.get("agentforge_STORAGE", "memory"),
     )
     parser.add_argument(
         "--embedder",
         choices=sorted(EMBEDDERS),
-        default=os.environ.get("SELAGENT_EMBEDDER"),
+        default=os.environ.get("agentforge_EMBEDDER"),
         help="turn on long-term memory with this embedding model",
     )
     parser.add_argument("--embedding-model", help="override the embedder's default model")

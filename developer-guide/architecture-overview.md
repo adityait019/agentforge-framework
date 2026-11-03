@@ -1,12 +1,12 @@
-# Architecture Overview
+﻿# Architecture Overview
 
-This document provides a deep architectural examination of `selagent-framework`. It details the component hierarchy, runtime execution flow, session lifecycle, concurrency guarantees, and sub-agent isolation models.
+This document provides a deep architectural examination of `agentforge-framework`. It details the component hierarchy, runtime execution flow, session lifecycle, concurrency guarantees, and sub-agent isolation models.
 
 ---
 
 ## 1. Architectural Philosophy
 
-`selagent` was built from the ground up on five foundational tenets:
+`agentforge` was built from the ground up on five foundational tenets:
 
 1. **Async-First & Streamed Execution**: Every agent interaction is an asynchronous generator producing a stream of typed events (`Event`). There are no blocking synchronous loops hidden inside the engine.
 2. **Event-Sourced Session State**: Sessions do not store arbitrary mutated memory blobs. Instead, the conversation history, tool calls, tool results, approvals, and questions are stored as an ordered sequence of immutable events. Current state is derived deterministically from the event log.
@@ -133,7 +133,7 @@ sequenceDiagram
 
 ## 4. Sub-Agent Session Namespacing
 
-A key differentiator of `selagent` is its **hierarchical session namespacing**. When a parent agent calls a child agent (via `AgentTool` or workflow agents), the child does not execute within the parent's session.
+A key differentiator of `agentforge` is its **hierarchical session namespacing**. When a parent agent calls a child agent (via `AgentTool` or workflow agents), the child does not execute within the parent's session.
 
 Instead, a deterministic child session is generated:
 
@@ -165,7 +165,7 @@ graph TD
 ## 5. Concurrency & Exactly-Once Semantics
 
 ### In-Flight Session Protection
-`selagent` enforces **single-flight execution per session**. In persistent backends (`PostgresSessionService`), events carry a sequential index. If two concurrent workers attempt to append events to the same session simultaneously, the second worker triggers a `SessionConflictError` and rolls back, preventing interleaved or corrupted histories.
+`agentforge` enforces **single-flight execution per session**. In persistent backends (`PostgresSessionService`), events carry a sequential index. If two concurrent workers attempt to append events to the same session simultaneously, the second worker triggers a `SessionConflictError` and rolls back, preventing interleaved or corrupted histories.
 
 ### Exactly-Once Human Approvals
 When a paused turn is resumed via `Runner.resume(responses, session_id=...)`:

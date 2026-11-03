@@ -1,4 +1,4 @@
-"""Run:  python examples/tasks_demo.py   (offline: uses a scripted MockLlm)
+﻿"""Run:  python examples/tasks_demo.py   (offline: uses a scripted MockLlm)
 
 Three kinds of task:
   * lookup_customer   - flaky dependency, safe to retry
@@ -10,7 +10,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentIdentity,
     AgentSpec,

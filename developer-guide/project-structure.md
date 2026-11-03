@@ -1,13 +1,13 @@
-# Project Structure
+﻿# Project Structure
 
-This document outlines the codebase layout of `selagent-framework`, detailing the role of each directory, module, and file.
+This document outlines the codebase layout of `agentforge-framework`, detailing the role of each directory, module, and file.
 
 ---
 
 ## 1. Top-Level Directory Tree
 
 ```
-selagent-framework/
+agentforge-framework/
 ├── .env.example               # Example environment variable template
 ├── .github/workflows/         # CI/CD workflows (PR evaluation gate, nightly regression)
 ├── agent_card.json            # Reference SEL Agent card metadata
@@ -16,7 +16,7 @@ selagent-framework/
 ├── README.md                  # Quick framework overview
 ├── eval_plan.md               # Enterprise evaluation architecture & roadmap
 ├── developer-guide/           # Complete developer documentation portal
-├── evals/                     # Evaluation platform (selagent-evals)
+├── evals/                     # Evaluation platform (agentforge-evals)
 │   ├── adapters/              # Agent, workflow, and gated approval test adapters
 │   ├── datasets/              # Declarative YAML evaluation benchmark datasets
 │   ├── graders/               # Multi-tier grading engine (deterministic, safety, judge)
@@ -25,20 +25,20 @@ selagent-framework/
 │   └── schemas/               # Pydantic schemas for cases, traces, results, provenance
 ├── examples/                  # Reference applications and demo scripts
 ├── schemas/                   # Generated JSON schemas for tasks
-├── selagent/                  # Main framework source package
+├── agentforge/                  # Main framework source package
 └── tests/                     # Automated test suite
 ```
 
 ---
 
-## 2. Core Package Breakdown (`selagent/`)
+## 2. Core Package Breakdown (`agentforge/`)
 
 ```
-selagent/
+agentforge/
 ├── __init__.py                # Top-level API exports and version (__version__ = "0.7.2")
 ├── _ids.py                    # Nanoid / prefixed random identifier generator
 ├── audit.py                   # AuditLog ABC, InMemoryAuditLog, redaction, summarize
-├── errors.py                  # Standard exception hierarchy (SelAgentError and subclasses)
+├── errors.py                  # Standard exception hierarchy (agentforgeError and subclasses)
 ├── events.py                  # Event dataclass and EventKind enumeration
 ├── runner.py                  # Runner engine, RunResult, turn lifecycle, and resume logic
 ├── secret_sources.py          # Multi-path secret resolver (env, _FILE, /run/secrets/)
@@ -111,7 +111,7 @@ selagent/
 │   ├── redis_sessions.py      # RedisSessionService: Distributed caching with TTL
 │   └── postgres/              # PostgreSQL backend suite
 │       ├── __init__.py
-│       ├── __main__.py        # CLI migration entrypoint (python -m selagent.storage.postgres)
+│       ├── __main__.py        # CLI migration entrypoint (python -m agentforge.storage.postgres)
 │       ├── audit.py           # PostgresAuditLog: Append-only immutable audit trail
 │       ├── db.py              # PostgresDatabase connection pool & migration runner
 │       ├── jobs.py            # PostgresJobStore: Durable background task state

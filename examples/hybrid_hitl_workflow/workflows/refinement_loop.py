@@ -1,13 +1,13 @@
-"""Loop workflow: iterative content refinement with Human-In-The-Loop feedback loops."""
+﻿"""Loop workflow: iterative content refinement with Human-In-The-Loop feedback loops."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 
-from selagent.agents.base import BaseAgent
-from selagent.agents.context import InvocationContext
-from selagent.agents.workflow import LoopAgent, _last_user_message, _make_emit_event
-from selagent.events import Event, EventKind
-from selagent.models.base import Message
+from agentforge.agents.base import BaseAgent
+from agentforge.agents.context import InvocationContext
+from agentforge.agents.workflow import LoopAgent, _last_user_message, _make_emit_event
+from agentforge.events import Event, EventKind
+from agentforge.models.base import Message
 from examples.hybrid_hitl_workflow.agents.approval import ApprovalAction, ApprovalAgent
 from examples.hybrid_hitl_workflow.agents.writer import create_writer_agent
 from examples.hybrid_hitl_workflow.configs.settings import WorkflowConfig
@@ -61,7 +61,7 @@ class RefinementLoopHITLWorkflow(BaseAgent):
 
 
 def create_native_loop_agent(config: WorkflowConfig | None = None) -> LoopAgent:
-    """Instantiate a native selagent LoopAgent that iterates until stop condition fires."""
+    """Instantiate a native agentforge LoopAgent that iterates until stop condition fires."""
     cfg = config or WorkflowConfig()
     writer = create_writer_agent(cfg)
 

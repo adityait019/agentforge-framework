@@ -1,6 +1,6 @@
-# Hybrid Human-In-The-Loop (HITL) Multi-Agent Workflow
+﻿# Hybrid Human-In-The-Loop (HITL) Multi-Agent Workflow
 
-An enterprise-grade reference implementation demonstrating the orchestration capabilities of the **selagent-framework** in Python.
+An enterprise-grade reference implementation demonstrating the orchestration capabilities of the **agentforge-framework** in Python.
 
 This example showcases how deterministic orchestration primitives (`SequentialAgent`, `ParallelAgent`, `LoopAgent`, `RouterAgent`) combine with **Human-In-The-Loop (HITL)** governance, dynamic agent routing, session namespacing, and full auditability.
 
@@ -63,11 +63,11 @@ flowchart TD
 | **Sequential Workflow** | `SequentialAgent` & `SequentialHITLPipeline` | Linear pipeline where step $N$ feeds into step $N+1$, with explicit HITL approval gates between stages. |
 | **Parallel Workflow** | `ParallelAgent` & `merge_fn` | Concurrently runs Market Research and Technical Research specialists, merging their outputs into a unified synthesis dossier. |
 | **Loop Workflow** | `LoopAgent` & `RefinementLoopHITLWorkflow` | Continuous Human-In-The-Loop feedback loops where operator feedback is iteratively fed back to the `WriterAgent` until approved. |
-| **HITL Checkpoints** | `ApprovalAgent` & `selagent.hitl` | Interactive and scripted checkpoints enabling operator approval (`[A]`), revision requests (`[M]`), or rejections (`[R]`). |
+| **HITL Checkpoints** | `ApprovalAgent` & `agentforge.hitl` | Interactive and scripted checkpoints enabling operator approval (`[A]`), revision requests (`[M]`), or rejections (`[R]`). |
 | **Dynamic Next Selection** | `ApprovalAgent.suggest_next_agent()` | Policy-driven agent recommendation engine that suggests the next best specialist and rationale after each approval step. |
 | **Session Isolation** | `_run_child` & `InMemorySessionService` | Sub-agents execute inside isolated child session namespaces (`{parent_id}:child:{agent}:{step}`), preventing context pollution. |
 | **Audit Trails** | `EventKind.SUB_AGENT_CALL / RESULT` | Comprehensive event stream tracking every tool call, sub-agent invocation, and human decision. |
-| **Framework LLM & Mock Fallback** | `load_llm_config` & `SmartAgentMockLlm` | Automatically uses native selagent model configuration from environment / `.env` (Azure OpenAI, Gemini, etc.), with optional offline mock. |
+| **Framework LLM & Mock Fallback** | `load_llm_config` & `SmartAgentMockLlm` | Automatically uses native agentforge model configuration from environment / `.env` (Azure OpenAI, Gemini, etc.), with optional offline mock. |
 
 ---
 

@@ -1,12 +1,12 @@
-# Framework Analysis: selagent-framework
+﻿# Framework Analysis: agentforge-framework
 
-This document provides a comprehensive architectural and codebase analysis of `selagent-framework` (package name `selagent`, version `0.7.2`). It serves as the analytical foundation for the developer documentation portal.
+This document provides a comprehensive architectural and codebase analysis of `agentforge-framework` (package name `agentforge`, version `0.7.2`). It serves as the analytical foundation for the developer documentation portal.
 
 ---
 
 ## 1. High-Level Architecture Summary
 
-`selagent` is a small, modular, **async-first agent framework** designed for Python 3.12+. It provides a complete, deterministic, and auditable runtime for building autonomous LLM agents, deterministic workflow pipelines, human-in-the-loop (HITL) gates, tool-augmented systems, persistent sessions, long-term semantic memory, and HTTP/WebSocket microservices.
+`agentforge` is a small, modular, **async-first agent framework** designed for Python 3.12+. It provides a complete, deterministic, and auditable runtime for building autonomous LLM agents, deterministic workflow pipelines, human-in-the-loop (HITL) gates, tool-augmented systems, persistent sessions, long-term semantic memory, and HTTP/WebSocket microservices.
 
 ### Architectural Pillars
 
@@ -50,37 +50,37 @@ flowchart TD
 
 | Package / Module | Responsibility | Primary Classes / Functions |
 |---|---|---|
-| `selagent` | Package root, top-level exports, version metadata. | `Agent`, `Runner`, `tool`, `task`, `as_tool`, `load_skills`, `Event`, `LlmConfig`. |
-| `selagent.agents.base` | Abstract foundation for all agents; provides convenience wrappers (`run`, `run_sync`, `run_stream`), SEL card export, and config validation. | `BaseAgent` |
-| `selagent.agents.llm_agent` | Autonomous ReAct-style LLM agent with tool dispatch, HITL gating, background job dispatch, skills, and memory integration. | `Agent` |
-| `selagent.agents.workflow` | Deterministic multi-agent pipeline orchestrators. | `SequentialAgent`, `ParallelAgent`, `LoopAgent`, `RouterAgent` |
-| `selagent.agents.sub` | Tool adapter for embedding agents inside other agents with isolated child sessions. | `AgentTool`, `as_tool` |
-| `selagent.agents.context` | Runtime execution context passed to agent loops and tool calls. | `InvocationContext` |
-| `selagent.runner` | Orchestrator of sessions, events, turn execution, audit logging, and pause/resume logic. | `Runner`, `RunResult` |
-| `selagent.events` | Typed event definitions representing agent stream emissions and session history items. | `Event`, `EventKind` |
-| `selagent.tools.base` | Abstract base class for executable tools. | `BaseTool`, `ToolContext` |
-| `selagent.tools.function_tool` | Reflection and schema generator turning Python callables into LLM-compatible tools. | `FunctionTool`, `tool`, `serialize_result` |
-| `selagent.tasks.task_tool` | High-level tool with SEL metadata, timeouts, retries, and background async execution flags. | `TaskTool`, `task` |
-| `selagent.tasks.jobs` | Background task lifecycle manager, leases, and persistence interfaces. | `Job`, `JobStatus`, `TaskManager`, `JobStore`, `InMemoryJobStore` |
-| `selagent.tasks.executor` | Retry logic with exponential backoff and timeout enforcement for tasks. | `TaskExecutor`, `TaskOutcome`, `OutcomeStatus` |
-| `selagent.tasks.approval` | Standalone approval decision structures. | `ApprovalRequest`, `ApprovalDecision` |
-| `selagent.hitl` | Human-in-the-loop primitives: approval policies, interactive brokers, pause-and-resume. | `HumanGate`, `AskHumanTool`, `ApprovalBroker`, `InputBroker`, `pause_for_human`, `auto_approve`, `auto_deny` |
-| `selagent.skills` | Dynamic directory-based prompt instruction and reference file loader with SHA-256 auditing. | `Skill`, `SkillSet`, `load_skills`, `make_skill_tools` |
-| `selagent.memory` | User-scoped long-term semantic memory storage with cosine similarity search. | `BaseMemory`, `InMemoryMemory`, `MemoryRecord`, `make_memory_tools` |
-| `selagent.models.base` | LLM abstraction layer, request/response models, tool definitions, token usage. | `BaseLlm`, `LlmRequest`, `LlmResponse`, `Message`, `ToolCall`, `ToolSpec`, `Usage` |
-| `selagent.models.config` | Declarative model configuration holding secret *names*, never raw keys. | `LlmConfig`, `register_provider` |
-| `selagent.models.settings` | Environment / `.env` loader for native LLM providers (Azure OpenAI, Gemini). | `LlmSettings`, `load_llm_config` |
-| `selagent.models.custom_adapter` | Native HTTP adapter (`CustomLlm`) for direct REST calls to Azure OpenAI, Gemini, and OpenAI; no LiteLLM dependency. | `CustomLlm`, `register_custom_providers` |
-| `selagent.models.litellm_adapter`| Legacy/optional fallback adapter (LiteLLM is not installed by default). | `LiteLlm` |
-| `selagent.models.mock` | Mock LLM producing deterministic canned responses or tool calls for testing. | `MockLlm`, `tool_call`, `tool_calls` |
-| `selagent.embeddings` | Embedding generation abstraction with multiple backends. | `BaseEmbedder`, `EmbeddingConfig`, `HashEmbedder`, `OllamaEmbedder`, `SentenceTransformersEmbedder`, `LiteLlmEmbedder` |
-| `selagent.sessions` | Session model, history management, and storage interface. | `Session`, `SessionSummary`, `BaseSessionService`, `InMemorySessionService` |
-| `selagent.storage.redis_sessions` | Redis-backed session store with configurable TTL. | `RedisSessionService` |
-| `selagent.storage.postgres` | Enterprise PostgreSQL persistence: sessions, jobs, pgvector memory, and immutable audit logs. | `PostgresDatabase`, `PostgresSessionService`, `PostgresJobStore`, `PostgresAuditLog`, `PgVectorMemory` |
-| `selagent.audit` | Redaction and audit logging contract for tracking agent actions. | `AuditLog`, `AuditRecord`, `InMemoryAuditLog`, `redact`, `summarize` |
-| `selagent.spec` | SEL Agent metadata schema parsing, validation, and card generation. | `AgentSpec`, `AgentIdentity`, `Specialization`, `Capabilities`, `Config`, `build_card`, `write_card`, `check_config` |
-| `selagent.server` | Production-ready FastAPI web server layer with auth, rate limiting, and WebSocket support. | `create_app`, `serve`, `serve_async`, `ApiKeyAuth`, `DevAuth`, `ServerConfig` |
-| `selagent.errors` | Structured exception hierarchy. | `SelAgentError`, `ConfigurationError`, `AgentRunError`, `PendingRequestsError`, etc. |
+| `agentforge` | Package root, top-level exports, version metadata. | `Agent`, `Runner`, `tool`, `task`, `as_tool`, `load_skills`, `Event`, `LlmConfig`. |
+| `agentforge.agents.base` | Abstract foundation for all agents; provides convenience wrappers (`run`, `run_sync`, `run_stream`), SEL card export, and config validation. | `BaseAgent` |
+| `agentforge.agents.llm_agent` | Autonomous ReAct-style LLM agent with tool dispatch, HITL gating, background job dispatch, skills, and memory integration. | `Agent` |
+| `agentforge.agents.workflow` | Deterministic multi-agent pipeline orchestrators. | `SequentialAgent`, `ParallelAgent`, `LoopAgent`, `RouterAgent` |
+| `agentforge.agents.sub` | Tool adapter for embedding agents inside other agents with isolated child sessions. | `AgentTool`, `as_tool` |
+| `agentforge.agents.context` | Runtime execution context passed to agent loops and tool calls. | `InvocationContext` |
+| `agentforge.runner` | Orchestrator of sessions, events, turn execution, audit logging, and pause/resume logic. | `Runner`, `RunResult` |
+| `agentforge.events` | Typed event definitions representing agent stream emissions and session history items. | `Event`, `EventKind` |
+| `agentforge.tools.base` | Abstract base class for executable tools. | `BaseTool`, `ToolContext` |
+| `agentforge.tools.function_tool` | Reflection and schema generator turning Python callables into LLM-compatible tools. | `FunctionTool`, `tool`, `serialize_result` |
+| `agentforge.tasks.task_tool` | High-level tool with SEL metadata, timeouts, retries, and background async execution flags. | `TaskTool`, `task` |
+| `agentforge.tasks.jobs` | Background task lifecycle manager, leases, and persistence interfaces. | `Job`, `JobStatus`, `TaskManager`, `JobStore`, `InMemoryJobStore` |
+| `agentforge.tasks.executor` | Retry logic with exponential backoff and timeout enforcement for tasks. | `TaskExecutor`, `TaskOutcome`, `OutcomeStatus` |
+| `agentforge.tasks.approval` | Standalone approval decision structures. | `ApprovalRequest`, `ApprovalDecision` |
+| `agentforge.hitl` | Human-in-the-loop primitives: approval policies, interactive brokers, pause-and-resume. | `HumanGate`, `AskHumanTool`, `ApprovalBroker`, `InputBroker`, `pause_for_human`, `auto_approve`, `auto_deny` |
+| `agentforge.skills` | Dynamic directory-based prompt instruction and reference file loader with SHA-256 auditing. | `Skill`, `SkillSet`, `load_skills`, `make_skill_tools` |
+| `agentforge.memory` | User-scoped long-term semantic memory storage with cosine similarity search. | `BaseMemory`, `InMemoryMemory`, `MemoryRecord`, `make_memory_tools` |
+| `agentforge.models.base` | LLM abstraction layer, request/response models, tool definitions, token usage. | `BaseLlm`, `LlmRequest`, `LlmResponse`, `Message`, `ToolCall`, `ToolSpec`, `Usage` |
+| `agentforge.models.config` | Declarative model configuration holding secret *names*, never raw keys. | `LlmConfig`, `register_provider` |
+| `agentforge.models.settings` | Environment / `.env` loader for native LLM providers (Azure OpenAI, Gemini). | `LlmSettings`, `load_llm_config` |
+| `agentforge.models.custom_adapter` | Native HTTP adapter (`CustomLlm`) for direct REST calls to Azure OpenAI, Gemini, and OpenAI; no LiteLLM dependency. | `CustomLlm`, `register_custom_providers` |
+| `agentforge.models.litellm_adapter`| Legacy/optional fallback adapter (LiteLLM is not installed by default). | `LiteLlm` |
+| `agentforge.models.mock` | Mock LLM producing deterministic canned responses or tool calls for testing. | `MockLlm`, `tool_call`, `tool_calls` |
+| `agentforge.embeddings` | Embedding generation abstraction with multiple backends. | `BaseEmbedder`, `EmbeddingConfig`, `HashEmbedder`, `OllamaEmbedder`, `SentenceTransformersEmbedder`, `LiteLlmEmbedder` |
+| `agentforge.sessions` | Session model, history management, and storage interface. | `Session`, `SessionSummary`, `BaseSessionService`, `InMemorySessionService` |
+| `agentforge.storage.redis_sessions` | Redis-backed session store with configurable TTL. | `RedisSessionService` |
+| `agentforge.storage.postgres` | Enterprise PostgreSQL persistence: sessions, jobs, pgvector memory, and immutable audit logs. | `PostgresDatabase`, `PostgresSessionService`, `PostgresJobStore`, `PostgresAuditLog`, `PgVectorMemory` |
+| `agentforge.audit` | Redaction and audit logging contract for tracking agent actions. | `AuditLog`, `AuditRecord`, `InMemoryAuditLog`, `redact`, `summarize` |
+| `agentforge.spec` | SEL Agent metadata schema parsing, validation, and card generation. | `AgentSpec`, `AgentIdentity`, `Specialization`, `Capabilities`, `Config`, `build_card`, `write_card`, `check_config` |
+| `agentforge.server` | Production-ready FastAPI web server layer with auth, rate limiting, and WebSocket support. | `create_app`, `serve`, `serve_async`, `ApiKeyAuth`, `DevAuth`, `ServerConfig` |
+| `agentforge.errors` | Structured exception hierarchy. | `agentforgeError`, `ConfigurationError`, `AgentRunError`, `PendingRequestsError`, etc. |
 
 ---
 
@@ -100,33 +100,33 @@ graph TD
     end
 
     subgraph Core Layer
-        ERRORS[selagent.errors]
-        IDS[selagent._ids]
-        MODELS_BASE[selagent.models.base]
-        EVENTS[selagent.events]
-        SESSIONS_BASE[selagent.sessions.base]
-        SPEC[selagent.spec]
+        ERRORS[agentforge.errors]
+        IDS[agentforge._ids]
+        MODELS_BASE[agentforge.models.base]
+        EVENTS[agentforge.events]
+        SESSIONS_BASE[agentforge.sessions.base]
+        SPEC[agentforge.spec]
     end
 
     subgraph Service & Integration Layer
-        TOOLS[selagent.tools]
-        TASKS[selagent.tasks]
-        HITL[selagent.hitl]
-        SKILLS[selagent.skills]
-        EMBEDDINGS[selagent.embeddings]
-        MEMORY[selagent.memory]
-        AUDIT[selagent.audit]
-        MODELS_CONFIG[selagent.models.config]
-        STORAGE[selagent.storage]
+        TOOLS[agentforge.tools]
+        TASKS[agentforge.tasks]
+        HITL[agentforge.hitl]
+        SKILLS[agentforge.skills]
+        EMBEDDINGS[agentforge.embeddings]
+        MEMORY[agentforge.memory]
+        AUDIT[agentforge.audit]
+        MODELS_CONFIG[agentforge.models.config]
+        STORAGE[agentforge.storage]
     end
 
     subgraph Execution Layer
-        AGENTS_BASE[selagent.agents.base]
-        AGENTS_LLM[selagent.agents.llm_agent]
-        AGENTS_SUB[selagent.agents.sub]
-        AGENTS_WORKFLOW[selagent.agents.workflow]
-        RUNNER[selagent.runner]
-        SERVER[selagent.server]
+        AGENTS_BASE[agentforge.agents.base]
+        AGENTS_LLM[agentforge.agents.llm_agent]
+        AGENTS_SUB[agentforge.agents.sub]
+        AGENTS_WORKFLOW[agentforge.agents.workflow]
+        RUNNER[agentforge.runner]
+        SERVER[agentforge.server]
     end
 
     ERRORS --> Core Layer
@@ -171,25 +171,25 @@ graph TD
 The framework is explicitly architected with extension points via Abstract Base Classes (ABCs) and registry decorators:
 
 1. **Custom LLM Providers (`BaseLlm`)**:
-   - Subclass `selagent.models.base.BaseLlm` and implement `generate(request: LlmRequest) -> LlmResponse`.
+   - Subclass `agentforge.models.base.BaseLlm` and implement `generate(request: LlmRequest) -> LlmResponse`.
    - Register using `@register_provider("provider_name")`.
 2. **Custom Embedders (`BaseEmbedder`)**:
-   - Subclass `selagent.embeddings.base.BaseEmbedder` and implement `embed(texts: Sequence[str], is_query: bool = False) -> list[list[float]]`.
+   - Subclass `agentforge.embeddings.base.BaseEmbedder` and implement `embed(texts: Sequence[str], is_query: bool = False) -> list[list[float]]`.
    - Register using `@register_embedder("embedder_name")`.
 3. **Custom Session Services (`BaseSessionService`)**:
-   - Subclass `selagent.sessions.base.BaseSessionService` to connect custom storage backends (e.g. MongoDB, DynamoDB).
+   - Subclass `agentforge.sessions.base.BaseSessionService` to connect custom storage backends (e.g. MongoDB, DynamoDB).
 4. **Custom Memory Backends (`BaseMemory`)**:
-   - Subclass `selagent.memory.base.BaseMemory` to implement user-scoped persistence and semantic search (e.g. Qdrant, Pinecone, Weaviate).
+   - Subclass `agentforge.memory.base.BaseMemory` to implement user-scoped persistence and semantic search (e.g. Qdrant, Pinecone, Weaviate).
 5. **Custom Audit Logs (`AuditLog`)**:
-   - Subclass `selagent.audit.AuditLog` and implement `record(...)` and `query(...)`.
+   - Subclass `agentforge.audit.AuditLog` and implement `record(...)` and `query(...)`.
 6. **Custom Background Job Stores (`JobStore`)**:
-   - Subclass `selagent.tasks.jobs.JobStore` to persist asynchronous tasks across distributed nodes.
+   - Subclass `agentforge.tasks.jobs.JobStore` to persist asynchronous tasks across distributed nodes.
 7. **Custom Tools (`BaseTool`)**:
-   - Subclass `selagent.tools.base.BaseTool` or wrap callables via `@tool` or `FunctionTool`.
+   - Subclass `agentforge.tools.base.BaseTool` or wrap callables via `@tool` or `FunctionTool`.
 8. **Custom Workflow Orchestrators (`BaseAgent`)**:
-   - Subclass `selagent.agents.base.BaseAgent` and implement `run_async(ctx: InvocationContext) -> AsyncIterator[Event]`.
+   - Subclass `agentforge.agents.base.BaseAgent` and implement `run_async(ctx: InvocationContext) -> AsyncIterator[Event]`.
 9. **Custom Server Authenticators (`Authenticator`)**:
-   - Subclass `selagent.server.auth.Authenticator` and implement `authenticate_token(token: str) -> Principal | None`.
+   - Subclass `agentforge.server.auth.Authenticator` and implement `authenticate_token(token: str) -> Principal | None`.
 
 ---
 
@@ -204,13 +204,13 @@ The framework is explicitly architected with extension points via Abstract Base 
 - `@task`: Decorator converting functions into SEL tasks with retries, timeouts, and async background execution.
 
 ### CLI & Migration Entry Points
-- `python -m selagent.storage.postgres migrate --dsn ... [--dimensions N]`: Database migration CLI applying SQL schema versions for sessions, jobs, audit logs, and pgvector memory.
+- `python -m agentforge.storage.postgres migrate --dsn ... [--dimensions N]`: Database migration CLI applying SQL schema versions for sessions, jobs, audit logs, and pgvector memory.
 - `write_agent_card(path)`: Programmatic CLI / script entry point generating `agent_card.json` and JSON schemas from agent code.
 
 ### Server Entry Points
-- `selagent.server.create_app(runner, auth=..., config=...)`: FastAPI factory function.
-- `selagent.server.serve(app, host=..., port=...)`: Synchronous server entry point using Uvicorn.
-- `selagent.server.serve_async(app, host=..., port=...)`: Coroutine server entry point for running within an existing event loop.
+- `agentforge.server.create_app(runner, auth=..., config=...)`: FastAPI factory function.
+- `agentforge.server.serve(app, host=..., port=...)`: Synchronous server entry point using Uvicorn.
+- `agentforge.server.serve_async(app, host=..., port=...)`: Coroutine server entry point for running within an existing event loop.
 
 ---
 

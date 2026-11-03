@@ -1,4 +1,4 @@
-"""Configuration and model provider resolution for the Enterprise SDLC Multi-Agent Platform."""
+﻿"""Configuration and model provider resolution for the Enterprise SDLC Multi-Agent Platform."""
 from __future__ import annotations
 
 import os
@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
-from selagent.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
-from selagent.models.config import LlmConfig
+from agentforge.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
+from agentforge.models.config import LlmConfig
 
 load_dotenv(override=True)
 
@@ -53,9 +53,9 @@ class SDLCConfig:
         rag_base_url = os.getenv("RAG_BASE_URL", "http://127.0.0.1:8080")
         rag_app = os.getenv("RAG_APPLICATION_NAME", "digital_withdrawal")
         use_mock = os.getenv("USE_MOCK_RAG", "true").lower() in ("1", "true", "yes")
-        provider = os.getenv("SELAGENT_PROVIDER", "framework").lower()
-        model_name = os.getenv("SELAGENT_MODEL") or os.getenv("DEPLOYMENT_NAME") or "gpt-4o-mini"
-        mode_str = os.getenv("SELAGENT_HITL_MODE", "broker").lower()
+        provider = os.getenv("agentforge_PROVIDER", "framework").lower()
+        model_name = os.getenv("agentforge_MODEL") or os.getenv("DEPLOYMENT_NAME") or "gpt-4o-mini"
+        mode_str = os.getenv("agentforge_HITL_MODE", "broker").lower()
         try:
             hitl_mode = HITLMode(mode_str)
         except ValueError:
@@ -404,18 +404,18 @@ class SmartSDLCAgentMockLlm(BaseLlm):
 
 
 def get_sdlc_agent_model(role: str = "general_talk", config: SDLCConfig | None = None) -> BaseLlm | LlmConfig:
-    """Return configured model from selagent framework or context-aware mock for the given agent role."""
+    """Return configured model from agentforge framework or context-aware mock for the given agent role."""
     cfg = config or SDLCConfig()
 
     # Check if mock is explicitly requested
-    force_mock = os.getenv("SELAGENT_PROVIDER", "").lower() == "mock" or (
+    force_mock = os.getenv("agentforge_PROVIDER", "").lower() == "mock" or (
         getattr(cfg, "provider", "").lower() == "mock"
     )
 
     if not force_mock:
         # Check custom providers
         if cfg and cfg.provider.lower() not in ("framework", "auto", "azure", "gemini", ""):
-            model_name = cfg.model_name or os.getenv("SELAGENT_MODEL", "gpt-4o-mini")
+            model_name = cfg.model_name or os.getenv("agentforge_MODEL", "gpt-4o-mini")
             return LlmConfig(
                 provider=cfg.provider,
                 model=model_name,
@@ -424,7 +424,7 @@ def get_sdlc_agent_model(role: str = "general_talk", config: SDLCConfig | None =
 
         # 1. Native framework loader
         try:
-            from selagent.models.settings import load_llm_config
+            from agentforge.models.settings import load_llm_config
             llm_cfg = load_llm_config(purpose="chat")
             if cfg and cfg.temperature is not None:
                 llm_cfg = llm_cfg.model_copy(update={"temperature": cfg.temperature})

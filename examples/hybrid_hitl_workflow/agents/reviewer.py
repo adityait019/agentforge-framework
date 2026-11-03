@@ -1,7 +1,7 @@
-"""ReviewerAgent: audits drafts for tone, clarity, fact consistency, and structure."""
+﻿"""ReviewerAgent: audits drafts for tone, clarity, fact consistency, and structure."""
 from __future__ import annotations
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentIdentity,
     AgentSpec,
@@ -38,7 +38,7 @@ def create_reviewer_agent(config: WorkflowConfig | None = None) -> Agent:
         specialization=Specialization(primary=PrimarySpecialization.COMPLIANCE_AUDIT),
         capabilities=Capabilities(
             languages=["Python"],
-            frameworks=["selagent"],
+            frameworks=["agentforge"],
             platforms=["Linux", "Windows"],
         ),
     )

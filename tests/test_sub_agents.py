@@ -1,9 +1,9 @@
-"""Tests for AgentTool and as_tool (Phase 7)."""
+﻿"""Tests for AgentTool and as_tool (Phase 7)."""
 from __future__ import annotations
 
 import pytest
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentTool,
     Event,
@@ -15,7 +15,7 @@ from selagent import (
     tool,
     tool_call,
 )
-from selagent.sessions import InMemorySessionService
+from agentforge.sessions import InMemorySessionService
 
 
 # ---- helpers ----------------------------------------------------------------------------------
@@ -80,7 +80,7 @@ async def test_agent_tool_run_returns_child_output() -> None:
     svc = InMemorySessionService()
     # Create a parent session that the ToolContext will reference.
     parent_session = await svc.create_session(app_name="test", user_id="u1", session_id="par1")
-    from selagent.tools.base import ToolContext
+    from agentforge.tools.base import ToolContext
 
     ctx = ToolContext(
         state={}, app_name="test", user_id="u1", session_id="par1",
@@ -98,7 +98,7 @@ async def test_agent_tool_emits_audit_events() -> None:
     await svc.create_session(app_name="test", user_id="u1", session_id="par1")
 
     emitted: list[Event] = []
-    from selagent.tools.base import ToolContext
+    from agentforge.tools.base import ToolContext
     ctx = ToolContext(
         state={}, app_name="test", user_id="u1", session_id="par1",
         agent_name="parent", tool_call_id="call1",
@@ -112,8 +112,8 @@ async def test_agent_tool_emits_audit_events() -> None:
 
 @pytest.mark.asyncio
 async def test_agent_tool_raises_on_child_error() -> None:
-    from selagent.models.base import LlmResponse, Message, Usage
-    from selagent.models.base import BaseLlm, LlmRequest
+    from agentforge.models.base import LlmResponse, Message, Usage
+    from agentforge.models.base import BaseLlm, LlmRequest
 
     class ErrorLlm(BaseLlm):
         async def generate(self, request: LlmRequest) -> LlmResponse:
@@ -123,7 +123,7 @@ async def test_agent_tool_raises_on_child_error() -> None:
     t = as_tool(child, description="test broken")
     svc = InMemorySessionService()
     await svc.create_session(app_name="test", user_id="u1", session_id="par1")
-    from selagent.tools.base import ToolContext
+    from agentforge.tools.base import ToolContext
     ctx = ToolContext(
         state={}, app_name="test", user_id="u1", session_id="par1",
         agent_name="parent", tool_call_id="call1", _session_service=svc,
@@ -178,7 +178,7 @@ async def test_child_session_is_stored_separately() -> None:
     result = await runner.run("run analysis", user_id="u1")
     assert result.text == "Done."
     # Parent session events should include SUB_AGENT_CALL / SUB_AGENT_RESULT.
-    session = await svc.get_session(app_name="selagent", user_id="u1", session_id=result.session_id)
+    session = await svc.get_session(app_name="agentforge", user_id="u1", session_id=result.session_id)
     assert session is not None
     kinds = {e.kind for e in session.events}
     assert EventKind.SUB_AGENT_CALL in kinds
@@ -221,7 +221,7 @@ async def test_shared_state_false_does_not_share() -> None:
     svc = InMemorySessionService()
     runner = Runner(parent, session_service=svc, validate_config=False)
     # Inject parent state.
-    session = await svc.create_session(app_name="selagent", user_id="u1", state={"key": "value"})
+    session = await svc.create_session(app_name="agentforge", user_id="u1", state={"key": "value"})
     await runner.run("check state", user_id="u1", session_id=session.id)
     # Child should NOT have seen parent state.
     assert recorded_state == {}

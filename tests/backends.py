@@ -1,9 +1,9 @@
-"""Helpers to open the real Redis / Postgres used by the persistence tests.
+﻿"""Helpers to open the real Redis / Postgres used by the persistence tests.
 
 Set these to run them (they are skipped when unset, so the suite still passes without services):
-    SELAGENT_TEST_REDIS_URL=redis://localhost:6379/0
-    SELAGENT_TEST_POSTGRES_DSN=postgresql://user:pw@localhost:5432/selagent_test
-The Postgres database name MUST contain "test": the fixtures drop selagent_* tables.
+    agentforge_TEST_REDIS_URL=redis://localhost:6379/0
+    agentforge_TEST_POSTGRES_DSN=postgresql://user:pw@localhost:5432/agentforge_test
+The Postgres database name MUST contain "test": the fixtures drop agentforge_* tables.
 """
 import os
 import uuid
@@ -11,26 +11,26 @@ from urllib.parse import urlparse
 
 import pytest
 
-REDIS_URL = os.environ.get("SELAGENT_TEST_REDIS_URL")
-PG_DSN = os.environ.get("SELAGENT_TEST_POSTGRES_DSN")
+REDIS_URL = os.environ.get("agentforge_TEST_REDIS_URL")
+PG_DSN = os.environ.get("agentforge_TEST_POSTGRES_DSN")
 
 _TABLES = (
-    "selagent_memories, selagent_jobs, selagent_audit_log, selagent_events, selagent_sessions, "
-    "selagent_meta, selagent_schema_migrations"
+    "agentforge_memories, agentforge_jobs, agentforge_audit_log, agentforge_events, agentforge_sessions, "
+    "agentforge_meta, agentforge_schema_migrations"
 )
 
 
 async def open_postgres(*, dimensions: int | None = None):
-    from selagent.storage.postgres import PostgresDatabase
+    from agentforge.storage.postgres import PostgresDatabase
 
     if not PG_DSN:
-        pytest.skip("set SELAGENT_TEST_POSTGRES_DSN to run the Postgres tests")
+        pytest.skip("set agentforge_TEST_POSTGRES_DSN to run the Postgres tests")
     name = urlparse(PG_DSN).path.strip("/")
     if "test" not in name:
         pytest.skip(f"refusing to drop tables in database {name!r}: its name must contain 'test'")
     db = await PostgresDatabase.connect(PG_DSN, max_size=6)
     await db.pool.execute(
-        f"DROP TABLE IF EXISTS {_TABLES} CASCADE; DROP FUNCTION IF EXISTS selagent_audit_immutable() CASCADE"
+        f"DROP TABLE IF EXISTS {_TABLES} CASCADE; DROP FUNCTION IF EXISTS agentforge_audit_immutable() CASCADE"
     )
     await db.migrate(embedding_dimensions=dimensions)
     return db
@@ -38,18 +38,18 @@ async def open_postgres(*, dimensions: int | None = None):
 
 async def reopen_postgres():
     """A second, independent connection pool: what a restarted process would have."""
-    from selagent.storage.postgres import PostgresDatabase
+    from agentforge.storage.postgres import PostgresDatabase
 
     return await PostgresDatabase.connect(PG_DSN, max_size=4)
 
 
 async def open_redis(ttl_sec: int | None = None, prefix: str | None = None):
-    from selagent.storage.redis_sessions import RedisSessionService
+    from agentforge.storage.redis_sessions import RedisSessionService
 
     if not REDIS_URL:
-        pytest.skip("set SELAGENT_TEST_REDIS_URL to run the Redis tests")
+        pytest.skip("set agentforge_TEST_REDIS_URL to run the Redis tests")
     return RedisSessionService.from_url(
-        REDIS_URL, prefix=prefix or f"selagent_test_{uuid.uuid4().hex[:8]}", ttl_sec=ttl_sec
+        REDIS_URL, prefix=prefix or f"agentforge_test_{uuid.uuid4().hex[:8]}", ttl_sec=ttl_sec
     )
 
 

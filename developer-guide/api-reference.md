@@ -1,6 +1,6 @@
-# API Reference
+﻿# API Reference
 
-This document provides a comprehensive technical reference for all public classes, functions, and interfaces in `selagent-framework` (version `0.7.2`).
+This document provides a comprehensive technical reference for all public classes, functions, and interfaces in `agentforge-framework` (version `0.7.2`).
 
 ---
 
@@ -70,7 +70,7 @@ class Agent(
 
 #### Example
 ```python
-from selagent import Agent, load_llm_config
+from agentforge import Agent, load_llm_config
 
 agent = Agent(
     model=load_llm_config(),
@@ -93,7 +93,7 @@ Coordinates session state, single-flight locking, turn execution, audit logs, an
 class Runner(
     agent: BaseAgent,
     *,
-    app_name: str = "selagent",
+    app_name: str = "agentforge",
     session_service: BaseSessionService | None = None,
     validate_config: bool = True,
     audit_log: AuditLog | None = None,
@@ -106,7 +106,7 @@ class Runner(
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `agent` | `BaseAgent` | Yes | The agent instance to execute. |
-| `app_name` | `str` | No | Application namespace (default: `"selagent"`). |
+| `app_name` | `str` | No | Application namespace (default: `"agentforge"`). |
 | `session_service` | `BaseSessionService` | No | Storage backend (defaults to `InMemorySessionService`). |
 | `validate_config` | `bool` | No | If `True`, validates `spec.config` at startup. |
 | `audit_log` | `AuditLog \| None` | No | Audit storage backend (`PostgresAuditLog`, etc.). |
@@ -146,7 +146,7 @@ def tool(
 
 #### Example
 ```python
-from selagent import tool, ToolContext
+from agentforge import tool, ToolContext
 
 @tool
 def lookup_user(email: str, ctx: ToolContext) -> dict:
@@ -329,7 +329,7 @@ async def create(
     cls,
     db: PostgresDatabase,
     embedder: BaseEmbedder,
-    table_name: str = "selagent_memories",
+    table_name: str = "agentforge_memories",
 ) -> PgVectorMemory
 ```
 

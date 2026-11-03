@@ -1,4 +1,4 @@
-# Example: Simple Agent
+﻿# Example: Simple Agent
 
 This example demonstrates how to build and execute a standalone conversational agent that performs unit conversions using `@tool` and `Agent`.
 
@@ -11,7 +11,7 @@ Save this code as `simple_converter.py`:
 ```python
 """simple_converter.py: Standalone unit conversion agent."""
 import asyncio
-from selagent import Agent, MockLlm, tool
+from agentforge import Agent, MockLlm, tool
 
 # 1. Define tools with proper type hints and Google-style docstrings
 @tool
@@ -101,5 +101,5 @@ Turn 2 Response:
 
 ## 5. Production Recommendations
 
-1. **Use Live Configuration**: Replace `MockLlm` with `load_llm_config()` from `selagent` to connect to Azure OpenAI or Gemini using environment variables.
+1. **Use Live Configuration**: Replace `MockLlm` with `load_llm_config()` from `agentforge` to connect to Azure OpenAI or Gemini using environment variables.
 2. **Handle Exceptions**: Wrap `await agent.run(...)` in a `try...except AgentRunError` block to catch model timeouts or step limit overruns gracefully.

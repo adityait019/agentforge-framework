@@ -1,7 +1,7 @@
-"""Research agents: standalone and parallel domain specialists for data gathering."""
+﻿"""Research agents: standalone and parallel domain specialists for data gathering."""
 from __future__ import annotations
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentIdentity,
     AgentSpec,
@@ -65,7 +65,7 @@ def create_market_research_agent(config: WorkflowConfig | None = None) -> Agent:
         specialization=Specialization(primary=PrimarySpecialization.REQUIREMENT_INTERPRETATION),
         capabilities=Capabilities(
             languages=["Python"],
-            frameworks=["selagent"],
+            frameworks=["agentforge"],
             platforms=["Linux", "Windows"],
         ),
     )
@@ -95,7 +95,7 @@ def create_tech_research_agent(config: WorkflowConfig | None = None) -> Agent:
         specialization=Specialization(primary=PrimarySpecialization.ARCHITECTURE_DESIGN),
         capabilities=Capabilities(
             languages=["Python"],
-            frameworks=["selagent"],
+            frameworks=["agentforge"],
             platforms=["Linux", "Windows"],
         ),
     )

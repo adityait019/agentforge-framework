@@ -1,13 +1,13 @@
-"""Parallel workflow: concurrent execution of Market and Technical research specialists."""
+﻿"""Parallel workflow: concurrent execution of Market and Technical research specialists."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 
-from selagent.agents.base import BaseAgent
-from selagent.agents.context import InvocationContext
-from selagent.agents.workflow import ParallelAgent, _last_user_message, _make_emit_event, _run_child
-from selagent.events import Event, EventKind
-from selagent.models.base import Message
+from agentforge.agents.base import BaseAgent
+from agentforge.agents.context import InvocationContext
+from agentforge.agents.workflow import ParallelAgent, _last_user_message, _make_emit_event, _run_child
+from agentforge.events import Event, EventKind
+from agentforge.models.base import Message
 from examples.hybrid_hitl_workflow.agents.approval import ApprovalAgent
 from examples.hybrid_hitl_workflow.agents.researcher import (
     create_market_research_agent,
@@ -35,7 +35,7 @@ def merge_research_dossiers(outputs: list[str]) -> str:
 
 
 def create_native_parallel_research_agent(config: WorkflowConfig | None = None) -> ParallelAgent:
-    """Instantiate a native selagent ParallelAgent executing market and tech research simultaneously."""
+    """Instantiate a native agentforge ParallelAgent executing market and tech research simultaneously."""
     cfg = config or WorkflowConfig()
     agent_a = create_market_research_agent(cfg)
     agent_b = create_tech_research_agent(cfg)

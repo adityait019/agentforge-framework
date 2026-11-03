@@ -1,13 +1,13 @@
-"""Sequential workflow: Planner -> Research -> Writer -> Reviewer with HITL checkpoints."""
+﻿"""Sequential workflow: Planner -> Research -> Writer -> Reviewer with HITL checkpoints."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 
-from selagent.agents.base import BaseAgent
-from selagent.agents.context import InvocationContext
-from selagent.agents.workflow import SequentialAgent, _last_user_message, _make_emit_event
-from selagent.events import Event, EventKind
-from selagent.models.base import Message
+from agentforge.agents.base import BaseAgent
+from agentforge.agents.context import InvocationContext
+from agentforge.agents.workflow import SequentialAgent, _last_user_message, _make_emit_event
+from agentforge.events import Event, EventKind
+from agentforge.models.base import Message
 from examples.hybrid_hitl_workflow.agents.approval import ApprovalAgent
 from examples.hybrid_hitl_workflow.agents.planner import create_planner_agent
 from examples.hybrid_hitl_workflow.agents.researcher import create_research_agent
@@ -97,7 +97,7 @@ class SequentialHITLPipeline(BaseAgent):
 
 
 def create_native_sequential_pipeline(config: WorkflowConfig | None = None) -> SequentialAgent:
-    """Creates a native selagent SequentialAgent without custom loops for baseline comparison."""
+    """Creates a native agentforge SequentialAgent without custom loops for baseline comparison."""
     cfg = config or WorkflowConfig()
     return SequentialAgent(
         name="NativeSequentialPipeline",

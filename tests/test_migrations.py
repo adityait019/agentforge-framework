@@ -1,11 +1,11 @@
-import asyncio
+﻿import asyncio
 import subprocess
 import sys
 
 import pytest
 
-from selagent import ConfigurationError
-from selagent.storage.postgres.db import load_migrations, vector_literal
+from agentforge import ConfigurationError
+from agentforge.storage.postgres.db import load_migrations, vector_literal
 from tests.backends import PG_DSN, open_postgres
 
 
@@ -18,7 +18,7 @@ async def test_migrations_are_idempotent_and_memory_is_opt_in():
         assert await db.migrate(embedding_dimensions=32) == []
         col = await db.pool.fetchval(
             "SELECT format_type(atttypid, atttypmod) FROM pg_attribute "
-            "WHERE attrelid = 'selagent_memories'::regclass AND attname = 'embedding'")
+            "WHERE attrelid = 'agentforge_memories'::regclass AND attname = 'embedding'")
         assert col == "vector(32)"
     finally:
         await db.close()
@@ -27,7 +27,7 @@ async def test_migrations_are_idempotent_and_memory_is_opt_in():
 async def test_an_edited_migration_is_detected():
     db = await open_postgres()
     try:
-        await db.pool.execute("UPDATE selagent_schema_migrations SET checksum = 'tampered' WHERE version = 1")
+        await db.pool.execute("UPDATE agentforge_schema_migrations SET checksum = 'tampered' WHERE version = 1")
         with pytest.raises(ConfigurationError, match="never edit an applied migration"):
             await db.migrate()
     finally:
@@ -35,11 +35,11 @@ async def test_an_edited_migration_is_detected():
 
 
 async def test_many_processes_migrating_at_once_is_safe():
-    from selagent.storage.postgres import PostgresDatabase
+    from agentforge.storage.postgres import PostgresDatabase
     from tests.backends import _TABLES
 
     db = await open_postgres()
-    await db.pool.execute(f"DROP TABLE IF EXISTS {_TABLES} CASCADE; DROP FUNCTION IF EXISTS selagent_audit_immutable() CASCADE")
+    await db.pool.execute(f"DROP TABLE IF EXISTS {_TABLES} CASCADE; DROP FUNCTION IF EXISTS agentforge_audit_immutable() CASCADE")
     others = [await PostgresDatabase.connect(PG_DSN, max_size=1) for _ in range(5)]
     try:
         results = await asyncio.gather(*(d.migrate(embedding_dimensions=8) for d in [db, *others]))
@@ -64,7 +64,7 @@ def test_vector_literal_is_pgvectors_text_format():
 async def test_the_cli_reports_and_applies():
     db = await open_postgres()
     await db.close()
-    base = [sys.executable, "-m", "selagent.storage.postgres"]
+    base = [sys.executable, "-m", "agentforge.storage.postgres"]
     def run(*args, env=None):
         return subprocess.run([*base, *args], capture_output=True, text=True, timeout=60, env=env)
 

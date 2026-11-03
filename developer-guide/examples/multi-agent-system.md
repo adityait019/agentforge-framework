@@ -1,4 +1,4 @@
-# Example: Multi-Agent System
+﻿# Example: Multi-Agent System
 
 This example demonstrates how to build a multi-agent system where a primary triage orchestrator delegates tasks to specialized sub-agents using `as_tool`.
 
@@ -11,7 +11,7 @@ Save this code as `multi_agent_system.py`:
 ```python
 """multi_agent_system.py: Orchestrator delegating to specialized sub-agents."""
 import asyncio
-from selagent import Agent, MockLlm, as_tool
+from agentforge import Agent, MockLlm, as_tool
 
 # 1. Define Specialist Agent A: Code Reviewer
 reviewer_llm = MockLlm([

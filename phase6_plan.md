@@ -1,9 +1,9 @@
-# Phase 6: FastAPI REST + WebSocket Server — Implementation Plan
+﻿# Phase 6: FastAPI REST + WebSocket Server — Implementation Plan
 
-## Module Structure: `selagent/server/`
+## Module Structure: `agentforge/server/`
 
 ```
-selagent/server/
+agentforge/server/
 ├── __init__.py           # create_app, serve, serve_async, ApiKeyAuth, ServerConfig
 ├── auth.py               # Authenticator ABC, ApiKeyAuth, Principal
 ├── config.py             # ServerConfig dataclass
@@ -102,15 +102,15 @@ Messages are JSON objects with `type` field.
 
 | File | Action |
 |------|--------|
-| `selagent/server/__init__.py` | New – public API |
-| `selagent/server/auth.py` | New – Authenticator, Principal, ApiKeyAuth, DevAuth |
-| `selagent/server/config.py` | New – ServerConfig |
-| `selagent/server/app.py` | New – create_app, serve, serve_async |
-| `selagent/server/deps.py` | New – FastAPI DI helpers |
-| `selagent/server/models.py` | New – request/response schemas |
-| `selagent/server/routes/` | New – all route modules |
-| `selagent/server/ws.py` | New – WebSocket handler |
-| `selagent/__init__.py` | Add server exports |
+| `agentforge/server/__init__.py` | New – public API |
+| `agentforge/server/auth.py` | New – Authenticator, Principal, ApiKeyAuth, DevAuth |
+| `agentforge/server/config.py` | New – ServerConfig |
+| `agentforge/server/app.py` | New – create_app, serve, serve_async |
+| `agentforge/server/deps.py` | New – FastAPI DI helpers |
+| `agentforge/server/models.py` | New – request/response schemas |
+| `agentforge/server/routes/` | New – all route modules |
+| `agentforge/server/ws.py` | New – WebSocket handler |
+| `agentforge/__init__.py` | Add server exports |
 | `pyproject.toml` | Add `server` optional dep group |
 | `examples/dominos_server.py` | New – working example |
 | `tests/test_server.py` | New – HTTP + SSE + WS tests |

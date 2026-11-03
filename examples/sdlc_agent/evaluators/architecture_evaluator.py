@@ -1,11 +1,11 @@
-"""Architecture Evaluator: Quality gate for SDLC-03 Solution Architecture and Mermaid Diagrams."""
+﻿"""Architecture Evaluator: Quality gate for SDLC-03 Solution Architecture and Mermaid Diagrams."""
 from __future__ import annotations
 
 import json
 import re
 from typing import Any
 
-from selagent import Agent
+from agentforge import Agent
 from examples.sdlc_agent.configs.settings import SDLCConfig, get_sdlc_agent_model
 from examples.sdlc_agent.evaluators.crd_evaluator import EvaluationResult
 
@@ -71,7 +71,7 @@ class ArchitectureEvaluator:
         )
 
         try:
-            from selagent.runner import Runner
+            from agentforge.runner import Runner
             runner = Runner(self.agent, validate_config=False)
             res = await runner.run(eval_prompt)
             match = re.search(r"\{.*\}", res.text, re.DOTALL)

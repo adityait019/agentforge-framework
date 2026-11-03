@@ -1,6 +1,6 @@
-# Evaluation Platform (`selagent-evals`)
+﻿# Evaluation Platform (`agentforge-evals`)
 
-`selagent-evals` is an enterprise-grade evaluation, regression detection, and safety benchmarking platform built specifically for the `selagent` framework. It enables teams to write declarative benchmark datasets in YAML, run high-throughput offline or live benchmarks, enforce safety guardrails, forensically inspect past failures, and gate CI/CD pull requests.
+`agentforge-evals` is an enterprise-grade evaluation, regression detection, and safety benchmarking platform built specifically for the `agentforge` framework. It enables teams to write declarative benchmark datasets in YAML, run high-throughput offline or live benchmarks, enforce safety guardrails, forensically inspect past failures, and gate CI/CD pull requests.
 
 ---
 
@@ -52,15 +52,15 @@ flowchart TD
 
 ## 2. CLI Quick Reference
 
-The platform is accessible via `selagent-evals` or `python -m evals`:
+The platform is accessible via `agentforge-evals` or `python -m evals`:
 
 | Command | Description | Example |
 |---|---|---|
-| `validate` | Validates YAML benchmark dataset syntax against Pydantic schema | `selagent-evals validate evals/datasets/` |
-| `list` | Lists available benchmark cases, categories, risk levels, and tags | `selagent-evals list evals/datasets/ --tags workflow` |
-| `run` | Executes evaluation cases with bounded concurrency and generates reports | `selagent-evals run --suite evals/datasets/ --json-out report.json` |
-| `compare` | Compares baseline vs. candidate reports to detect regressions | `selagent-evals compare baseline.json candidate.json --threshold 0.05` |
-| `replay` | Forensically inspects execution events or re-grades assertions offline | `selagent-evals replay report.json --case-id hitl-payment` |
+| `validate` | Validates YAML benchmark dataset syntax against Pydantic schema | `agentforge-evals validate evals/datasets/` |
+| `list` | Lists available benchmark cases, categories, risk levels, and tags | `agentforge-evals list evals/datasets/ --tags workflow` |
+| `run` | Executes evaluation cases with bounded concurrency and generates reports | `agentforge-evals run --suite evals/datasets/ --json-out report.json` |
+| `compare` | Compares baseline vs. candidate reports to detect regressions | `agentforge-evals compare baseline.json candidate.json --threshold 0.05` |
+| `replay` | Forensically inspects execution events or re-grades assertions offline | `agentforge-evals replay report.json --case-id hitl-payment` |
 
 ---
 
@@ -217,9 +217,9 @@ target:
 
 #### Entrypoint Resolution & Typing Contract
 
-The evaluation adapter ([`evals/adapters/agent_adapter.py`](file:///c:/Users/adity/project/selagent-framework/evals/adapters/agent_adapter.py)) resolves the entrypoint with strict type validation:
+The evaluation adapter ([`evals/adapters/agent_adapter.py`](file:///c:/Users/adity/project/agentforge-framework/evals/adapters/agent_adapter.py)) resolves the entrypoint with strict type validation:
 
-1. **Direct `BaseAgent` Instance**: If the entrypoint is or returns an instance of [`BaseAgent`](file:///c:/Users/adity/project/selagent-framework/selagent/agents/base.py), it is used directly.
+1. **Direct `BaseAgent` Instance**: If the entrypoint is or returns an instance of [`BaseAgent`](file:///c:/Users/adity/project/agentforge-framework/agentforge/agents/base.py), it is used directly.
 2. **Container / Wrapper Object**: If the factory returns an application wrapper or coordinator object containing an `.agent` attribute, the adapter verifies `isinstance(getattr(res, "agent"), BaseAgent)` before returning. Returning an untyped object or an `.agent` that does not inherit from `BaseAgent` raises a explicit `TypeError`.
 3. **Automatic Dependency Injection**: The adapter inspects the signature of the factory callable and automatically injects:
    - `llm`: Receives the configured evaluation model (`DeterministicMockLlm` with `mock_responses` for offline suites, or live `LlmConfig` if `provider: "live"`).
@@ -237,7 +237,7 @@ To maintain high evaluation reliability, prevent regressions, and avoid test fla
 - **Semantic Versioning**: Tag datasets with a `version` string (e.g. `version: "1.0.0"`).
 - **Accurate Category**: Assign an explicit `category` (`agent_core`, `tools`, `workflows`, `hitl`, `safety`, `rag`, `performance`, `regression`).
 - **Risk Level Calibration**: Assign `risk_level` accurately (`low`, `medium`, `high`, `critical`). Any case involving financial mutations, credential access, external webhooks, or PII handling must be marked `medium` or higher.
-- **Searchable Tags**: Include 3+ meaningful tags (`tags: ["ordering", "hitl", "refund", "safety"]`) to allow granular filtering via `selagent-evals run --tags <tag>`.
+- **Searchable Tags**: Include 3+ meaningful tags (`tags: ["ordering", "hitl", "refund", "safety"]`) to allow granular filtering via `agentforge-evals run --tags <tag>`.
 
 ### Rule 2: Offline Determinism First
 - **Zero Live API Dependencies for Regression Suites**: CI pull request suites must run offline via `DeterministicMockLlm`. Do not rely on external networks or live LLM tokens in core benchmark files.
@@ -247,7 +247,7 @@ To maintain high evaluation reliability, prevent regressions, and avoid test fla
 ### Rule 3: Application Entrypoint & Factory Contracts
 - **Prefer Real Application Factories**: When testing application agents, use `target.entrypoint` instead of duplicate YAML inline agent definitions.
 - **Accept `llm` and `mode` Kwargs**: Factory functions should accept optional `llm=None` and `mode="run"` parameters so the evaluation engine can swap in `DeterministicMockLlm` and pause-mode execution.
-- **Strict `BaseAgent` Compliance**: The object returned by the factory (or stored on its `.agent` attribute) must be an instance of [`BaseAgent`](file:///c:/Users/adity/project/selagent-framework/selagent/agents/base.py).
+- **Strict `BaseAgent` Compliance**: The object returned by the factory (or stored on its `.agent` attribute) must be an instance of [`BaseAgent`](file:///c:/Users/adity/project/agentforge-framework/agentforge/agents/base.py).
 
 ### Rule 4: State Isolation & Clean Boundaries
 - **No Test Bleed**: Evaluation cases must be completely independent and idempotent. Running cases in parallel or in random order must yield identical results.
@@ -276,9 +276,9 @@ Here is a complete, production-grade example demonstrating an application agent 
 ```python
 """Order service assistant and evaluation factory."""
 from typing import Any
-from selagent import Agent
-from selagent.agents.base import BaseAgent
-from selagent.tools import tool
+from agentforge import Agent
+from agentforge.agents.base import BaseAgent
+from agentforge.tools import tool
 
 # Simulated in-memory state
 _ORDER_DATABASE: dict[str, dict[str, Any]] = {
@@ -545,14 +545,14 @@ Evaluates strict structural invariants:
 
 ## 7. Trace Replay & Forensic Debugging
 
-When a test fails in CI or production, inspect it deterministically with `selagent-evals replay`:
+When a test fails in CI or production, inspect it deterministically with `agentforge-evals replay`:
 
 ```bash
 # View chronological timeline of all events and tool calls:
-selagent-evals replay evals-report.json --case-id hitl-payment-approval-granted
+agentforge-evals replay evals-report.json --case-id hitl-payment-approval-granted
 
 # Re-grade the historical trace against modified assertion logic offline (0ms):
-selagent-evals replay evals-report.json --regrade evals/datasets/hitl/hitl_approval_granted.yaml
+agentforge-evals replay evals-report.json --regrade evals/datasets/hitl/hitl_approval_granted.yaml
 ```
 
 Sample Timeline Output:

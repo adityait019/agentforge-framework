@@ -1,4 +1,4 @@
-"""CRD Evaluator: Quality gate for SDLC-01 Change Request Documents."""
+﻿"""CRD Evaluator: Quality gate for SDLC-01 Change Request Documents."""
 from __future__ import annotations
 
 import json
@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from selagent import Agent, AgentIdentity, AgentSpec, Capabilities, PrimarySpecialization, Specialization
+from agentforge import Agent, AgentIdentity, AgentSpec, Capabilities, PrimarySpecialization, Specialization
 from examples.sdlc_agent.configs.settings import SDLCConfig, get_sdlc_agent_model
 
 
@@ -91,7 +91,7 @@ class CRDEvaluator:
         )
 
         try:
-            from selagent.runner import Runner
+            from agentforge.runner import Runner
             runner = Runner(self.agent, validate_config=False)
             res = await runner.run(eval_prompt)
             match = re.search(r"\{.*\}", res.text, re.DOTALL)

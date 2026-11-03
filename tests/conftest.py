@@ -1,4 +1,4 @@
-import pytest
+﻿import pytest
 
 from tests.backends import close_redis, open_postgres, open_redis
 
@@ -21,8 +21,8 @@ async def pg_db_memory():
 @pytest.fixture(params=["memory", "redis", "postgres"])
 async def sessions(request):
     """The same tests run against every session store."""
-    from selagent.sessions import InMemorySessionService
-    from selagent.storage.postgres import PostgresSessionService
+    from agentforge.sessions import InMemorySessionService
+    from agentforge.storage.postgres import PostgresSessionService
 
     if request.param == "memory":
         yield InMemorySessionService()
@@ -39,7 +39,7 @@ async def sessions(request):
 @pytest.fixture(params=["redis", "postgres"])
 async def persistent_sessions(request):
     """Only the stores that can detect another writer and survive a restart."""
-    from selagent.storage.postgres import PostgresSessionService
+    from agentforge.storage.postgres import PostgresSessionService
 
     if request.param == "redis":
         svc = await open_redis()

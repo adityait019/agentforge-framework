@@ -1,9 +1,9 @@
-import json
+﻿import json
 
 import pytest
 from pydantic import ValidationError
 
-from selagent.spec import (
+from agentforge.spec import (
     AgentIdentity,
     AgentSpec,
     Backend,
@@ -24,7 +24,7 @@ from selagent.spec import (
     Task,
     TaskConfig,
 )
-from selagent.spec import schema as schema_mod
+from agentforge.spec import schema as schema_mod
 
 IDENTITY = dict(
     agent_id="org.bfsi_cto_kolkata.testing.code_reviewer.v2",
@@ -262,7 +262,7 @@ def test_minimal_card_accepts_original_capitalised_key_and_old_class_name():
 
 
 def test_spec_to_minimal_card_requires_capabilities():
-    from selagent import ConfigurationError
+    from agentforge import ConfigurationError
 
     spec = AgentSpec(identity=identity(), specialization=Specialization(primary="code_review"))
     with pytest.raises(ConfigurationError, match="capabilities"):

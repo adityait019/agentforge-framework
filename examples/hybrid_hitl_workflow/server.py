@@ -1,4 +1,4 @@
-"""FastAPI Backend Server providing REST endpoints for the Hybrid HITL Multi-Agent Workflow."""
+﻿"""FastAPI Backend Server providing REST endpoints for the Hybrid HITL Multi-Agent Workflow."""
 from __future__ import annotations
 
 import asyncio
@@ -13,9 +13,9 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from selagent import EventKind, Runner
-from selagent.hitl import ApprovalBroker, ApprovalDecision
-from selagent.sessions import InMemorySessionService
+from agentforge import EventKind, Runner
+from agentforge.hitl import ApprovalBroker, ApprovalDecision
+from agentforge.sessions import InMemorySessionService
 from examples.hybrid_hitl_workflow.agents.approval import ApprovalAction, ApprovalAgent
 from examples.hybrid_hitl_workflow.configs.settings import HITLMode, WorkflowConfig
 from examples.hybrid_hitl_workflow.workflows.hybrid_orchestrator import (
@@ -105,7 +105,7 @@ class ExecutionManager:
 execution_manager = ExecutionManager()
 
 app = FastAPI(
-    title="SelAgent Hybrid HITL Multi-Agent API",
+    title="agentforge Hybrid HITL Multi-Agent API",
     description="Enterprise REST endpoints for the Hybrid Human-In-The-Loop Multi-Agent Workflow.",
     version="1.0.0",
 )
@@ -260,7 +260,7 @@ async def get_session_events(session_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="Session not found")
 
     session = await state.session_service.get_session(
-        app_name="selagent", user_id=state.user_id, session_id=session_id
+        app_name="agentforge", user_id=state.user_id, session_id=session_id
     )
     events_data = []
     if session:
@@ -307,7 +307,7 @@ if __name__ == "__main__":
     setup_gradio_ui()
     import uvicorn
     print("\n" + "=" * 76)
-    print("  [*] Starting SelAgent Multi-Agent FastAPI Server & Gradio Studio")
+    print("  [*] Starting agentforge Multi-Agent FastAPI Server & Gradio Studio")
     print("  [*] REST API & Swagger Docs : http://localhost:8000/docs")
     print("  [*] Interactive Gradio UI   : http://localhost:8000/")
     print("=" * 76 + "\n")

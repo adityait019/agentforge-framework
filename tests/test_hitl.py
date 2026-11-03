@@ -1,8 +1,8 @@
-import asyncio
+﻿import asyncio
 
 import pytest
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentRunError,
     ApprovalBroker,
@@ -20,8 +20,8 @@ from selagent import (
     tool_call,
     tool_calls,
 )
-from selagent.hitl import DEFER, find_pending, pause_for_human
-from selagent.sessions import InMemorySessionService
+from agentforge.hitl import DEFER, find_pending, pause_for_human
+from agentforge.sessions import InMemorySessionService
 
 
 def make(replies, tools=(), **kw):
@@ -464,7 +464,7 @@ async def test_resume_validation():
     with pytest.raises(PendingRequestsError, match="not waiting"):
         await agent.resume({rid: True}, session_id=sid)  # nothing left to resume
 
-    from selagent import SessionError
+    from agentforge import SessionError
     with pytest.raises(SessionError):
         await agent.resume({rid: True}, session_id="missing")
 
@@ -489,7 +489,7 @@ async def test_a_cut_off_call_is_reported_not_silently_executed():
     by_order = {p.data["arguments"]["order_id"]: p for p in paused.pending}
 
     session = await agent._default_runner().session_service.get_session(
-        app_name="selagent", user_id="default", session_id=paused.session_id)
+        app_name="agentforge", user_id="default", session_id=paused.session_id)
     lost = by_order["B"].id
     session.events = [
         e for e in session.events
@@ -511,7 +511,7 @@ async def test_a_turn_cut_off_with_nothing_pending_is_closed_honestly_not_re_run
                       [refund_tool(log)], approval_handler=pause_for_human)
     paused = await agent.run("go")
     session = await agent._default_runner().session_service.get_session(
-        app_name="selagent", user_id="default", session_id=paused.session_id)
+        app_name="agentforge", user_id="default", session_id=paused.session_id)
     session.events = [e for e in session.events
                       if e.kind not in (EventKind.APPROVAL_REQUEST, EventKind.INTERRUPT)]
     assert find_pending(session.events) == []
@@ -582,7 +582,7 @@ def test_defer_sentinel_is_a_singleton_with_a_readable_repr():
 
 
 def test_old_task_attribute_still_works_on_approval_requests():
-    from selagent.hitl import ApprovalRequest
+    from agentforge.hitl import ApprovalRequest
 
     req = ApprovalRequest(tool="x", description="d", arguments={}, agent="a", user_id="u",
                           session_id="s", tool_call_id="c")

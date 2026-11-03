@@ -1,4 +1,4 @@
-"""Enterprise Hybrid Human-In-The-Loop Multi-Agent Workflow CLI.
+﻿"""Enterprise Hybrid Human-In-The-Loop Multi-Agent Workflow CLI.
 
 Demonstrates:
   1. Router Workflow        : Intelligent triage between casual chat and complex workflows
@@ -23,8 +23,8 @@ import argparse
 import asyncio
 
 
-from selagent import EventKind, Runner
-from selagent.sessions import InMemorySessionService
+from agentforge import EventKind, Runner
+from agentforge.sessions import InMemorySessionService
 from examples.hybrid_hitl_workflow.agents.approval import ApprovalAgent
 from examples.hybrid_hitl_workflow.configs.settings import HITLMode, WorkflowConfig
 from examples.hybrid_hitl_workflow.workflows.hybrid_orchestrator import (
@@ -71,7 +71,7 @@ async def run_scenario(
     print("-" * 76)
 
     # Inspect audit metrics from parent session
-    session = await svc.get_session(app_name="selagent", user_id=user_id, session_id=result.session_id)
+    session = await svc.get_session(app_name="agentforge", user_id=user_id, session_id=result.session_id)
     if session:
         sub_calls = [e for e in session.events if e.kind == EventKind.SUB_AGENT_CALL]
         sub_results = [e for e in session.events if e.kind == EventKind.SUB_AGENT_RESULT]
@@ -83,7 +83,7 @@ async def run_automated_showcase(config: WorkflowConfig) -> None:
     """Run an end-to-end automated showcase of all workflow patterns."""
     config.hitl_mode = HITLMode.SCRIPTED
 
-    print_banner("SELAGENT ENTERPRISE HYBRID HITL MULTI-AGENT WORKFLOW DEMO")
+    print_banner("agentforge ENTERPRISE HYBRID HITL MULTI-AGENT WORKFLOW DEMO")
     print("This automated showcase executes each core workflow primitive in sequence:\n"
           "  1. Router Workflow (Small Talk vs Task Triage)\n"
           "  2. Parallel Workflow (Concurrent Research Fan-out & Synthesis)\n"
@@ -210,7 +210,7 @@ def main() -> None:
     parser.add_argument(
         "--provider",
         default="framework",
-        help="LLM provider: 'framework' (default, uses selagent model configuration), 'mock' (offline), 'azure', etc.",
+        help="LLM provider: 'framework' (default, uses agentforge model configuration), 'mock' (offline), 'azure', etc.",
     )
     parser.add_argument(
         "--model",

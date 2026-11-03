@@ -1,9 +1,9 @@
-# selagent
+﻿# agentforge
 
-Small, async-first agent framework for Python 3.12+. **Status: Core runtime (Phases 1-7) + HITL + skills + sub-agents & workflows + FastAPI server + Enterprise Evaluation Platform (`selagent-evals`)** (core ReAct loop, tools, SEL metadata, tasks, approval broker, skills, persistence & pgvector memory, multi-agent orchestration, REST/SSE/WebSocket server, declarative evaluation suites, hard safety overrides, forensic trace replay).
+Small, async-first agent framework for Python 3.12+. **Status: Core runtime (Phases 1-7) + HITL + skills + sub-agents & workflows + FastAPI server + Enterprise Evaluation Platform (`agentforge-evals`)** (core ReAct loop, tools, SEL metadata, tasks, approval broker, skills, persistence & pgvector memory, multi-agent orchestration, REST/SSE/WebSocket server, declarative evaluation suites, hard safety overrides, forensic trace replay).
 
 ```python
-from selagent import Agent, LlmConfig, tool
+from agentforge import Agent, LlmConfig, tool
 
 @tool
 def get_order_status(order_id: str) -> dict:
@@ -30,8 +30,8 @@ async for event in root_agent.run_stream("..."): ...       # live events
 ## SEL metadata (Phase 3)
 
 ```python
-from selagent import Agent, AgentIdentity, AgentSpec, Capabilities, Specialization
-from selagent.spec import Config
+from agentforge import Agent, AgentIdentity, AgentSpec, Capabilities, Specialization
+from agentforge.spec import Config
 
 spec = AgentSpec(
     identity=AgentIdentity(agent_id="org.acme.testing.code_reviewer.v2", name="Code Reviewer Agent",
@@ -54,14 +54,14 @@ agent.write_agent_card("agent_card.json")   # or agent.agent_card(minimal=True) 
 - JSON key names match the original `sel_schema.py`, so existing cards load. Changes: optional fields are
   truly optional, values are validated (agent_id, semver, DD-MM-YYYY dates, enums, URLs, ports, env-var
   names), unknown keys are rejected, `license` may be short ("MIT"), `MinimalAgentMetaCard.specialization`
-  accepts the old capitalised key. Rules I had to decide are marked in `selagent/spec/schema.py`.
+  accepts the old capitalised key. Rules I had to decide are marked in `agentforge/spec/schema.py`.
 
 ## Tasks (Phase 4)
 
 A task is a tool with SEL metadata and three optional behaviours. Pass `@task` functions in `tools=[...]`.
 
 ```python
-from selagent import Agent, ApprovalBroker, task
+from agentforge import Agent, ApprovalBroker, task
 
 @task(idempotent=True, retries=3, retry_delay_sec=0.5)         # safe to retry; exponential backoff
 async def lookup(customer_id: str) -> dict: ...
@@ -103,7 +103,7 @@ Things to know:
 Four ways to involve a person. They compose, and all of them leave an audit trail of events in the session.
 
 ```python
-from selagent import Agent, tool, pause_for_human, console_approval, console_input
+from agentforge import Agent, tool, pause_for_human, console_approval, console_input
 
 @tool(requires_human_approval=True)                 # 1. any tool can be gated, not only @task
 def issue_refund(order_id: str, amount: float) -> str: ...
@@ -189,16 +189,16 @@ Things to know:
 ## Persistence, audit and memory (Phase 5)
 
 ```bash
-pip install "selagent[postgres]"          # asyncpg  (works on Windows; psycopg's async mode does not)
-pip install "selagent[redis]"             # redis-py
+pip install "agentforge[postgres]"          # asyncpg  (works on Windows; psycopg's async mode does not)
+pip install "agentforge[redis]"             # redis-py
 docker compose up -d                      # Postgres + pgvector, Redis (see docker-compose.yml)
 ```
 ```python
-from selagent import Agent, Runner, TaskManager, EmbeddingConfig
-from selagent.storage.postgres import (PostgresDatabase, PostgresSessionService, PostgresAuditLog,
+from agentforge import Agent, Runner, TaskManager, EmbeddingConfig
+from agentforge.storage.postgres import (PostgresDatabase, PostgresSessionService, PostgresAuditLog,
                                        PostgresJobStore, PgVectorMemory)
 
-db = await PostgresDatabase.connect("postgresql://selagent:selagent@localhost:5432/selagent")
+db = await PostgresDatabase.connect("postgresql://agentforge:agentforge@localhost:5432/agentforge")
 embedder = EmbeddingConfig(provider="ollama", model="nomic-embed-text").build()   # see "Embedding models"
 memory = await PgVectorMemory.create(db, embedder)        # runs migrations, checks the model matches
 
@@ -214,7 +214,7 @@ runner = Runner(agent, session_service=PostgresSessionService(db), audit_log=Pos
 | `PostgresAuditLog` | Append-only record of decisions (see below). |
 | `PostgresJobStore` | Background-job records that outlive the process. |
 | `PgVectorMemory` | Long-term memory per user, searched by meaning. |
-| `python -m selagent.storage.postgres migrate --dsn ... --dimensions 768` | Apply migrations from the command line (`db.migrate()` does the same in code). |
+| `python -m agentforge.storage.postgres migrate --dsn ... --dimensions 768` | Apply migrations from the command line (`db.migrate()` does the same in code). |
 
 **What survives a restart.** Sessions, approvals and questions that were *paused* (`pause_for_human`), finished jobs and
 their results, memories, and the audit trail. A new process with the same stores picks up the conversation
@@ -267,7 +267,7 @@ You do not need Azure for this. One interface, several providers:
 |---|---|---|---|
 | `ollama` | locally | `ollama pull nomic-embed-text` (Ollama 0.3+) | `EmbeddingConfig(provider="ollama", model="nomic-embed-text", query_prefix="search_query: ", document_prefix="search_document: ")` |
 | `sentence-transformers` (`huggingface`) | locally | `pip install sentence-transformers`; downloads the model on first use | `EmbeddingConfig(provider="sentence-transformers", model="BAAI/bge-small-en-v1.5")` |
-| `litellm` | cloud | `pip install "selagent[litellm]"`, key in an env var | `EmbeddingConfig(provider="litellm", model="openai/text-embedding-3-small", api_key_env="OPENAI_API_KEY")`; also Cohere, Voyage, Bedrock, Vertex, Mistral, Azure |
+| `litellm` | cloud | `pip install "agentforge[litellm]"`, key in an env var | `EmbeddingConfig(provider="litellm", model="openai/text-embedding-3-small", api_key_env="OPENAI_API_KEY")`; also Cohere, Voyage, Bedrock, Vertex, Mistral, Azure |
 | `hash` | offline | none | word-overlap only, **not semantic**: for tests and demos |
 
 Some models want prefixes (nomic: `search_query:` / `search_document:`; e5: `query:` / `passage:`): set `query_prefix` and
@@ -281,11 +281,11 @@ APIs in the test environment); `docker-compose.yml` is syntax-checked only.
 ### Running the service tests
 
 ```bash
-export SELAGENT_TEST_POSTGRES_DSN=postgresql://selagent:selagent@localhost:5432/selagent_test
-export SELAGENT_TEST_REDIS_URL=redis://localhost:6379/0
+export agentforge_TEST_POSTGRES_DSN=postgresql://agentforge:agentforge@localhost:5432/agentforge_test
+export agentforge_TEST_REDIS_URL=redis://localhost:6379/0
 pytest                      # without these variables the service tests are skipped, not failed
 ```
-The Postgres tests **drop `selagent_*` tables**, so they refuse to run unless the database name contains `test`.
+The Postgres tests **drop `agentforge_*` tables**, so they refuse to run unless the database name contains `test`.
 
 ## Sub-agents and workflow agents (Phase 7)
 
@@ -300,7 +300,7 @@ There are two primary patterns:
 Wrap any agent as a callable tool for an orchestrator LLM:
 
 ```python
-from selagent import Agent, as_tool
+from agentforge import Agent, as_tool
 
 specialist = Agent(model=..., name="analyst", instruction="Perform deep domain analysis.")
 analyst_tool = as_tool(specialist, description="Delegate to the domain expert for deep data analysis.")
@@ -318,7 +318,7 @@ orchestrator = Agent(
 All workflow agents extend `BaseAgent`, override `run_async()`, and require zero LLM overhead for routing (except `RouterAgent` which uses a lightweight LLM decision).
 
 ```python
-from selagent.agents.workflow import SequentialAgent, ParallelAgent, LoopAgent, RouterAgent
+from agentforge.agents.workflow import SequentialAgent, ParallelAgent, LoopAgent, RouterAgent
 
 # Pipeline: Step N output becomes Step N+1 input
 pipeline = SequentialAgent(
@@ -377,10 +377,10 @@ python examples/workflow_demo.py
 ## The server (Phase 6)
 
 ```bash
-pip install "selagent[server]"            # fastapi + uvicorn + websockets
+pip install "agentforge[server]"            # fastapi + uvicorn + websockets
 ```
 ```python
-from selagent.server import create_app, serve, ApiKeyAuth, ServerConfig
+from agentforge.server import create_app, serve, ApiKeyAuth, ServerConfig
 
 app = create_app(runner, auth=ApiKeyAuth.from_env(), config=ServerConfig(rate_limit_per_minute=60),
                  closers=[db.close])      # `auth` is REQUIRED: there is no open-by-default mode
@@ -441,22 +441,22 @@ is still there. `/memory`, `/forget`, `/audit` and `/sessions` show what is stor
 The spec declares the four Azure variables, so a missing one produces one clear message instead of a `KeyError`.
 You play customer, manager and the person Eva questions; in a real system those are different people.
 
-## Evaluation Platform (`selagent-evals`)
+## Evaluation Platform (`agentforge-evals`)
 
-`selagent-evals` is an enterprise evaluation and safety benchmarking platform built into the framework. It executes declarative YAML test suites, grades outputs across structural and semantic rubrics, enforces hard safety overrides on credential/PII leaks, detects regressions via delta analysis, and provides forensic trace replaying.
+`agentforge-evals` is an enterprise evaluation and safety benchmarking platform built into the framework. It executes declarative YAML test suites, grades outputs across structural and semantic rubrics, enforces hard safety overrides on credential/PII leaks, detects regressions via delta analysis, and provides forensic trace replaying.
 
 ```bash
 # 1. Validate YAML benchmark suites:
-selagent-evals validate evals/datasets/
+agentforge-evals validate evals/datasets/
 
 # 2. Run evaluation benchmarks (runs offline in milliseconds):
-selagent-evals run --suite evals/datasets/ --json-out report.json --junit-out junit.xml --md-out summary.md
+agentforge-evals run --suite evals/datasets/ --json-out report.json --junit-out junit.xml --md-out summary.md
 
 # 3. Detect performance and safety regressions against a baseline:
-selagent-evals compare baseline.json report.json --threshold 0.05
+agentforge-evals compare baseline.json report.json --threshold 0.05
 
 # 4. Forensically replay event timeline or re-grade assertions offline:
-selagent-evals replay report.json --case-id hitl-payment-approval-granted
+agentforge-evals replay report.json --case-id hitl-payment-approval-granted
 ```
 
 ### Key Capabilities
@@ -471,10 +471,10 @@ See the comprehensive [Developer Guide: Evaluation Platform](developer-guide/eva
 
 ## Observability: Structured Logging & Distributed Tracing
 
-`selagent` comes out-of-the-box with production-grade structured logging and OpenTelemetry-aligned distributed tracing requiring **zero mandatory external dependencies**.
+`agentforge` comes out-of-the-box with production-grade structured logging and OpenTelemetry-aligned distributed tracing requiring **zero mandatory external dependencies**.
 
 ```python
-from selagent import configure_logging, log_context, tracer, trace, SpanKind
+from agentforge import configure_logging, log_context, tracer, trace, SpanKind
 
 # 1. One-line logging setup (colored console or structured JSON for ELK/Datadog)
 configure_logging(level="INFO", fmt="console")
@@ -498,8 +498,8 @@ See the [Developer Guide: Debugging, Logging & Distributed Tracing](developer-gu
 ```bash
 python3.12 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest && ruff check . && mypy selagent
-selagent-evals run --suite evals/datasets/
+pytest && ruff check . && mypy agentforge
+agentforge-evals run --suite evals/datasets/
 python examples/quickstart.py      # works offline with the built-in MockLlm
 ```
 
@@ -526,7 +526,7 @@ python examples/quickstart.py      # works offline with the built-in MockLlm
 | `ServerConfig` | Tunable runtime configuration for concurrency, rate limits, timeouts, and CORS. |
 | `EvaluationEngine` | Concurrency-controlled evaluation runner for declarative YAML benchmark suites. |
 | `TraceRecorder` | Non-intrusive runtime event recorder capturing execution traces, tool calls, latencies, and tokens. |
-| `TraceReplayer` | Forensic event timeline visualizer and offline assertion re-grading engine (`selagent-evals replay`). |
+| `TraceReplayer` | Forensic event timeline visualizer and offline assertion re-grading engine (`agentforge-evals replay`). |
 | `SafetyGrader` | Hard-safety grader checking secret leakage, PII exposure, approval bypasses, and prompt injection defense. |
 | `configure_logging` | One-line structured JSON and contextual console logging setup with secret redaction. |
 | `log_context` | Context manager managing asynchronous correlation tags (`session_id`, `user_id`, `trace_id`, `span_id`). |
@@ -541,4 +541,4 @@ python examples/quickstart.py      # works offline with the built-in MockLlm
 - Model failures and `max_steps` overruns end the run with an `error` event; `run()` raises `AgentRunError`.
 - `run()` without `session_id` starts a new conversation; reuse `result.session_id` to continue.
 - One in-flight run per session.
-- Hard safety failures in `selagent-evals` immediately force a test case verdict to `FAIL` with a `0.0` score.
+- Hard safety failures in `agentforge-evals` immediately force a test case verdict to `FAIL` with a `0.0` score.

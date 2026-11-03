@@ -1,4 +1,4 @@
-"""Stage 2: User Story & Requirements Engineering Agent (SDLC-02).
+﻿"""Stage 2: User Story & Requirements Engineering Agent (SDLC-02).
 
 Consumes approved CRD and RAG domain policies to author INVEST-compliant user stories
 and Given-When-Then BDD acceptance criteria.
@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentIdentity,
     AgentSpec,
@@ -67,7 +67,7 @@ def create_user_story_agent(
         specialization=Specialization(primary=PrimarySpecialization.USER_STORY_GENERATION),
         capabilities=Capabilities(
             languages=["Python", "Markdown", "Gherkin"],
-            frameworks=["selagent"],
+            frameworks=["agentforge"],
             platforms=["Linux", "Windows"],
         ),
     )

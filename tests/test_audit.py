@@ -1,9 +1,9 @@
-import json
+﻿import json
 from datetime import UTC, datetime
 
 import pytest
 
-from selagent import (
+from agentforge import (
     Agent,
     ApprovalDecision,
     EventKind,
@@ -14,11 +14,11 @@ from selagent import (
     tool,
     tool_call,
 )
-from selagent.audit import REDACTED, summarize
-from selagent.events import Event
-from selagent.hitl import pause_for_human
-from selagent.models import Message
-from selagent.storage.postgres import PostgresAuditLog
+from agentforge.audit import REDACTED, summarize
+from agentforge.events import Event
+from agentforge.hitl import pause_for_human
+from agentforge.models import Message
+from agentforge.storage.postgres import PostgresAuditLog
 from tests.backends import open_postgres
 
 
@@ -56,7 +56,7 @@ def test_redact_does_not_mutate_its_input():
 
 
 def test_summaries_keep_decisions_but_not_content():
-    from selagent.models import ToolCall
+    from agentforge.models import ToolCall
 
     chat = Event(author="user", kind=EventKind.MESSAGE, message=Message.user("my card is 4111 1111 1111 1111"))
     assert summarize(chat) == {"role": "user", "chars": 30}
@@ -149,7 +149,7 @@ async def test_audit_failure_stops_the_run_by_default_or_is_logged_if_asked(capl
         await Runner(make_agent(["x"]), audit_log=Broken()).run("hi")
     result = await Runner(make_agent(["x"]), audit_log=Broken(), audit_failure="log").run("hi")
     assert result.text == "x" and "audit log write failed" in caplog.text
-    from selagent import ConfigurationError
+    from agentforge import ConfigurationError
     with pytest.raises(ConfigurationError):
         Runner(make_agent([]), audit_failure="ignore")
 
@@ -163,8 +163,8 @@ async def test_postgres_rejects_changes_to_audit_rows():
     try:
         log = PostgresAuditLog(db)
         await Runner(make_agent(["x"]), audit_log=log).run("hi", session_id="s1")
-        for sql in ("UPDATE selagent_audit_log SET kind = 'forged'", "DELETE FROM selagent_audit_log",
-                    "TRUNCATE selagent_audit_log"):
+        for sql in ("UPDATE agentforge_audit_log SET kind = 'forged'", "DELETE FROM agentforge_audit_log",
+                    "TRUNCATE agentforge_audit_log"):
             with pytest.raises(asyncpg.PostgresError, match="append-only"):
                 await db.pool.execute(sql)
         assert len(await log.query()) == 2  # untouched

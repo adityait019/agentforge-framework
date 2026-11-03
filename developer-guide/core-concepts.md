@@ -1,12 +1,12 @@
-# Core Concepts
+﻿# Core Concepts
 
-Understanding the core abstractions of `selagent-framework` allows you to design scalable, testable, and robust AI applications.
+Understanding the core abstractions of `agentforge-framework` allows you to design scalable, testable, and robust AI applications.
 
 ---
 
 ## 1. Mental Model: Agents, Runners, and Sessions
 
-In `selagent`, responsibilities are strictly separated between **what the agent thinks** (`Agent`), **how conversations are driven and audited** (`Runner`), and **what happened over time** (`Session`).
+In `agentforge`, responsibilities are strictly separated between **what the agent thinks** (`Agent`), **how conversations are driven and audited** (`Runner`), and **what happened over time** (`Session`).
 
 ```mermaid
 graph LR
@@ -28,7 +28,7 @@ graph LR
 
 ## 2. Event Sourcing Architecture
 
-Unlike frameworks that store conversations as raw lists of OpenAI-style messages, `selagent` treats every turn as an append-only stream of typed **`Event`** objects:
+Unlike frameworks that store conversations as raw lists of OpenAI-style messages, `agentforge` treats every turn as an append-only stream of typed **`Event`** objects:
 
 | EventKind | Description | What It Contains |
 |---|---|---|
@@ -52,7 +52,7 @@ Unlike frameworks that store conversations as raw lists of OpenAI-style messages
 
 ## 3. Tools vs. Tasks
 
-`selagent` differentiates between lightweight utility functions and enterprise-grade tasks:
+`agentforge` differentiates between lightweight utility functions and enterprise-grade tasks:
 
 ```mermaid
 classDiagram
@@ -85,7 +85,7 @@ classDiagram
 
 ## 4. Human-in-the-Loop (HITL)
 
-Human oversight is a first-class citizen in `selagent`. There are four primary HITL patterns:
+Human oversight is a first-class citizen in `agentforge`. There are four primary HITL patterns:
 
 ```mermaid
 flowchart TD
@@ -115,7 +115,7 @@ flowchart TD
 
 Hardcoding business rules and standard operating procedures directly into system prompts wastes context window tokens and degrades reasoning.
 
-`selagent` introduces **Skills**: directories containing a `SKILL.md` instruction file and optional reference files.
+`agentforge` introduces **Skills**: directories containing a `SKILL.md` instruction file and optional reference files.
 - The system prompt receives **only** the skill's name and description (a few dozen tokens).
 - The model autonomously calls `load_skill("refund-policy")` only when relevant.
 - Every skill load emits a `SKILL_LOADED` event with the folder's SHA-256 digest, providing an immutable audit trail of which policy version guided an action.

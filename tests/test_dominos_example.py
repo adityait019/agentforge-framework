@@ -1,11 +1,11 @@
-"""Drives examples/dominos_assistant.py exactly as the CLI does: scripted model, scripted keyboard."""
+﻿"""Drives examples/dominos_assistant.py exactly as the CLI does: scripted model, scripted keyboard."""
 import importlib.util
 import json
 from pathlib import Path
 
 import pytest
 
-from selagent import MockLlm, load_spec, tool_call
+from agentforge import MockLlm, load_spec, tool_call
 
 EXAMPLE = Path(__file__).resolve().parent.parent / "examples" / "dominos_assistant.py"
 USER, SESSION = "customer-1", "s1"
@@ -376,7 +376,7 @@ async def test_skills_command_and_card(dom, monkeypatch, capsys, tmp_path):
 
 
 def test_the_example_skills_are_valid_and_agree_with_the_code(dom):
-    from selagent import load_skills
+    from agentforge import load_skills
 
     skills = load_skills(dom.SKILLS_DIR)
     assert skills.names == ["refund-policy", "reply-style"]

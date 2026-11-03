@@ -1,4 +1,4 @@
-"""RAG Client for SEL SDLC RAG Agent Runtime API.
+﻿"""RAG Client for SEL SDLC RAG Agent Runtime API.
 
 Complies with API_REFERENCE.md contracts:
 - GET /health
@@ -18,7 +18,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
-logger = logging.getLogger("selagent.sdlc.rag_client")
+logger = logging.getLogger("agentforge.sdlc.rag_client")
 
 # Curated knowledge repository for the digital_withdrawal profile
 MOCK_APPLICATION_CONTEXT = {

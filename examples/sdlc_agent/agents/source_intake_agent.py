@@ -1,4 +1,4 @@
-"""Stage 1: Source Intake Agent (SDLC-01).
+﻿"""Stage 1: Source Intake Agent (SDLC-01).
 
 Consumes raw input (MoM, Jira notes, or autonomous prompt) and RAG baseline evidence,
 producing a formal Change Request Document (CRD).
@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentIdentity,
     AgentSpec,
@@ -66,7 +66,7 @@ def create_source_intake_agent(
         specialization=Specialization(primary=PrimarySpecialization.REQUIREMENT_INTERPRETATION),
         capabilities=Capabilities(
             languages=["Python", "Markdown"],
-            frameworks=["selagent"],
+            frameworks=["agentforge"],
             platforms=["Linux", "Windows"],
         ),
     )

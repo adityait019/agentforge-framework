@@ -1,4 +1,4 @@
-"""JUnit XML reporter for CI/CD pipeline integration (GitHub Actions, GitLab, Jenkins)."""
+﻿"""JUnit XML reporter for CI/CD pipeline integration (GitHub Actions, GitLab, Jenkins)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ class JUnitReporter:
 
         testsuite = ET.Element(
             "testsuite",
-            name="SelAgent Evaluation Suite",
+            name="agentforge Evaluation Suite",
             tests=str(s.total_cases),
             failures=str(s.failed_cases),
             errors=str(s.safety_failures),

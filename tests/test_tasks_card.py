@@ -1,8 +1,8 @@
-import json
+﻿import json
 
 import pytest
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentIdentity,
     AgentSpec,
@@ -13,7 +13,7 @@ from selagent import (
     load_spec,
     task,
 )
-from selagent.spec import Task, TaskConfig
+from agentforge.spec import Task, TaskConfig
 
 
 def make_spec(**kw) -> AgentSpec:

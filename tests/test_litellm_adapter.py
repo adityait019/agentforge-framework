@@ -1,11 +1,11 @@
-import json
+﻿import json
 from types import SimpleNamespace as NS
 
 import pytest
 
-from selagent import Agent, LlmConfig, LlmError, Message, tool
-from selagent.models.base import LlmRequest, ToolCall, ToolSpec
-from selagent.models.litellm_adapter import LiteLlm, from_openai_response, to_openai_messages
+from agentforge import Agent, LlmConfig, LlmError, Message, tool
+from agentforge.models.base import LlmRequest, ToolCall, ToolSpec
+from agentforge.models.litellm_adapter import LiteLlm, from_openai_response, to_openai_messages
 
 
 def fake_response(content=None, tool_calls=None, usage=(3, 4)):

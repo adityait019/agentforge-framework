@@ -1,15 +1,15 @@
-"""Native SEL tools for SDLC artifact export and document ingestion."""
+﻿"""Native SEL tools for SDLC artifact export and document ingestion."""
 from __future__ import annotations
 
 import logging
 from pathlib import Path
 from typing import Any
 
-from selagent import task, tool
+from agentforge import task, tool
 from examples.sdlc_agent.tools.artifact_exporter import ArtifactExporter
 from examples.sdlc_agent.tools.mom_parser import MoMParser
 
-logger = logging.getLogger("selagent.sdlc.sdlc_tools")
+logger = logging.getLogger("agentforge.sdlc.sdlc_tools")
 
 _exporter: ArtifactExporter | None = None
 

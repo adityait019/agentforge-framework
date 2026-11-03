@@ -1,6 +1,6 @@
-# Tools & Tasks
+﻿# Tools & Tasks
 
-`selagent-framework` provides a unified tool model that bridges standard Python callables, enterprise `@task` pipelines, and asynchronous background jobs.
+`agentforge-framework` provides a unified tool model that bridges standard Python callables, enterprise `@task` pipelines, and asynchronous background jobs.
 
 ---
 
@@ -9,7 +9,7 @@
 The `@tool` decorator converts any synchronous or asynchronous Python callable into a `FunctionTool`. The framework automatically inspects type annotations and Google-style docstrings to generate OpenAPI-compatible JSON schemas for the model.
 
 ```python
-from selagent import tool
+from agentforge import tool
 
 @tool
 def calculate_compound_interest(principal: float, rate_percent: float, years: int) -> dict:
@@ -31,7 +31,7 @@ def calculate_compound_interest(principal: float, rate_percent: float, years: in
 
 ### Docstring Requirements
 
-`selagent` parses Google-style docstrings:
+`agentforge` parses Google-style docstrings:
 1. The **first paragraph** becomes the tool description shown to the LLM.
 2. The **`Args:`** (or `Parameters:`) section provides descriptions for each parameter.
 3. Parameter types in schemas are derived from **Python type hints**, not the docstring text.
@@ -45,7 +45,7 @@ If your tool needs to read or modify session state, access the current user ID, 
 The framework injects `ToolContext` automatically; the LLM never sees `ctx` in the generated schema:
 
 ```python
-from selagent import tool, ToolContext
+from agentforge import tool, ToolContext
 
 @tool
 def remember_cart_item(item_id: str, quantity: int, ctx: ToolContext) -> str:
@@ -77,7 +77,7 @@ def remember_cart_item(item_id: str, quantity: int, ctx: ToolContext) -> str:
 The `@task` decorator extends tools with enterprise reliability primitives:
 
 ```python
-from selagent import task
+from agentforge import task
 
 @task(
     idempotent=True,              # Safe to retry without unintended side effects

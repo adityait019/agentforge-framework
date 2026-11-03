@@ -1,6 +1,6 @@
-# Configuration & Secrets Guide
+﻿# Configuration & Secrets Guide
 
-`selagent-framework` adheres to strict security and configuration hygiene:
+`agentforge-framework` adheres to strict security and configuration hygiene:
 
 1. **Configurations hold variable *names*, never raw secrets.**
 2. **Missing configuration fails fast at startup**, preventing half-executed runs mid-conversation.
@@ -10,7 +10,7 @@
 
 ## 1. Multi-Path Secret Resolution
 
-Whenever a component needs an API key or sensitive token (such as `LlmConfig.api_key_env="OPENAI_API_KEY"`), `selagent` searches three locations in priority order:
+Whenever a component needs an API key or sensitive token (such as `LlmConfig.api_key_env="OPENAI_API_KEY"`), `agentforge` searches three locations in priority order:
 
 ```mermaid
 flowchart TD
@@ -35,10 +35,10 @@ This ensures seamless deployment across local workstations, Docker containers, a
 
 ### Declarative Model Settings (`LlmConfig`)
 
-`LlmConfig` defines the execution parameters for direct HTTP LLM providers. `selagent` has **no LiteLLM dependency**, using lightweight `httpx` requests directly:
+`LlmConfig` defines the execution parameters for direct HTTP LLM providers. `agentforge` has **no LiteLLM dependency**, using lightweight `httpx` requests directly:
 
 ```python
-from selagent import LlmConfig
+from agentforge import LlmConfig
 
 # Direct HTTP adapter for Azure OpenAI, Gemini, or OpenAI
 config = LlmConfig(
@@ -53,14 +53,14 @@ config = LlmConfig(
 )
 ```
 
-> **Zero LiteLLM Dependency**: Unlike other agent frameworks, `selagent` does not require `litellm` or heavy vendor SDKs. Direct HTTP calls run over `httpx>=0.27`, ensuring minimal dependencies, fast startup times, and full control over payload formats.
+> **Zero LiteLLM Dependency**: Unlike other agent frameworks, `agentforge` does not require `litellm` or heavy vendor SDKs. Direct HTTP calls run over `httpx>=0.27`, ensuring minimal dependencies, fast startup times, and full control over payload formats.
 
 ### Native Environment Settings (`LlmSettings`)
 
-`selagent` includes a native `pydantic-settings` loader that automatically parses `.env` files and environment variables for Azure OpenAI and Google Gemini:
+`agentforge` includes a native `pydantic-settings` loader that automatically parses `.env` files and environment variables for Azure OpenAI and Google Gemini:
 
 ```python
-from selagent import load_llm_config
+from agentforge import load_llm_config
 
 # Automatically loads and validates from environment or .env
 model_config = load_llm_config()
@@ -95,8 +95,8 @@ GEMINI_API_BASE=https://generativelanguage.googleapis.com  # Optional custom bas
 To ensure microservice reliability, agents can declare their operational requirements using SEL (Standardized Extension Language) specifications:
 
 ```python
-from selagent import Agent, AgentIdentity, AgentSpec, Capabilities, Specialization
-from selagent.spec import Config
+from agentforge import Agent, AgentIdentity, AgentSpec, Capabilities, Specialization
+from agentforge.spec import Config
 
 spec = AgentSpec(
     identity=AgentIdentity(
@@ -155,7 +155,7 @@ agent.write_agent_card("agent_card.json")
 When deploying the agent via FastAPI, use `ServerConfig` to control operational limits:
 
 ```python
-from selagent.server import ServerConfig
+from agentforge.server import ServerConfig
 
 config = ServerConfig(
     host="0.0.0.0",
@@ -181,7 +181,7 @@ Semantic memory relies on `EmbeddingConfig` to vectorize queries and stored fact
 | **Hash** (Offline) | `EmbeddingConfig(provider="hash")` | None (word-overlap for unit tests) |
 
 ```python
-from selagent import EmbeddingConfig
+from agentforge import EmbeddingConfig
 
 # Create embedder instance
 embedder = EmbeddingConfig(

@@ -1,6 +1,6 @@
-# FAQ & Troubleshooting
+﻿# FAQ & Troubleshooting
 
-This document addresses frequently asked architectural questions, common errors, and resolution strategies for `selagent-framework`.
+This document addresses frequently asked architectural questions, common errors, and resolution strategies for `agentforge-framework`.
 
 ---
 
@@ -14,7 +14,7 @@ This document addresses frequently asked architectural questions, common errors,
 ---
 
 ### What causes `SessionConflictError`?
-`selagent` enforces sequential event ordering per session. If two concurrent requests attempt to append events to the same `session_id` at the same time:
+`agentforge` enforces sequential event ordering per session. If two concurrent requests attempt to append events to the same `session_id` at the same time:
 - The first write succeeds.
 - The second write is rejected with `SessionConflictError` to prevent interleaved, corrupted dialogue histories.
 **Resolution**: Do not fire concurrent `run()` calls against the same `session_id`. If multiple turns must occur, serialize them or assign unique session IDs.
@@ -32,7 +32,7 @@ This document addresses frequently asked architectural questions, common errors,
 
 ---
 
-### How does `selagent` handle API keys and secrets securely?
+### How does `agentforge` handle API keys and secrets securely?
 1. Config models (`LlmConfig`, `AgentSpec`) store only environment variable **names** (e.g. `"OPENAI_API_KEY"`), never plaintext secret values.
 2. The audit logging engine automatically redacts sensitive parameter values matching keys like `password`, `token`, `secret`, `authorization`, `api_key`, `card_number`, etc.
 3. Secrets can be injected via standard environment variables, `_FILE` paths, or Kubernetes `/run/secrets/` mounts.
@@ -40,7 +40,7 @@ This document addresses frequently asked architectural questions, common errors,
 ---
 
 ### Why does my `@task` fail with `ToolDefinitionError` when setting `retries > 0`?
-Retrying an operation that has side effects (such as charging a credit card or dropping a database partition) can cause catastrophic duplicate executions. `selagent` strictly enforces that `retries > 0` requires `idempotent=True`:
+Retrying an operation that has side effects (such as charging a credit card or dropping a database partition) can cause catastrophic duplicate executions. `agentforge` strictly enforces that `retries > 0` requires `idempotent=True`:
 ```python
 # CORRECT
 @task(idempotent=True, retries=3)

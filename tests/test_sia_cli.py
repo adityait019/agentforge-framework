@@ -1,11 +1,11 @@
-"""Exercises SIA's terminal workflow without an LLM service or external storage."""
+﻿"""Exercises SIA's terminal workflow without an LLM service or external storage."""
 import importlib.util
 import sys
 from pathlib import Path
 
 import pytest
 
-from selagent import ApprovalRequest, MockLlm
+from agentforge import ApprovalRequest, MockLlm
 
 EXAMPLE = (
     Path(__file__).resolve().parent.parent

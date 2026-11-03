@@ -1,6 +1,6 @@
-# Getting Started with selagent-framework
+﻿# Getting Started with agentforge-framework
 
-This guide gets you up and running with `selagent-framework` in under 5 minutes. You will build, run, and interact with your first autonomous agent both offline (using `MockLlm`) and with live LLM providers.
+This guide gets you up and running with `agentforge-framework` in under 5 minutes. You will build, run, and interact with your first autonomous agent both offline (using `MockLlm`) and with live LLM providers.
 
 ---
 
@@ -36,13 +36,13 @@ For more installation options (Postgres, Redis, server dependencies), see the [I
 
 ## 3. Your First Agent in 60 Seconds (Offline)
 
-You don't need an API key or an internet connection to start developing. `selagent` provides `MockLlm`, which returns deterministic text and simulated tool calls.
+You don't need an API key or an internet connection to start developing. `agentforge` provides `MockLlm`, which returns deterministic text and simulated tool calls.
 
 Create a file named `first_agent.py`:
 
 ```python
 """first_agent.py: Minimal offline agent demonstration."""
-from selagent import Agent, MockLlm, tool
+from agentforge import Agent, MockLlm, tool
 
 # 1. Define a tool using the @tool decorator
 @tool
@@ -94,7 +94,7 @@ The weather in Paris is currently sunny and 22°C!
 
 ## 4. Understanding What Happened
 
-Under the hood, `selagent` executed the standard **ReAct (Reason + Act)** loop:
+Under the hood, `agentforge` executed the standard **ReAct (Reason + Act)** loop:
 
 ```mermaid
 sequenceDiagram
@@ -121,11 +121,11 @@ sequenceDiagram
 
 ## 5. Running with a Real LLM
 
-When you are ready to connect to a real model, `selagent` provides direct native HTTP adapters (`CustomLlm`) for **Azure OpenAI**, **Google Gemini**, and **OpenAI**. There is **no LiteLLM or heavy SDK dependency**; all requests run directly over lightweight `httpx`.
+When you are ready to connect to a real model, `agentforge` provides direct native HTTP adapters (`CustomLlm`) for **Azure OpenAI**, **Google Gemini**, and **OpenAI**. There is **no LiteLLM or heavy SDK dependency**; all requests run directly over lightweight `httpx`.
 
 ### Option A: Azure OpenAI or Gemini via `.env` (Automated Loader)
 
-`selagent` features native adapters via `CustomLlm` and `LlmSettings` that require no third-party wrappers.
+`agentforge` features native adapters via `CustomLlm` and `LlmSettings` that require no third-party wrappers.
 
 Create a `.env` file:
 
@@ -149,7 +149,7 @@ Write your agent script:
 """live_agent.py: Agent powered by Azure OpenAI or Gemini."""
 import asyncio
 from dotenv import load_dotenv
-from selagent import Agent, load_llm_config, tool
+from agentforge import Agent, load_llm_config, tool
 
 load_dotenv()
 
@@ -187,7 +187,7 @@ if __name__ == "__main__":
 You can also configure models programmatically using declarative `LlmConfig`:
 
 ```python
-from selagent import Agent, LlmConfig, tool
+from agentforge import Agent, LlmConfig, tool
 
 # Direct HTTP adapter for OpenAI (or use provider="custom_azure", "custom_gemini")
 model = LlmConfig(
@@ -208,11 +208,11 @@ agent = Agent(
 
 ## 6. Multi-Turn Conversations with Sessions
 
-Every turn in `selagent` belongs to a session. Re-using `session_id` preserves conversation history across turns:
+Every turn in `agentforge` belongs to a session. Re-using `session_id` preserves conversation history across turns:
 
 ```python
 import asyncio
-from selagent import Agent, MockLlm
+from agentforge import Agent, MockLlm
 
 async def main():
     agent = Agent(
@@ -239,7 +239,7 @@ Instead of waiting for the full reply, stream events in real time as they are ge
 
 ```python
 import asyncio
-from selagent import Agent, MockLlm, EventKind
+from agentforge import Agent, MockLlm, EventKind
 
 async def main():
     agent = Agent(model=MockLlm(["Streaming response..."]), name="streamer")
@@ -259,7 +259,7 @@ asyncio.run(main())
 
 Now that you have your first agent running:
 
-1. **[Architecture Overview](architecture-overview.md)**: Learn how `selagent` manages state, concurrency, and event streams.
+1. **[Architecture Overview](architecture-overview.md)**: Learn how `agentforge` manages state, concurrency, and event streams.
 2. **[Tools & Tasks](tools.md)**: Explore parameter schemas, `@task` retries, and asynchronous background jobs.
 3. **[Human in the Loop](core-concepts.md#human-in-the-loop-hitl)**: Learn how to pause execution for approvals and ask humans clarifying questions.
 4. **[Multi-Agent Orchestration](orchestration.md)**: Build agent teams using `as_tool` and workflow graphs.

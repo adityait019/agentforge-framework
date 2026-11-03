@@ -1,7 +1,7 @@
-"""PlannerAgent: analyzes objectives, breaks down tasks, and formulates execution plans."""
+﻿"""PlannerAgent: analyzes objectives, breaks down tasks, and formulates execution plans."""
 from __future__ import annotations
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentIdentity,
     AgentSpec,
@@ -38,7 +38,7 @@ def create_planner_agent(config: WorkflowConfig | None = None) -> Agent:
         specialization=Specialization(primary=PrimarySpecialization.ARCHITECTURE_DESIGN),
         capabilities=Capabilities(
             languages=["Python"],
-            frameworks=["selagent"],
+            frameworks=["agentforge"],
             platforms=["Linux", "Windows"],
         ),
     )

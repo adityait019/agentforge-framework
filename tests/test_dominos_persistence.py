@@ -1,11 +1,11 @@
-"""The Domino's assistant on real Postgres / Redis: quit the program, start it again, carry on."""
+﻿"""The Domino's assistant on real Postgres / Redis: quit the program, start it again, carry on."""
 import argparse
 import uuid
 
 import pytest
 
-from selagent import ApprovalDecision, ConfigurationError, MockLlm, tool_call
-from selagent.hitl import decision_event
+from agentforge import ApprovalDecision, ConfigurationError, MockLlm, tool_call
+from agentforge.hitl import decision_event
 from tests.backends import PG_DSN, REDIS_URL, close_redis, open_postgres, open_redis
 from tests.test_dominos_example import SESSION, USER, dom, keyboard  # noqa: F401  (dom is a fixture)
 
@@ -68,7 +68,7 @@ async def test_the_decision_is_in_the_database_with_the_humans_name(pg, monkeypa
     dom = pg  # noqa: F811
     await sitting(dom, "postgres", "wait", [tool_call("refund_order", order_id="A-101", amount=900.0), "Done."],
                   ["refund 900", "y", "/quit"], monkeypatch, capsys)
-    from selagent.storage.postgres import PostgresAuditLog, PostgresDatabase
+    from agentforge.storage.postgres import PostgresAuditLog, PostgresDatabase
 
     db = await PostgresDatabase.connect(PG_DSN, max_size=2)
     try:
@@ -150,7 +150,7 @@ async def test_commands_explain_themselves_when_a_feature_is_off(dom, monkeypatc
 
 async def test_redis_keeps_the_conversation_across_restarts(dom, monkeypatch, capsys):  # noqa: F811
     if not REDIS_URL:
-        pytest.skip("set SELAGENT_TEST_REDIS_URL")
+        pytest.skip("set agentforge_TEST_REDIS_URL")
     prefix = f"dominos_test_{uuid.uuid4().hex[:8]}"
     monkeypatch.setenv("REDIS_URL", REDIS_URL)
     monkeypatch.setenv("REDIS_PREFIX", prefix)
@@ -188,7 +188,7 @@ async def test_an_unreachable_database_is_a_clean_message_with_a_hint(dom, monke
 
 
 async def test_an_unreachable_embedder_is_a_clean_message(dom, monkeypatch, capsys):  # noqa: F811
-    from selagent import EmbeddingError
+    from agentforge import EmbeddingError
 
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://127.0.0.1:1")  # nothing listens here
     # in-memory memory only talks to Ollama when it first embeds something, so startup succeeds...

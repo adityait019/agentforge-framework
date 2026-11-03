@@ -1,10 +1,10 @@
-from typing import Annotated, Any
+﻿from typing import Annotated, Any
 
 import pytest
 from pydantic import BaseModel, Field, ValidationError
 
-from selagent import FunctionTool, ToolContext, ToolDefinitionError, tool
-from selagent.tools import serialize_result
+from agentforge import FunctionTool, ToolContext, ToolDefinitionError, tool
+from agentforge.tools import serialize_result
 
 
 def add(a: int, b: int = 2) -> int:

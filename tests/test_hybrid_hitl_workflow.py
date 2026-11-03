@@ -1,10 +1,10 @@
-"""Unit and integration tests for the Hybrid Human-In-The-Loop Multi-Agent Workflow."""
+﻿"""Unit and integration tests for the Hybrid Human-In-The-Loop Multi-Agent Workflow."""
 from __future__ import annotations
 
 import pytest
 
-from selagent import EventKind, Runner
-from selagent.sessions import InMemorySessionService
+from agentforge import EventKind, Runner
+from agentforge.sessions import InMemorySessionService
 from examples.hybrid_hitl_workflow.agents.approval import (
     ApprovalAction,
     ApprovalAgent,
@@ -41,7 +41,7 @@ from examples.hybrid_hitl_workflow.workflows.sequential_pipeline import (
 
 @pytest.fixture(autouse=True)
 def force_mock_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SELAGENT_PROVIDER", "mock")
+    monkeypatch.setenv("agentforge_PROVIDER", "mock")
 
 
 @pytest.fixture
@@ -213,4 +213,4 @@ def test_gradio_ui_build() -> None:
     from examples.hybrid_hitl_workflow.ui import build_gradio_ui
     blocks = build_gradio_ui()
     assert blocks is not None
-    assert blocks.title == "SelAgent Hybrid HITL Multi-Agent Studio"
+    assert blocks.title == "agentforge Hybrid HITL Multi-Agent Studio"

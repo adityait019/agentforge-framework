@@ -1,11 +1,11 @@
-"""RouterAgent: Intent triage delegating between conversational advisory and the SDLC pipeline."""
+﻿"""RouterAgent: Intent triage delegating between conversational advisory and the SDLC pipeline."""
 from __future__ import annotations
 
 from typing import Sequence
 
-from selagent.agents.base import BaseAgent
-from selagent.agents.workflow import RouterAgent
-from selagent.models.config import LlmConfig
+from agentforge.agents.base import BaseAgent
+from agentforge.agents.workflow import RouterAgent
+from agentforge.models.config import LlmConfig
 from examples.sdlc_agent.configs.settings import SDLCConfig, get_sdlc_agent_model
 
 
@@ -14,7 +14,7 @@ def create_sdlc_router(
     config: SDLCConfig | None = None,
     default_agent: BaseAgent | None = None,
 ) -> RouterAgent:
-    """Create a native selagent RouterAgent for intelligent triage."""
+    """Create a native agentforge RouterAgent for intelligent triage."""
     cfg = config or SDLCConfig()
     model = get_sdlc_agent_model("router", cfg)
 
@@ -30,7 +30,7 @@ def create_sdlc_router(
 # Backwards compatibility alias
 def create_router_agent(config: SDLCConfig | None = None) -> BaseAgent:
     """Fallback router agent definition."""
-    from selagent import Agent, AgentIdentity, AgentSpec, Capabilities, PrimarySpecialization, Specialization
+    from agentforge import Agent, AgentIdentity, AgentSpec, Capabilities, PrimarySpecialization, Specialization
 
     cfg = config or SDLCConfig()
     model = get_sdlc_agent_model("router", cfg)
@@ -46,7 +46,7 @@ def create_router_agent(config: SDLCConfig | None = None) -> BaseAgent:
         specialization=Specialization(primary=PrimarySpecialization.DOCUMENTATION_GENERATION),
         capabilities=Capabilities(
             languages=["Python"],
-            frameworks=["selagent"],
+            frameworks=["agentforge"],
             platforms=["Linux", "Windows"],
         ),
     )

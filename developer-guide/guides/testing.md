@@ -1,6 +1,6 @@
-# How-To: Testing Agents & Workflows
+﻿# How-To: Testing Agents & Workflows
 
-This guide explains how to write fast, reliable unit and integration tests for `selagent-framework` applications using `pytest` and `pytest-asyncio`.
+This guide explains how to write fast, reliable unit and integration tests for `agentforge-framework` applications using `pytest` and `pytest-asyncio`.
 
 ---
 
@@ -47,7 +47,7 @@ Use `MockLlm` to test complete multi-turn conversations and tool dispatch determ
 
 ```python
 import pytest
-from selagent import Agent, MockLlm, tool
+from agentforge import Agent, MockLlm, tool
 
 @tool
 def lookup_zip(city: str) -> str:
@@ -79,11 +79,11 @@ async def test_agent_tool_dispatch():
 
 ## 4. Testing Human-in-the-Loop (HITL) Gates
 
-`selagent.hitl` provides pre-built test handlers: `auto_approve` and `auto_deny`:
+`agentforge.hitl` provides pre-built test handlers: `auto_approve` and `auto_deny`:
 
 ```python
 import pytest
-from selagent import Agent, MockLlm, auto_approve, auto_deny, tool
+from agentforge import Agent, MockLlm, auto_approve, auto_deny, tool
 
 @tool(requires_human_approval=True)
 def delete_record(record_id: str) -> str:
@@ -131,8 +131,8 @@ async def test_gated_tool_denied():
 
 ```python
 import pytest
-from selagent.agents.workflow import SequentialAgent
-from selagent import Agent, MockLlm
+from agentforge.agents.workflow import SequentialAgent
+from agentforge import Agent, MockLlm
 
 @pytest.mark.asyncio
 async def test_sequential_pipeline():
@@ -155,32 +155,32 @@ async def test_sequential_pipeline():
 Integration tests for PostgreSQL and Redis require live test instances. Define the test variables before running `pytest`:
 
 ```bash
-export SELAGENT_TEST_POSTGRES_DSN="postgresql://selagent:selagent@localhost:5432/selagent_test"
-export SELAGENT_TEST_REDIS_URL="redis://localhost:6379/0"
+export agentforge_TEST_POSTGRES_DSN="postgresql://agentforge:agentforge@localhost:5432/agentforge_test"
+export agentforge_TEST_REDIS_URL="redis://localhost:6379/0"
 
 pytest tests/test_persistence_e2e.py
 ```
 
-> **Safety Invariant**: The test suite drops `selagent_*` tables between runs. The PostgreSQL tests **refuse to run** unless the database name in the DSN explicitly contains `"test"`.
+> **Safety Invariant**: The test suite drops `agentforge_*` tables between runs. The PostgreSQL tests **refuse to run** unless the database name in the DSN explicitly contains `"test"`.
 
 ---
 
-## 7. Declarative Benchmarking with `selagent-evals`
+## 7. Declarative Benchmarking with `agentforge-evals`
 
-Beyond unit tests, `selagent` includes a full declarative evaluation platform for benchmark datasets, semantic grading, safety verification, and CI/CD release gating:
+Beyond unit tests, `agentforge` includes a full declarative evaluation platform for benchmark datasets, semantic grading, safety verification, and CI/CD release gating:
 
 ```bash
 # Validate benchmark datasets:
-selagent-evals validate evals/datasets/
+agentforge-evals validate evals/datasets/
 
 # Run benchmark suites:
-selagent-evals run --suite evals/datasets/ --json-out report.json
+agentforge-evals run --suite evals/datasets/ --json-out report.json
 
 # Check for regressions against a baseline:
-selagent-evals compare baseline.json report.json --threshold 0.03
+agentforge-evals compare baseline.json report.json --threshold 0.03
 
 # Replay and forensically inspect a recorded trace:
-selagent-evals replay report.json --case-id hitl-payment-approval-granted
+agentforge-evals replay report.json --case-id hitl-payment-approval-granted
 ```
 
 See the complete [Evaluation Platform Guide](../evaluations.md) for details on writing benchmark datasets, configuring graders, and enforcing hard safety rules.

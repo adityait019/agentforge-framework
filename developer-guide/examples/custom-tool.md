@@ -1,4 +1,4 @@
-# Example: Custom Tool
+﻿# Example: Custom Tool
 
 This example demonstrates how to create advanced synchronous and asynchronous tools with argument validation, session state persistence, and retry policies.
 
@@ -11,7 +11,7 @@ Save this code as `custom_tools_demo.py`:
 ```python
 """custom_tools_demo.py: Advanced sync, async, and task tools."""
 import asyncio
-from selagent import Agent, MockLlm, ToolContext, task, tool
+from agentforge import Agent, MockLlm, ToolContext, task, tool
 
 # 1. Synchronous tool with parameter validation and Pydantic-compatible returns
 @tool

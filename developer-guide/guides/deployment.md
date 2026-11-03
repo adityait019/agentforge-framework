@@ -1,6 +1,6 @@
-# How-To: Production Deployment
+﻿# How-To: Production Deployment
 
-This guide explains how to package, containerize, and deploy `selagent-framework` applications to production using FastAPI, Docker, PostgreSQL, and Redis.
+This guide explains how to package, containerize, and deploy `agentforge-framework` applications to production using FastAPI, Docker, PostgreSQL, and Redis.
 
 ---
 
@@ -8,8 +8,8 @@ This guide explains how to package, containerize, and deploy `selagent-framework
 
 ```mermaid
 flowchart TD
-    Ingress[Load Balancer / Cloudflare] --> Service1[selagent Pod 1 (FastAPI)]
-    Ingress --> Service2[selagent Pod 2 (FastAPI)]
+    Ingress[Load Balancer / Cloudflare] --> Service1[agentforge Pod 1 (FastAPI)]
+    Ingress --> Service2[agentforge Pod 2 (FastAPI)]
     
     Service1 <--> Redis[(Redis: Session Cache)]
     Service2 <--> Redis
@@ -28,9 +28,9 @@ Create a production entrypoint script:
 """server.py: Production microservice entrypoint."""
 import asyncio
 import os
-from selagent import Agent, Runner, TaskManager, load_llm_config
-from selagent.server import ApiKeyAuth, ServerConfig, create_app, serve_async
-from selagent.storage.postgres import (
+from agentforge import Agent, Runner, TaskManager, load_llm_config
+from agentforge.server import ApiKeyAuth, ServerConfig, create_app, serve_async
+from agentforge.storage.postgres import (
     PostgresAuditLog,
     PostgresDatabase,
     PostgresJobStore,
@@ -59,7 +59,7 @@ async def main():
         audit_log=PostgresAuditLog(db),
     )
 
-    # 4. Authentication: Reads SELAGENT_API_KEYS env var (format: "key1=alice:user,key2=bob:approver")
+    # 4. Authentication: Reads agentforge_API_KEYS env var (format: "key1=alice:user,key2=bob:approver")
     auth = ApiKeyAuth.from_env()
 
     # 5. Production Server Configuration
@@ -101,7 +101,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY pyproject.toml README.md ./
-COPY selagent/ selagent/
+COPY agentforge/ agentforge/
 
 # Install dependencies into a virtual environment
 RUN python -m venv /opt/venv && \
@@ -141,20 +141,20 @@ CMD ["python", "server.py"]
 
 When deploying to Kubernetes, mount API keys and database passwords as volume secrets at `/run/secrets/`.
 
-`selagent`'s secret resolver will automatically detect secrets under `/run/secrets/<SECRET_NAME>`:
+`agentforge`'s secret resolver will automatically detect secrets under `/run/secrets/<SECRET_NAME>`:
 
 ```yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: selagent-service
+  name: agentforge-service
 spec:
   replicas: 3
   template:
     spec:
       containers:
       - name: agent
-        image: my-registry.com/selagent:latest
+        image: my-registry.com/agentforge:latest
         ports:
         - containerPort: 8000
         livenessProbe:

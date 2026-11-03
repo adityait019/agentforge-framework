@@ -1,7 +1,7 @@
-"""GeneralTalkAgent: Conversational assistant answering questions about SDLC, BDD, and architecture."""
+﻿"""GeneralTalkAgent: Conversational assistant answering questions about SDLC, BDD, and architecture."""
 from __future__ import annotations
 
-from selagent import Agent, AgentIdentity, AgentSpec, Capabilities, PrimarySpecialization, Specialization
+from agentforge import Agent, AgentIdentity, AgentSpec, Capabilities, PrimarySpecialization, Specialization
 from examples.sdlc_agent.configs.settings import SDLCConfig, get_sdlc_agent_model
 
 GENERAL_TALK_INSTRUCTION = (
@@ -30,7 +30,7 @@ def create_general_talk_agent(config: SDLCConfig | None = None) -> Agent:
         specialization=Specialization(primary=PrimarySpecialization.DOCUMENTATION_GENERATION),
         capabilities=Capabilities(
             languages=["Python"],
-            frameworks=["selagent"],
+            frameworks=["agentforge"],
             platforms=["Linux", "Windows"],
         ),
     )

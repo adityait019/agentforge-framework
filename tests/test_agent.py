@@ -1,8 +1,8 @@
-import asyncio
+﻿import asyncio
 
 import pytest
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentRunError,
     ConfigurationError,

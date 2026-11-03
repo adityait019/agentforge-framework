@@ -1,6 +1,6 @@
-# Semantic Memory
+﻿# Semantic Memory
 
-`selagent-framework` provides a long-term semantic memory subsystem that allows agents to remember user preferences, facts, and conversation context across turns, sessions, and server restarts.
+`agentforge-framework` provides a long-term semantic memory subsystem that allows agents to remember user preferences, facts, and conversation context across turns, sessions, and server restarts.
 
 ---
 
@@ -55,7 +55,7 @@ Persists embeddings in PostgreSQL using the `pgvector` extension:
 Embeddings convert text into numeric vectors:
 
 ```python
-from selagent import EmbeddingConfig
+from agentforge import EmbeddingConfig
 
 # 1. Local Ollama (Recommended for local dev)
 ollama_embedder = EmbeddingConfig(
@@ -89,8 +89,8 @@ test_embedder = EmbeddingConfig(provider="hash").build()
 Pass your configured `memory` instance to `Agent`:
 
 ```python
-from selagent import Agent, load_llm_config, EmbeddingConfig
-from selagent.memory import InMemoryMemory
+from agentforge import Agent, load_llm_config, EmbeddingConfig
+from agentforge.memory import InMemoryMemory
 
 embedder = EmbeddingConfig(provider="ollama", model="nomic-embed-text").build()
 memory = InMemoryMemory(embedder)
@@ -128,12 +128,12 @@ The user previously stated:
 
 ```python
 import asyncio
-from selagent.storage.postgres import PostgresDatabase, PgVectorMemory
-from selagent import EmbeddingConfig, Agent, load_llm_config
+from agentforge.storage.postgres import PostgresDatabase, PgVectorMemory
+from agentforge import EmbeddingConfig, Agent, load_llm_config
 
 async def main():
     # 1. Connect to PostgreSQL
-    db = await PostgresDatabase.connect("postgresql://selagent:selagent@localhost:5432/selagent")
+    db = await PostgresDatabase.connect("postgresql://agentforge:agentforge@localhost:5432/agentforge")
     
     # 2. Initialize embedder
     embedder = EmbeddingConfig(provider="ollama", model="nomic-embed-text").build()

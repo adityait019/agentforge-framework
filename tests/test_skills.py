@@ -1,10 +1,10 @@
-import asyncio
+﻿import asyncio
 import os
 import textwrap
 
 import pytest
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentIdentity,
     AgentSpec,
@@ -23,8 +23,8 @@ from selagent import (
     tool_call,
     tool_calls,
 )
-from selagent.skills import parse_skill_md
-from selagent.spec import SkillRef
+from agentforge.skills import parse_skill_md
+from agentforge.spec import SkillRef
 
 REFUND_MD = textwrap.dedent("""\
     ---
@@ -430,7 +430,7 @@ async def test_events_are_stored_in_the_session_history(skills_dir):
     agent, _ = agent_with(skills_dir, [tool_call("load_skill", name="tone-guide"), "ok"])
     r = await agent.run("go")
     session = await agent._default_runner().session_service.get_session(
-        app_name="selagent", user_id="default", session_id=r.session_id)
+        app_name="agentforge", user_id="default", session_id=r.session_id)
     assert EventKind.SKILL_LOADED in [e.kind for e in session.events]
     assert all(m.role in ("user", "assistant", "tool") for m in session.history())
 
@@ -542,7 +542,7 @@ def test_old_cards_without_skills_still_load():
 
 
 def test_skill_tool_names_are_reserved_for_tasks():
-    from selagent import ToolDefinitionError, task
+    from agentforge import ToolDefinitionError, task
 
     def f() -> str:
         """F."""

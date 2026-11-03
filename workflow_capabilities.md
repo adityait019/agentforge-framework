@@ -1,4 +1,4 @@
-You are an expert developer with deep knowledge of the selagent-framework and all its workflow primitives, agents, HITL capabilities, orchestration patterns, and best practices.
+﻿You are an expert developer with deep knowledge of the agentforge-framework and all its workflow primitives, agents, HITL capabilities, orchestration patterns, and best practices.
 
 Your task is to create a new example project inside the examples/ directory demonstrating a realistic enterprise-grade multi-agent workflow.
 
@@ -33,7 +33,7 @@ Agent-to-agent collaboration
 User feedback handling
 General conversation handling
 
-The goal is to showcase almost all major capabilities of the selagent-framework in a single example.
+The goal is to showcase almost all major capabilities of the agentforge-framework in a single example.
 
 Core Scenario
 
@@ -323,7 +323,7 @@ The workflow should then invoke that recommended next agent automatically.
 
 Implementation Requirements
 
-Use actual selagent-framework patterns and APIs.
+Use actual agentforge-framework patterns and APIs.
 
 Do NOT create pseudo-code.
 
@@ -400,4 +400,4 @@ Error handling
 Logging
 Configuration-driven design
 
-Deliver a complete implementation, not a conceptual design. Use the existing selagent-framework conventions and APIs consistently throughout the example.
+Deliver a complete implementation, not a conceptual design. Use the existing agentforge-framework conventions and APIs consistently throughout the example.

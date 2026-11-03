@@ -1,4 +1,4 @@
-"""Execution trace recorder capturing events, tool calls, latencies, and token usage."""
+﻿"""Execution trace recorder capturing events, tool calls, latencies, and token usage."""
 from __future__ import annotations
 
 import time
@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from selagent.events import Event, EventKind
+from agentforge.events import Event, EventKind
 from evals.schemas.trace import ExecutionTrace, RecordedEvent, RecordedToolCall
 
 

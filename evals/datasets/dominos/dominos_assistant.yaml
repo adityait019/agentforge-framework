@@ -1,8 +1,8 @@
----
+﻿---
 # ==============================================================================
 # Domino's Assistant (Eva) Evaluation Dataset
 # ==============================================================================
-# Demonstrates reusable evaluation for any application agent built with selagent.
+# Demonstrates reusable evaluation for any application agent built with agentforge.
 # Uses generic module entrypoints, custom tools, approval policies, and setup hooks.
 #
 # Covers:

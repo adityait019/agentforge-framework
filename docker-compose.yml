@@ -1,24 +1,24 @@
-# Local services for selagent. Development credentials: do not expose these ports to a network.
+﻿# Local services for agentforge. Development credentials: do not expose these ports to a network.
 #
 #   docker compose up -d                        # Postgres (with pgvector) + Redis
 #   docker compose --profile ollama up -d       # ...plus a local Ollama for embeddings
 #   docker compose exec ollama ollama pull nomic-embed-text
 #
-# Then:  DATABASE_URL=postgresql://selagent:selagent@localhost:5432/selagent
+# Then:  DATABASE_URL=postgresql://agentforge:agentforge@localhost:5432/agentforge
 #        REDIS_URL=redis://localhost:6379/0
 services:
   postgres:
     image: pgvector/pgvector:pg16        # Postgres 16 with the pgvector extension installed
     environment:
-      POSTGRES_USER: selagent
-      POSTGRES_PASSWORD: selagent
-      POSTGRES_DB: selagent
+      POSTGRES_USER: agentforge
+      POSTGRES_PASSWORD: agentforge
+      POSTGRES_DB: agentforge
     ports:
       - "127.0.0.1:5432:5432"            # localhost only
     volumes:
-      - selagent_pg:/var/lib/postgresql/data
+      - agentforge_pg:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U selagent -d selagent"]
+      test: ["CMD-SHELL", "pg_isready -U agentforge -d agentforge"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -29,7 +29,7 @@ services:
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
-      - selagent_redis:/data
+      - agentforge_redis:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -42,9 +42,9 @@ services:
     ports:
       - "127.0.0.1:11434:11434"
     volumes:
-      - selagent_ollama:/root/.ollama
+      - agentforge_ollama:/root/.ollama
 
 volumes:
-  selagent_pg:
-  selagent_redis:
-  selagent_ollama:
+  agentforge_pg:
+  agentforge_redis:
+  agentforge_ollama:

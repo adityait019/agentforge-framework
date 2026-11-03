@@ -1,8 +1,8 @@
-"""An approval is saved BEFORE the action it permits runs, so it is auditable and cannot run twice."""
+﻿"""An approval is saved BEFORE the action it permits runs, so it is auditable and cannot run twice."""
 
 import pytest
 
-from selagent import (
+from agentforge import (
     Agent,
     ApprovalDecision,
     EventKind,
@@ -13,8 +13,8 @@ from selagent import (
     tool,
     tool_call,
 )
-from selagent.hitl import decision_event, pause_for_human
-from selagent.sessions import InMemorySessionService
+from agentforge.hitl import decision_event, pause_for_human
+from agentforge.sessions import InMemorySessionService
 
 APP, USER, SID = "shop", "amy", "s1"
 
@@ -116,7 +116,7 @@ async def test_losing_the_claim_changes_nothing_in_the_loser(persistent_sessions
     assert seen["runs"] == 1
 
     stale_runner = Runner(loser.agent, app_name=APP, session_service=_Stale(svc, stale))
-    from selagent import SessionConflictError
+    from agentforge import SessionConflictError
     with pytest.raises(SessionConflictError):
         await stale_runner.resume({rid: True}, session_id=SID, user_id=USER)
     assert seen["runs"] == 1  # the loser executed nothing

@@ -1,4 +1,4 @@
-"""Generator-Evaluator Refinement Loop.
+﻿"""Generator-Evaluator Refinement Loop.
 
 Executes autonomous refinement cycles using native LoopAgent or automated evaluator
 loops until the artifact satisfies quality gate thresholds or reaches maximum retries.
@@ -10,16 +10,16 @@ import re
 from collections.abc import AsyncIterator, Callable
 from typing import Any, override
 
-from selagent import Agent, Runner
-from selagent.agents.base import BaseAgent
-from selagent.agents.context import InvocationContext
-from selagent.agents.workflow import LoopAgent, _last_user_message, _make_emit_event, _run_child
-from selagent.errors import SubAgentError
-from selagent.events import Event, EventKind
-from selagent.models.base import Message
+from agentforge import Agent, Runner
+from agentforge.agents.base import BaseAgent
+from agentforge.agents.context import InvocationContext
+from agentforge.agents.workflow import LoopAgent, _last_user_message, _make_emit_event, _run_child
+from agentforge.errors import SubAgentError
+from agentforge.events import Event, EventKind
+from agentforge.models.base import Message
 from examples.sdlc_agent.evaluators.crd_evaluator import EvaluationResult
 
-logger = logging.getLogger("selagent.sdlc.evaluator_loop")
+logger = logging.getLogger("agentforge.sdlc.evaluator_loop")
 
 
 def clean_markdown_fences(text: str) -> str:

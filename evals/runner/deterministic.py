@@ -1,6 +1,6 @@
-"""Deterministic single-case runner for offline evaluation.
+﻿"""Deterministic single-case runner for offline evaluation.
 
-Executes an individual EvalCase against a target agent using SelAgent's Runner,
+Executes an individual EvalCase against a target agent using agentforge's Runner,
 capturing full execution traces via TraceRecorder without requiring live API keys.
 """
 
@@ -12,7 +12,7 @@ from evals.adapters.agent_adapter import build_target_agent
 from evals.runner.recorder import TraceRecorder
 from evals.schemas.case import EvalCase
 from evals.schemas.trace import ExecutionTrace
-from selagent.runner import Runner
+from agentforge.runner import Runner
 
 
 class CaseExecutionRunner:

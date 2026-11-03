@@ -1,4 +1,4 @@
-"""SelAgent Evaluation CLI.
+﻿"""agentforge Evaluation CLI.
 
 Provides commands to validate dataset schemas, list available benchmarks,
 run test suites concurrently, and export formatted reports.
@@ -184,7 +184,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
     c_safety = cand_sum.get("safety_failures", 0)
 
     print("\n" + "=" * 60)
-    print(" SELAGENT EVALUATION REGRESSION & DELTA ANALYSIS")
+    print(" agentforge EVALUATION REGRESSION & DELTA ANALYSIS")
     print("=" * 60)
     print(f"Baseline:  {base_path.name} (Commit: {base_data.get('provenance', {}).get('git_commit', 'unknown')[:8]})")
     print(f"Candidate: {cand_path.name} (Commit: {cand_data.get('provenance', {}).get('git_commit', 'unknown')[:8]})\n")
@@ -259,8 +259,8 @@ def cmd_replay(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="selagent-evals",
-        description="SelAgent Evaluation Platform CLI",
+        prog="agentforge-evals",
+        description="agentforge Evaluation Platform CLI",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 

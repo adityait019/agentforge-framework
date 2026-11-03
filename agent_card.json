@@ -1,4 +1,4 @@
-{
+﻿{
   "identity": {
     "agent_id": "org.dominos_demo.support.eva_order_assistant.v1",
     "name": "Eva Order Assistant",
@@ -45,7 +45,7 @@
     "language": "Python",
     "language_version": "3.14",
     "frameworks": [
-      "selagent"
+      "agentforge"
     ],
     "os_type": "Windows",
     "architecture": "amd64"
@@ -74,7 +74,7 @@
       "English"
     ],
     "frameworks": [
-      "selagent"
+      "agentforge"
     ],
     "platforms": [
       "CLI"

@@ -1,4 +1,4 @@
-"""Comprehensive tests for the SelAgent distributed tracing subsystem."""
+﻿"""Comprehensive tests for the agentforge distributed tracing subsystem."""
 from __future__ import annotations
 
 import asyncio
@@ -6,7 +6,7 @@ import json
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 
-from selagent import (
+from agentforge import (
     Agent,
     ApprovalBroker,
     ApprovalDecision,
@@ -19,9 +19,9 @@ from selagent import (
     tool,
     tool_call,
 )
-from selagent.server.app import create_app
-from selagent.server.auth import DevAuth
-from selagent.tracing import (
+from agentforge.server.app import create_app
+from agentforge.server.auth import DevAuth
+from agentforge.tracing import (
     Span,
     SpanEvent,
     SpanKind,
@@ -35,15 +35,15 @@ from selagent.tracing import (
     current_span_id,
     tracer,
 )
-from selagent.tracing.semantic import (
+from agentforge.tracing.semantic import (
     GEN_AI_SYSTEM,
     GEN_AI_REQUEST_MODEL,
     GEN_AI_USAGE_PROMPT_TOKENS,
     GEN_AI_USAGE_COMPLETION_TOKENS,
-    SELAGENT_AGENT_NAME,
-    SELAGENT_TOOL_NAME,
-    SELAGENT_WORKFLOW_STEP,
-    SELAGENT_HITL_DECISION,
+    agentforge_AGENT_NAME,
+    agentforge_TOOL_NAME,
+    agentforge_WORKFLOW_STEP,
+    agentforge_HITL_DECISION,
 )
 
 
@@ -201,13 +201,13 @@ async def test_runner_and_agent_tracing():
 
         llm_span = next(s for s in spans if "llm.generate" in s.name)
         assert llm_span.kind == SpanKind.LLM
-        assert llm_span.attributes[GEN_AI_SYSTEM] == "selagent"
+        assert llm_span.attributes[GEN_AI_SYSTEM] == "agentforge"
         assert llm_span.attributes[GEN_AI_REQUEST_MODEL] == "mock"
         assert GEN_AI_USAGE_PROMPT_TOKENS in llm_span.attributes
 
         agent_span = next(s for s in spans if "agent.run" in s.name)
         assert agent_span.kind == SpanKind.AGENT
-        assert agent_span.attributes[SELAGENT_AGENT_NAME] == "test_llm_agent"
+        assert agent_span.attributes[agentforge_AGENT_NAME] == "test_llm_agent"
         assert agent_span.trace_id == llm_span.trace_id
         assert llm_span.parent_span_id == agent_span.span_id
 
@@ -242,7 +242,7 @@ async def test_llm_agent_tool_tracing():
         assert len(tool_spans) == 1
         tool_span = tool_spans[0]
         assert tool_span.name == "tool.add"
-        assert tool_span.attributes[SELAGENT_TOOL_NAME] == "add"
+        assert tool_span.attributes[agentforge_TOOL_NAME] == "add"
         assert tool_span.status == SpanStatus.OK
 
     finally:
@@ -266,8 +266,8 @@ async def test_workflow_agent_tracing():
         spans = exporter.get_finished_spans()
         wf_spans = [s for s in spans if s.kind == SpanKind.WORKFLOW]
         assert len(wf_spans) == 2
-        assert str(wf_spans[0].attributes[SELAGENT_WORKFLOW_STEP]) == "0"
-        assert str(wf_spans[1].attributes[SELAGENT_WORKFLOW_STEP]) == "1"
+        assert str(wf_spans[0].attributes[agentforge_WORKFLOW_STEP]) == "0"
+        assert str(wf_spans[1].attributes[agentforge_WORKFLOW_STEP]) == "1"
 
     finally:
         tracer.remove_exporter(exporter)
@@ -300,7 +300,7 @@ async def test_hitl_approval_tracing():
         spans = exporter.get_finished_spans()
         hitl_spans = [s for s in spans if s.kind == SpanKind.HITL]
         assert len(hitl_spans) == 1
-        assert hitl_spans[0].attributes[SELAGENT_HITL_DECISION] == "approved"
+        assert hitl_spans[0].attributes[agentforge_HITL_DECISION] == "approved"
 
     finally:
         tracer.remove_exporter(exporter)

@@ -1,16 +1,16 @@
-import json
+﻿import json
 import math
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from selagent import ConfigurationError, EmbeddingConfig, EmbeddingError, HashEmbedder
-from selagent.embeddings import BaseEmbedder
-from selagent.embeddings.litellm_embedder import LiteLlmEmbedder
-from selagent.embeddings.ollama import OllamaEmbedder
-from selagent.embeddings.sentence_transformers_embedder import SentenceTransformerEmbedder
-from selagent.memory import cosine
+from agentforge import ConfigurationError, EmbeddingConfig, EmbeddingError, HashEmbedder
+from agentforge.embeddings import BaseEmbedder
+from agentforge.embeddings.litellm_embedder import LiteLlmEmbedder
+from agentforge.embeddings.ollama import OllamaEmbedder
+from agentforge.embeddings.sentence_transformers_embedder import SentenceTransformerEmbedder
+from agentforge.memory import cosine
 
 
 class Spy(BaseEmbedder):
@@ -257,7 +257,7 @@ def test_cloud_config_reads_the_key_from_the_environment_by_name(monkeypatch):
 
 
 def test_unknown_provider_and_custom_registration():
-    from selagent.embeddings import register_embedder
+    from agentforge.embeddings import register_embedder
 
     with pytest.raises(ConfigurationError, match="Unknown embedding provider 'nope'.*ollama"):
         EmbeddingConfig(provider="nope", model="m").build()

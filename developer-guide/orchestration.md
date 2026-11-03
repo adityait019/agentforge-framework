@@ -1,6 +1,6 @@
-# Multi-Agent Orchestration
+﻿# Multi-Agent Orchestration
 
-`selagent-framework` supports sophisticated multi-agent architectures, from autonomous hierarchical delegation to hybrid deterministic-LLM pipelines.
+`agentforge-framework` supports sophisticated multi-agent architectures, from autonomous hierarchical delegation to hybrid deterministic-LLM pipelines.
 
 ---
 
@@ -40,7 +40,7 @@ flowchart TD
 The `as_tool` helper wraps any `BaseAgent` into a callable `BaseTool`:
 
 ```python
-from selagent import Agent, as_tool, load_llm_config
+from agentforge import Agent, as_tool, load_llm_config
 
 model = load_llm_config()
 

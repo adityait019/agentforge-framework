@@ -1,14 +1,14 @@
-"""Adapter for instantiating Agent and tool targets from EvalCase specifications."""
+﻿"""Adapter for instantiating Agent and tool targets from EvalCase specifications."""
 from __future__ import annotations
 
 import json
 from collections.abc import Sequence
 from typing import Any
 
-from selagent import Agent
-from selagent.tools import ToolLike
-from selagent.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
-from selagent.models.config import LlmConfig
+from agentforge import Agent
+from agentforge.tools import ToolLike
+from agentforge.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
+from agentforge.models.config import LlmConfig
 from evals.schemas.case import EvalCase, MockTurn
 
 
@@ -90,7 +90,7 @@ class DeterministicMockLlm(BaseLlm):
 
         if turn_idx < len(self.turns):
             turn = self.turns[turn_idx]
-            from selagent.models.base import ToolCall
+            from agentforge.models.base import ToolCall
             calls = [
                 ToolCall(
                     name=tc.tool,
@@ -121,8 +121,8 @@ class DeterministicMockLlm(BaseLlm):
         )
 
 
-from selagent.agents.base import BaseAgent
-from selagent.agents.workflow import LoopAgent, ParallelAgent, RouterAgent, SequentialAgent
+from agentforge.agents.base import BaseAgent
+from agentforge.agents.workflow import LoopAgent, ParallelAgent, RouterAgent, SequentialAgent
 
 
 def build_target_agent(case: EvalCase) -> BaseAgent:
@@ -145,7 +145,7 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
     if target_spec.entrypoint:
         model: BaseLlm | LlmConfig
         if target_spec.provider == "live":
-            from selagent.models.settings import load_llm_config
+            from agentforge.models.settings import load_llm_config
             model = load_llm_config(purpose="chat")
             if target_spec.temperature is not None:
                 model = model.model_copy(update={"temperature": target_spec.temperature})
@@ -223,7 +223,7 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
             )
         elif workflow_type == "router":
             if target_spec.provider == "live":
-                from selagent.models.settings import load_llm_config
+                from agentforge.models.settings import load_llm_config
                 router_model = load_llm_config(purpose="chat")
                 if target_spec.temperature is not None:
                     router_model = router_model.model_copy(update={"temperature": target_spec.temperature})
@@ -240,8 +240,8 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
             raise ValueError(f"Unsupported workflow type: {workflow_type}")
 
     # 3. Single Agent target
-    from selagent.tools.function_tool import FunctionTool
-    from selagent.hitl.requests import ApprovalDecision, ApprovalRequest
+    from agentforge.tools.function_tool import FunctionTool
+    from agentforge.hitl.requests import ApprovalDecision, ApprovalRequest
 
     tools: list[ToolLike] = []
     requires_approval = set(target_spec.requires_approval_tools)
@@ -250,7 +250,7 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
         fn = resolve_eval_tool(tool_name)
         if fn is not None:
             if tool_name in requires_approval:
-                from selagent.tools.base import BaseTool
+                from agentforge.tools.base import BaseTool
                 if isinstance(fn, BaseTool):
                     fn.requires_human_approval = True
                     tools.append(fn)
@@ -286,7 +286,7 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
 
     model: BaseLlm | LlmConfig
     if target_spec.provider == "live":
-        from selagent.models.settings import load_llm_config
+        from agentforge.models.settings import load_llm_config
         model = load_llm_config(purpose="chat")
         if target_spec.temperature is not None:
             model = model.model_copy(update={"temperature": target_spec.temperature})

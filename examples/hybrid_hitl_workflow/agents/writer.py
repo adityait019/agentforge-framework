@@ -1,7 +1,7 @@
-"""WriterAgent: drafts executive briefs, articles, and reports based on research findings."""
+﻿"""WriterAgent: drafts executive briefs, articles, and reports based on research findings."""
 from __future__ import annotations
 
-from selagent import (
+from agentforge import (
     Agent,
     AgentIdentity,
     AgentSpec,
@@ -38,7 +38,7 @@ def create_writer_agent(config: WorkflowConfig | None = None) -> Agent:
         specialization=Specialization(primary=PrimarySpecialization.DOCUMENTATION_GENERATION),
         capabilities=Capabilities(
             languages=["Python"],
-            frameworks=["selagent"],
+            frameworks=["agentforge"],
             platforms=["Linux", "Windows"],
         ),
     )

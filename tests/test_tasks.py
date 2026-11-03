@@ -1,10 +1,10 @@
-import asyncio
+﻿import asyncio
 import json
 
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from selagent import (
+from agentforge import (
     Agent,
     ApprovalBroker,
     ApprovalDecision,
@@ -22,7 +22,7 @@ from selagent import (
     tool_call,
     tool_calls,
 )
-from selagent.tasks import JobStatus, TaskTool
+from agentforge.tasks import JobStatus, TaskTool
 
 
 def make_agent(replies, tools, **kw):
@@ -128,7 +128,7 @@ async def test_idempotent_task_retries_until_success(monkeypatch):
     async def fake_sleep(d):
         delays.append(d)
 
-    monkeypatch.setattr("selagent.tasks.task_tool.asyncio.sleep", fake_sleep)
+    monkeypatch.setattr("agentforge.tasks.task_tool.asyncio.sleep", fake_sleep)
     calls = {"n": 0}
 
     @task(idempotent=True, retries=3, retry_delay_sec=1.0, retry_backoff=2.0)

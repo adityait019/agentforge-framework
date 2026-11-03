@@ -1,15 +1,15 @@
-"""Run:  python examples/quickstart.py
+﻿"""Run:  python examples/quickstart.py
 
-Uses a real model if OPENAI_API_KEY is set (needs: pip install 'selagent[litellm]'),
+Uses a real model if OPENAI_API_KEY is set (needs: pip install 'agentforge[litellm]'),
 otherwise a scripted MockLlm so the whole loop works offline.
 """
 import asyncio
 import os
 
 import json
-from selagent import Agent, LlmConfig, MockLlm, ToolContext, tool, tool_call,EventKind, Event, Message
-from selagent.runner import Runner
-from selagent.sessions import InMemorySessionService
+from agentforge import Agent, LlmConfig, MockLlm, ToolContext, tool, tool_call,EventKind, Event, Message
+from agentforge.runner import Runner
+from agentforge.sessions import InMemorySessionService
 from dotenv import load_dotenv
 
 load_dotenv(override=True)  # load .env file if present

@@ -1,6 +1,6 @@
-# selagent-framework Developer Documentation
+﻿# agentforge-framework Developer Documentation
 
-Welcome to the official developer documentation portal for **selagent-framework** (`selagent`), a small, async-first agent framework designed for Python 3.12+.
+Welcome to the official developer documentation portal for **agentforge-framework** (`agentforge`), a small, async-first agent framework designed for Python 3.12+.
 
 Whether you are building simple command-line scripts, deterministic multi-agent pipelines, human-in-the-loop approval workflows, or enterprise microservices backed by PostgreSQL and Redis, this guide provides complete architecture breakdowns, API references, tutorials, and production best practices.
 
@@ -89,7 +89,7 @@ flowchart TD
 
 ---
 
-## Key Highlights of selagent
+## Key Highlights of agentforge
 
 | Capability | What It Delivers |
 |---|---|
@@ -99,7 +99,7 @@ flowchart TD
 | **Zero-Resource Pausing** | `pause_for_human` stops execution without holding open event loops or database locks; resumes cleanly across restarts. |
 | **Secure Secret Management** | Holds env-var *names*, not credentials. Seamlessly resolves secrets from env vars, `_FILE` suffixes, or `/run/secrets/`. |
 | **Enterprise Auditability** | Automatic redaction of sensitive credentials and SHA-256 content hashing in tamper-resistant PostgreSQL logs. |
-| **Evaluation & Safety Benchmarks** | Native `selagent-evals` CLI with declarative YAML datasets, deterministic mock LLMs, hard safety overrides, trace replay, and CI/CD gates. |
+| **Evaluation & Safety Benchmarks** | Native `agentforge-evals` CLI with declarative YAML datasets, deterministic mock LLMs, hard safety overrides, trace replay, and CI/CD gates. |
 | **Production Ready** | Turnkey FastAPI server (`create_app`) with REST endpoints, SSE, WebSockets, and strict API key authentication. |
 
 ---

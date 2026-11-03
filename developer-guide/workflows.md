@@ -1,6 +1,6 @@
-# Workflow Agents
+﻿# Workflow Agents
 
-In addition to autonomous ReAct agents, `selagent-framework` provides four **deterministic workflow agents** in `selagent.agents.workflow`:
+In addition to autonomous ReAct agents, `agentforge-framework` provides four **deterministic workflow agents** in `agentforge.agents.workflow`:
 
 1. **`SequentialAgent`**: Pipeline execution (chain of agents).
 2. **`ParallelAgent`**: Concurrent fan-out execution.
@@ -36,8 +36,8 @@ flowchart LR
 ### Code Example
 
 ```python
-from selagent.agents.workflow import SequentialAgent
-from selagent import Agent, load_llm_config
+from agentforge.agents.workflow import SequentialAgent
+from agentforge import Agent, load_llm_config
 
 model = load_llm_config()
 
@@ -78,8 +78,8 @@ flowchart TD
 ### Code Example
 
 ```python
-from selagent.agents.workflow import ParallelAgent
-from selagent import Agent, load_llm_config
+from agentforge.agents.workflow import ParallelAgent
+from agentforge import Agent, load_llm_config
 
 model = load_llm_config()
 
@@ -124,8 +124,8 @@ flowchart TD
 ### Code Example
 
 ```python
-from selagent.agents.workflow import LoopAgent
-from selagent import Agent, load_llm_config
+from agentforge.agents.workflow import LoopAgent
+from agentforge import Agent, load_llm_config
 
 writer = Agent(
     model=load_llm_config(),
@@ -165,8 +165,8 @@ flowchart TD
 ### Code Example
 
 ```python
-from selagent.agents.workflow import RouterAgent
-from selagent import Agent, load_llm_config
+from agentforge.agents.workflow import RouterAgent
+from agentforge import Agent, load_llm_config
 
 model = load_llm_config()
 

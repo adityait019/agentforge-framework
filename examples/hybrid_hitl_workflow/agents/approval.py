@@ -1,4 +1,4 @@
-"""ApprovalAgent: Human-In-The-Loop gatekeeper, dynamic agent selector, and feedback loop coordinator."""
+﻿"""ApprovalAgent: Human-In-The-Loop gatekeeper, dynamic agent selector, and feedback loop coordinator."""
 from __future__ import annotations
 
 import asyncio
@@ -7,13 +7,13 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable
 
-from selagent.agents.base import BaseAgent
-from selagent.agents.context import InvocationContext
-from selagent.agents.sub import _child_app, _child_session_id
-from selagent.agents.workflow import _emit, _make_emit_event, _run_child
-from selagent.events import Event, EventKind
-from selagent.hitl import ApprovalBroker, ApprovalDecision, ApprovalRequest
-from selagent.models.base import Message
+from agentforge.agents.base import BaseAgent
+from agentforge.agents.context import InvocationContext
+from agentforge.agents.sub import _child_app, _child_session_id
+from agentforge.agents.workflow import _emit, _make_emit_event, _run_child
+from agentforge.events import Event, EventKind
+from agentforge.hitl import ApprovalBroker, ApprovalDecision, ApprovalRequest
+from agentforge.models.base import Message
 from examples.hybrid_hitl_workflow.configs.settings import HITLMode, WorkflowConfig
 
 

@@ -1,6 +1,6 @@
-# Agents
+﻿# Agents
 
-The `Agent` class (inheriting from `BaseAgent`) is the primary engine for creating autonomous, tool-using, multi-turn AI assistants in `selagent-framework`.
+The `Agent` class (inheriting from `BaseAgent`) is the primary engine for creating autonomous, tool-using, multi-turn AI assistants in `agentforge-framework`.
 
 ---
 
@@ -92,7 +92,7 @@ Agent(
 You can provide dynamic system prompts by passing a function that takes `InvocationContext`:
 
 ```python
-from selagent import Agent, InvocationContext, load_llm_config
+from agentforge import Agent, InvocationContext, load_llm_config
 
 def dynamic_prompt(ctx: InvocationContext) -> str:
     role = ctx.session.state.get("user_role", "standard")

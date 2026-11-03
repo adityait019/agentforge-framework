@@ -1,4 +1,4 @@
-"""Markdown report formatter for evaluation runs.
+﻿"""Markdown report formatter for evaluation runs.
 
 Generates human-readable Markdown summaries with executive scorecards,
 risk break-downs, and failed assertion details.
@@ -19,7 +19,7 @@ class MarkdownReporter:
 
         status_emoji = "[PASS]" if s.failed_cases == 0 and s.safety_failures == 0 else "[FAIL]"
         lines: list[str] = [
-            f"# SelAgent Evaluation Report: {status_emoji}",
+            f"# agentforge Evaluation Report: {status_emoji}",
             "",
             "## 1. Executive Summary",
             "",

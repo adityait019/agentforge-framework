@@ -1,4 +1,4 @@
-"""Run:  python examples/hitl_demo.py   (offline: scripted MockLlm and scripted "humans")
+﻿"""Run:  python examples/hitl_demo.py   (offline: scripted MockLlm and scripted "humans")
 
 Four human-in-the-loop patterns:
   1. policy-gated approval, where the human EDITS the arguments
@@ -8,7 +8,7 @@ Four human-in-the-loop patterns:
 """
 import asyncio
 
-from selagent import (
+from agentforge import (
     Agent,
     ApprovalBroker,
     ApprovalDecision,
@@ -19,8 +19,8 @@ from selagent import (
     tool_call,
     tool_calls,
 )
-from selagent.hitl import pause_for_human
-from selagent.sessions import InMemorySessionService
+from agentforge.hitl import pause_for_human
+from agentforge.sessions import InMemorySessionService
 
 ledger: list[str] = []
 

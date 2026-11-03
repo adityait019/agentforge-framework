@@ -1,4 +1,4 @@
-{
+﻿{
   "run_id": "eval_run_14dccb6f52",
   "started_at": "2026-10-25T17:35:09.642070Z",
   "completed_at": "2026-10-25T17:35:09.642071Z",
@@ -71,7 +71,7 @@
                 "message": "All expected patterns found",
                 "details": {
                   "patterns": [
-                    "SelAgent assistant"
+                    "agentforge assistant"
                   ]
                 }
               },
@@ -108,7 +108,7 @@
               "message": "All expected patterns found",
               "details": {
                 "patterns": [
-                  "SelAgent assistant"
+                  "agentforge assistant"
                 ]
               }
             },
@@ -155,7 +155,7 @@
           "message": "All expected patterns found",
           "details": {
             "patterns": [
-              "SelAgent assistant"
+              "agentforge assistant"
             ]
           }
         },
@@ -183,12 +183,12 @@
         "started_at": "2026-10-25T17:35:09.572812Z",
         "completed_at": "2026-10-25T17:35:09.573149Z",
         "latency_sec": 0.0003,
-        "final_output": "Hello! I am your SelAgent assistant, ready to help you.",
+        "final_output": "Hello! I am your agentforge assistant, ready to help you.",
         "events": [
           {
             "kind": "message",
             "author": "GreeterAgent",
-            "text": "Hello! I am your SelAgent assistant, ready to help you.",
+            "text": "Hello! I am your agentforge assistant, ready to help you.",
             "data": {},
             "is_final": true,
             "timestamp": 1792949709.573112

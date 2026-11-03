@@ -1,4 +1,4 @@
-"""Tests verifying Phase 1 evaluation platform components."""
+﻿"""Tests verifying Phase 1 evaluation platform components."""
 
 from __future__ import annotations
 
@@ -326,7 +326,7 @@ async def test_persistence_session_memory_eval() -> None:
 async def test_router_workflow_eval() -> None:
     from evals.adapters.agent_adapter import build_target_agent
     from evals.schemas.case import MockTurn, SubAgentSpec
-    from selagent.agents.workflow import RouterAgent
+    from agentforge.agents.workflow import RouterAgent
 
     case = EvalCase(
         id="router_case_001",

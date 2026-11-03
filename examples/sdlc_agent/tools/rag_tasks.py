@@ -1,4 +1,4 @@
-"""Native SEL Tasks for RAG querying and knowledge retrieval.
+﻿"""Native SEL Tasks for RAG querying and knowledge retrieval.
 
 Wraps RAGClient into @task primitives with automatic retries, exponential backoff,
 timeout enforcement, and OpenAPI schema generation.
@@ -8,11 +8,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from selagent import task
+from agentforge import task
 from examples.sdlc_agent.configs.settings import SDLCConfig
 from examples.sdlc_agent.tools.rag_client import RAGClient
 
-logger = logging.getLogger("selagent.sdlc.rag_tasks")
+logger = logging.getLogger("agentforge.sdlc.rag_tasks")
 
 # Module-level client instance (can be configured)
 _default_client: RAGClient | None = None

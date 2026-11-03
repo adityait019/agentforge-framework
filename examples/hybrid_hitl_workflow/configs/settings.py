@@ -1,4 +1,4 @@
-"""Configuration and model provider resolution for the Hybrid HITL Multi-Agent Workflow."""
+﻿"""Configuration and model provider resolution for the Hybrid HITL Multi-Agent Workflow."""
 from __future__ import annotations
 
 import os
@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-from selagent.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
-from selagent.models.config import LlmConfig
+from agentforge.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
+from agentforge.models.config import LlmConfig
 from dotenv import load_dotenv
 load_dotenv(override=True)
 
@@ -21,7 +21,7 @@ class HITLMode(str, Enum):
 @dataclass
 class WorkflowConfig:
     """Configuration options for hybrid HITL workflows."""
-    provider: str = "framework"  # "framework" (uses selagent framework model config), "azure", "openai", "mock", etc.
+    provider: str = "framework"  # "framework" (uses agentforge framework model config), "azure", "openai", "mock", etc.
     model_name: str = "gpt-4o-mini"
     hitl_mode: HITLMode = HITLMode.CONSOLE
     max_loop_iterations: int = 4
@@ -31,9 +31,9 @@ class WorkflowConfig:
     @classmethod
     def from_env(cls) -> WorkflowConfig:
         """Create config from environment variables, using framework model config or falling back to mock LLM."""
-        provider = os.getenv("SELAGENT_PROVIDER", "framework").lower()
-        model_name = os.getenv("SELAGENT_MODEL") or os.getenv("DEPLOYMENT_NAME") or "gpt-4o-mini"
-        mode_str = os.getenv("SELAGENT_HITL_MODE", "console").lower()
+        provider = os.getenv("agentforge_PROVIDER", "framework").lower()
+        model_name = os.getenv("agentforge_MODEL") or os.getenv("DEPLOYMENT_NAME") or "gpt-4o-mini"
+        mode_str = os.getenv("agentforge_HITL_MODE", "console").lower()
         try:
             hitl_mode = HITLMode(mode_str)
         except ValueError:
@@ -110,7 +110,7 @@ class SmartAgentMockLlm(BaseLlm):
                 )
             if "who are you" in prompt_lower:
                 return (
-                    "I am the Enterprise AI Assistant powered by the selagent-framework. "
+                    "I am the Enterprise AI Assistant powered by the agentforge-framework. "
                     "I can handle casual chats as well as complex multi-agent workflows (planning, research, writing, review)."
                 )
             return (
@@ -198,7 +198,7 @@ class SmartAgentMockLlm(BaseLlm):
 
 
 def get_agent_model(*args: Any, **kwargs: Any) -> BaseLlm | LlmConfig:
-    """Return configured model from selagent-framework or context-aware mock for the given agent role."""
+    """Return configured model from agentforge-framework or context-aware mock for the given agent role."""
     role = "general_talk"
     cfg = None
     for a in args:
@@ -212,23 +212,23 @@ def get_agent_model(*args: Any, **kwargs: Any) -> BaseLlm | LlmConfig:
         cfg = kwargs["config"]
 
     # Check if mock is explicitly requested via environment variable or config
-    force_mock = os.getenv("SELAGENT_PROVIDER", "").lower() == "mock" or (
+    force_mock = os.getenv("agentforge_PROVIDER", "").lower() == "mock" or (
         cfg is not None and getattr(cfg, "provider", "").lower() == "mock"
     )
 
     if not force_mock:
         # If a custom third-party provider is explicitly set (e.g., openai, ollama)
         if cfg and cfg.provider.lower() not in ("framework", "auto", "azure", "gemini", ""):
-            model_name = cfg.model_name or os.getenv("SELAGENT_MODEL", "gpt-4o-mini")
+            model_name = cfg.model_name or os.getenv("agentforge_MODEL", "gpt-4o-mini")
             return LlmConfig(
                 provider=cfg.provider,
                 model=model_name,
                 temperature=cfg.temperature,
             )
 
-        # 1. Primary: Use selagent-framework's native load_llm_config
+        # 1. Primary: Use agentforge-framework's native load_llm_config
         try:
-            from selagent.models.settings import load_llm_config
+            from agentforge.models.settings import load_llm_config
             llm_cfg = load_llm_config(purpose="chat")
             if cfg and cfg.temperature is not None:
                 llm_cfg = llm_cfg.model_copy(update={"temperature": cfg.temperature})

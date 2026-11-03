@@ -1,4 +1,4 @@
-"""Tests for selagent structured and contextual logging subsystem."""
+﻿"""Tests for agentforge structured and contextual logging subsystem."""
 from __future__ import annotations
 
 import io
@@ -6,7 +6,7 @@ import json
 import logging
 import pytest
 
-from selagent.logging import (
+from agentforge.logging import (
     ConsoleFormatter,
     ContextFilter,
     JsonFormatter,
@@ -70,7 +70,7 @@ def test_json_formatter_structured_output_and_redaction() -> None:
     set_log_context(session_id="ses_json", agent_name="JsonBot")
 
     record = logging.LogRecord(
-        name="selagent.test",
+        name="agentforge.test",
         level=logging.WARNING,
         pathname=__file__,
         lineno=20,
@@ -101,7 +101,7 @@ def test_console_formatter_output() -> None:
     set_log_context(session_id="ses_abc12345678", agent_name="ConsoleAgent")
 
     record = logging.LogRecord(
-        name="selagent.agent",
+        name="agentforge.agent",
         level=logging.INFO,
         pathname=__file__,
         lineno=30,
@@ -115,7 +115,7 @@ def test_console_formatter_output() -> None:
     out = formatter.format(record)
 
     assert "[INFO ]" in out
-    assert "selagent.agent:" in out
+    assert "agentforge.agent:" in out
     assert "[agent:ConsoleAgent sess:ses_abc123]" in out
     assert "Agent started turn" in out
     clear_log_context()
@@ -123,7 +123,7 @@ def test_console_formatter_output() -> None:
 
 def test_configure_logging_integration() -> None:
     stream = io.StringIO()
-    logger = configure_logging(level="INFO", json_format=True, stream=stream, logger_name="selagent.integration")
+    logger = configure_logging(level="INFO", json_format=True, stream=stream, logger_name="agentforge.integration")
 
     with log_context(session_id="ses_test_stream", agent_name="TestStream"):
         logger.info("Executing integration test message")

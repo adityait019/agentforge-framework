@@ -1,9 +1,9 @@
-"""The point of Phase 5: kill the process mid-conversation, start a new one, carry on."""
+﻿"""The point of Phase 5: kill the process mid-conversation, start a new one, carry on."""
 import asyncio
 
 import pytest
 
-from selagent import (
+from agentforge import (
     Agent,
     ApprovalDecision,
     HashEmbedder,
@@ -14,8 +14,8 @@ from selagent import (
     tool,
     tool_calls,
 )
-from selagent.hitl import pause_for_human
-from selagent.storage.postgres import (
+from agentforge.hitl import pause_for_human
+from agentforge.storage.postgres import (
     PgVectorMemory,
     PostgresAuditLog,
     PostgresJobStore,
@@ -147,7 +147,7 @@ async def test_a_run_survives_the_process_dying(sessions_kind):
 @pytest.mark.parametrize("servers", [2, 8])
 async def test_many_servers_resuming_one_approval_run_the_action_exactly_once(servers):
     """A double-clicked Approve button, or a retry storm: the refund must happen once."""
-    from selagent import PendingRequestsError, SessionConflictError, UnknownRequestError
+    from agentforge import PendingRequestsError, SessionConflictError, UnknownRequestError
 
     db = await open_postgres(dimensions=64)
     calls: list = []

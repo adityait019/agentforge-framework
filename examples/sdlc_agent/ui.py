@@ -1,4 +1,4 @@
-"""Executive Gradio Web UI for the SEL SDLC Autonomous Multi-Agent Platform."""
+﻿"""Executive Gradio Web UI for the SEL SDLC Autonomous Multi-Agent Platform."""
 from __future__ import annotations
 
 import asyncio
@@ -804,7 +804,7 @@ def create_sdlc_ui() -> gr.Blocks:
             with gr.Tab("Conversational Advisory", id="tab_advisory"):
                 gr.Markdown("### 💬 Cortex SDLC Solutions Consultant (GeneralTalkAgent)")
                 chatbot = gr.Chatbot(label="SDLC Expert Chat", height=450)
-                chat_msg = gr.Textbox(placeholder="Ask a question about BDD, C4 models, SelAgent, or Digital Withdrawal architecture...")
+                chat_msg = gr.Textbox(placeholder="Ask a question about BDD, C4 models, agentforge, or Digital Withdrawal architecture...")
                 chat_send_btn = gr.Button("Send", variant="primary")
 
         # -------------------------------------------------------------

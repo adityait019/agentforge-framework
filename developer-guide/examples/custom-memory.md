@@ -1,4 +1,4 @@
-# Example: Custom Memory Backend
+﻿# Example: Custom Memory Backend
 
 This example demonstrates how to implement a custom memory backend by subclassing `BaseMemory` and integrating it with an `Agent`.
 
@@ -13,9 +13,9 @@ Save this code as `custom_memory_demo.py`:
 import asyncio
 from datetime import UTC, datetime
 from typing import Any
-from selagent import Agent, MockLlm
-from selagent.embeddings import BaseEmbedder, EmbeddingConfig
-from selagent.memory.base import BaseMemory, MemoryRecord, check_content, cosine
+from agentforge import Agent, MockLlm
+from agentforge.embeddings import BaseEmbedder, EmbeddingConfig
+from agentforge.memory.base import BaseMemory, MemoryRecord, check_content, cosine
 
 class SimpleInMemoryMemory(BaseMemory):
     """Custom memory backend implementing user-scoped storage with vector search."""
@@ -104,7 +104,7 @@ async def main():
 
     # 1. Add memory directly
     await custom_memory.add(
-        app_name="selagent",
+        app_name="agentforge",
         user_id="alice",
         content="Alice prefers vegetarian meals and dislikes olives.",
     )

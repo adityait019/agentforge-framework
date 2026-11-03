@@ -1,8 +1,8 @@
-# Phase 7: Sub-Agents & Workflow Agents — Design Plan
+﻿# Phase 7: Sub-Agents & Workflow Agents — Design Plan
 
 ## Overview
 
-Phase 7 adds a **composition layer** to selagent: agents that orchestrate other agents.
+Phase 7 adds a **composition layer** to agentforge: agents that orchestrate other agents.
 The pattern stays true to the framework's core rules:
 - Every sub-run produces the same `Event` stream as a top-level run.
 - Sessions are **namespaced** by sub-agent so the parent's history never blurs with the child's.
@@ -11,7 +11,7 @@ The pattern stays true to the framework's core rules:
 
 ---
 
-## New Event Kinds (selagent/events.py)
+## New Event Kinds (agentforge/events.py)
 
 | Kind | When |
 |---|---|
@@ -20,7 +20,7 @@ The pattern stays true to the framework's core rules:
 
 ---
 
-## New Module: selagent/agents/sub.py
+## New Module: agentforge/agents/sub.py
 
 ### 1. `AgentTool`
 Wraps any `BaseAgent` as a `BaseTool` the parent LLM can call.
@@ -46,7 +46,7 @@ agent = Agent(model=..., name="orchestrator", tools=[reviewer])
 
 ---
 
-## New Module: selagent/agents/workflow.py
+## New Module: agentforge/agents/workflow.py
 
 All workflow agents extend `BaseAgent` and override `run_async()`.
 They **do not** use an LLM themselves; they manage a fixed pipeline.
@@ -123,12 +123,12 @@ This means:
 
 | File | Action |
 |---|---|
-| `selagent/agents/sub.py` | New — `AgentTool`, `as_tool` |
-| `selagent/agents/workflow.py` | New — `SequentialAgent`, `ParallelAgent`, `LoopAgent`, `RouterAgent` |
-| `selagent/events.py` | Add `SUB_AGENT_CALL`, `SUB_AGENT_RESULT` to `EventKind` |
-| `selagent/agents/__init__.py` | New — re-exports |
-| `selagent/__init__.py` | Export new public surface |
-| `selagent/errors.py` | Add `SubAgentError` |
+| `agentforge/agents/sub.py` | New — `AgentTool`, `as_tool` |
+| `agentforge/agents/workflow.py` | New — `SequentialAgent`, `ParallelAgent`, `LoopAgent`, `RouterAgent` |
+| `agentforge/events.py` | Add `SUB_AGENT_CALL`, `SUB_AGENT_RESULT` to `EventKind` |
+| `agentforge/agents/__init__.py` | New — re-exports |
+| `agentforge/__init__.py` | Export new public surface |
+| `agentforge/errors.py` | Add `SubAgentError` |
 | `tests/test_sub_agents.py` | New — full async test suite (MockLlm) |
 | `tests/test_workflow_agents.py` | New — all four workflow agents |
 | `examples/workflow_demo.py` | New — offline demo with MockLlm |

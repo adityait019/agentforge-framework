@@ -1,12 +1,12 @@
-import asyncio
+﻿import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from selagent import Agent, InMemoryJobStore, MockLlm, Runner, TaskManager, ToolContext, task, tool_call
-from selagent.sessions import InMemorySessionService
-from selagent.storage.postgres import PostgresJobStore
-from selagent.tasks import Job, JobStatus
+from agentforge import Agent, InMemoryJobStore, MockLlm, Runner, TaskManager, ToolContext, task, tool_call
+from agentforge.sessions import InMemorySessionService
+from agentforge.storage.postgres import PostgresJobStore
+from agentforge.tasks import Job, JobStatus
 from tests.backends import open_postgres
 
 NOW = lambda: datetime.now(UTC)  # noqa: E731

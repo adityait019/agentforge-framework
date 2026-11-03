@@ -1,4 +1,4 @@
-"""Tests for Phase 6: FastAPI REST + WebSocket server.
+﻿"""Tests for Phase 6: FastAPI REST + WebSocket server.
 
 All tests use MockLlm — no API key or network required.
 Uses FastAPI's TestClient (httpx sync) and starlette's TestClient for SSE.
@@ -12,9 +12,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from selagent import Agent, MockLlm, Runner, tool_call
-from selagent.server import ApiKeyAuth, DevAuth, ServerConfig, create_app
-from selagent.sessions import InMemorySessionService
+from agentforge import Agent, MockLlm, Runner, tool_call
+from agentforge.server import ApiKeyAuth, DevAuth, ServerConfig, create_app
+from agentforge.sessions import InMemorySessionService
 
 
 
@@ -274,7 +274,7 @@ def test_agent_card_public_when_configured() -> None:
     ag = _simple_agent()
     svc = InMemorySessionService()
     runner = Runner(ag, session_service=svc, validate_config=False)
-    from selagent.server.auth import ApiKeyAuth as AKA
+    from agentforge.server.auth import ApiKeyAuth as AKA
     app = create_app(runner, auth=AKA({GOOD_KEY: "alice:user"}), config=config)
     client = TestClient(app, raise_server_exceptions=False)
     r = client.get("/agent-card")

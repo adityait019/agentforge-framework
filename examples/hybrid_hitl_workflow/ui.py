@@ -1,4 +1,4 @@
-"""Enterprise Gradio Web UI for the Hybrid Human-In-The-Loop Multi-Agent Workflow."""
+﻿"""Enterprise Gradio Web UI for the Hybrid Human-In-The-Loop Multi-Agent Workflow."""
 from __future__ import annotations
 
 import asyncio
@@ -264,9 +264,9 @@ def build_gradio_ui() -> gr.Blocks:
     )
 
     deployment_name = os.getenv("DEPLOYMENT_NAME") or os.getenv("AZURE_OPENAI_DEPLOYMENT", "Azure OpenAI")
-    provider_name = os.getenv("SELAGENT_PROVIDER", "custom_azure")
+    provider_name = os.getenv("agentforge_PROVIDER", "custom_azure")
 
-    demo = gr.Blocks(title="SelAgent Hybrid HITL Multi-Agent Studio", theme=theme, css=CUSTOM_CSS)
+    demo = gr.Blocks(title="agentforge Hybrid HITL Multi-Agent Studio", theme=theme, css=CUSTOM_CSS)
 
     with demo:
         # Hero Header Banner
@@ -276,7 +276,7 @@ def build_gradio_ui() -> gr.Blocks:
                 <div class="studio-title-row">
                     <span class="studio-logo-icon">🤖</span>
                     <div>
-                        <h1 class="studio-title">SelAgent Enterprise Multi-Agent Studio</h1>
+                        <h1 class="studio-title">agentforge Enterprise Multi-Agent Studio</h1>
                         <p class="studio-subtitle">Autonomous Multi-Agent Orchestration with Human-In-The-Loop Governance</p>
                     </div>
                 </div>
@@ -754,7 +754,7 @@ def build_gradio_ui() -> gr.Blocks:
                 return f"❌ Session `{session_id}` not found.", {"error": "Not found"}
 
             session = await state.session_service.get_session(
-                app_name="selagent", user_id=state.user_id, session_id=session_id
+                app_name="agentforge", user_id=state.user_id, session_id=session_id
             )
             if not session:
                 return f"ℹ️ No events logged yet for session `{session_id}`.", {"session_id": session_id, "events": []}

@@ -1,4 +1,4 @@
-"""Phase 7 offline demo — run with:   python examples/workflow_demo.py
+﻿"""Phase 7 offline demo — run with:   python examples/workflow_demo.py
 
 Demonstrates all four workflow agents using MockLlm (no API key needed):
 
@@ -10,7 +10,7 @@ Demonstrates all four workflow agents using MockLlm (no API key needed):
 """
 import asyncio
 
-from selagent import (
+from agentforge import (
     Agent,
     Event,
     EventKind,
@@ -18,9 +18,9 @@ from selagent import (
     Runner,
     tool_call,
 )
-from selagent.agents.sub import as_tool
-from selagent.agents.workflow import LoopAgent, ParallelAgent, RouterAgent, SequentialAgent
-from selagent.sessions import InMemorySessionService
+from agentforge.agents.sub import as_tool
+from agentforge.agents.workflow import LoopAgent, ParallelAgent, RouterAgent, SequentialAgent
+from agentforge.sessions import InMemorySessionService
 
 
 # -- helpers --------------------------------------------------------------------
@@ -48,7 +48,7 @@ async def run(agent, message: str, *, label: str) -> None:
     result = await runner.run(message, user_id="demo")
     print(f"  Input : {message!r}")
     print(f"  Output: {result.text!r}")
-    session = await svc.get_session(app_name="selagent", user_id="demo", session_id=result.session_id)
+    session = await svc.get_session(app_name="agentforge", user_id="demo", session_id=result.session_id)
     if session:
         sub_calls = [e for e in session.events if e.kind == EventKind.SUB_AGENT_CALL]
         sub_results = [e for e in session.events if e.kind == EventKind.SUB_AGENT_RESULT]
@@ -94,7 +94,7 @@ async def demo_parallel() -> None:
 async def demo_loop() -> None:
     counter: dict[str, int] = {"n": 0}
 
-    from selagent.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
+    from agentforge.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
 
     class RefineLlm(BaseLlm):
         async def generate(self, request: LlmRequest) -> LlmResponse:
@@ -193,7 +193,7 @@ async def demo_agent_tool() -> None:
     result = await runner.run("Can you analyse the latest data?", user_id="demo")
     print(f"  Input : 'Can you analyse the latest data?'")
     print(f"  Output: {result.text!r}")
-    session = await svc.get_session(app_name="selagent", user_id="demo", session_id=result.session_id)
+    session = await svc.get_session(app_name="agentforge", user_id="demo", session_id=result.session_id)
     if session:
         sub_calls = [e for e in session.events if e.kind == EventKind.SUB_AGENT_CALL]
         print(f"  Audit : {len(sub_calls)} sub_agent_call(s) in parent session")
@@ -203,7 +203,7 @@ async def demo_agent_tool() -> None:
 
 
 async def main() -> None:
-    print("selagent Phase 7 — Sub-Agents & Workflow Agents Demo")
+    print("agentforge Phase 7 — Sub-Agents & Workflow Agents Demo")
     print("(all offline, no API key required)")
 
     await demo_sequential()

@@ -1,6 +1,6 @@
-# How-To: Creating an Agent
+﻿# How-To: Creating an Agent
 
-This step-by-step guide walks you through creating a production-grade agent in `selagent-framework`.
+This step-by-step guide walks you through creating a production-grade agent in `agentforge-framework`.
 
 ---
 
@@ -9,7 +9,7 @@ This step-by-step guide walks you through creating a production-grade agent in `
 First, define your model settings. You can use declarative `LlmConfig` or load settings from your `.env` file via `load_llm_config()`:
 
 ```python
-from selagent import load_llm_config
+from agentforge import load_llm_config
 
 # Reads AZURE_OPENAI_* or GEMINI_* settings automatically
 model = load_llm_config()
@@ -18,7 +18,7 @@ model = load_llm_config()
 Or configure manually:
 
 ```python
-from selagent import LlmConfig
+from agentforge import LlmConfig
 
 # Direct HTTP adapter (no external SDK or litellm required)
 model = LlmConfig(
@@ -57,7 +57,7 @@ def dynamic_instruction(ctx) -> str:
 Convert business logic functions into tools using `@tool` or `@task`:
 
 ```python
-from selagent import tool, ToolContext
+from agentforge import tool, ToolContext
 
 @tool
 def check_vpn_status(username: str, ctx: ToolContext) -> dict:
@@ -76,8 +76,8 @@ def check_vpn_status(username: str, ctx: ToolContext) -> dict:
 Declare runtime requirements and metadata using `AgentSpec`:
 
 ```python
-from selagent import AgentIdentity, AgentSpec, Capabilities, Specialization
-from selagent.spec import Config
+from agentforge import AgentIdentity, AgentSpec, Capabilities, Specialization
+from agentforge.spec import Config
 
 spec = AgentSpec(
     identity=AgentIdentity(
@@ -99,7 +99,7 @@ spec = AgentSpec(
 Assemble the components:
 
 ```python
-from selagent import Agent
+from agentforge import Agent
 
 agent = Agent(
     model=model,

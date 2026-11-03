@@ -1,12 +1,12 @@
-# Events & Streaming
+﻿# Events & Streaming
 
-`selagent-framework` is built on a streaming, event-driven architecture. Every user interaction, model reasoning step, tool call, approval decision, and background task is emitted as a typed `Event`.
+`agentforge-framework` is built on a streaming, event-driven architecture. Every user interaction, model reasoning step, tool call, approval decision, and background task is emitted as a typed `Event`.
 
 ---
 
 ## 1. The `Event` Data Model
 
-Defined in `selagent.events`, an `Event` represents an immutable point-in-time state transition:
+Defined in `agentforge.events`, an `Event` represents an immutable point-in-time state transition:
 
 ```python
 class Event(BaseModel):
@@ -54,7 +54,7 @@ Use `run_stream()` to consume events asynchronously as they are produced:
 
 ```python
 import asyncio
-from selagent import Agent, EventKind, load_llm_config, tool
+from agentforge import Agent, EventKind, load_llm_config, tool
 
 @tool
 def lookup_sku(sku: str) -> str:
@@ -133,4 +133,4 @@ flowchart LR
 ### Key Security & Compliance Guarantees:
 1. **Automatic Secret Redaction**: Parameter values associated with keys like `password`, `token`, `api_key`, `secret`, `authorization`, `ssn`, `cvv`, and `otp` are replaced with `[REDACTED]`.
 2. **Privacy-Preserving Content Hashes**: Large conversational texts and raw tool results are not copied into the audit log (preventing duplicate storage of PII). Only text lengths and SHA-256 cryptographic digests are recorded.
-3. **Database Write-Once Invariant**: The PostgreSQL migration attaches a database trigger that rejects any `UPDATE`, `DELETE`, or `TRUNCATE` operations on `selagent_audit_log`.
+3. **Database Write-Once Invariant**: The PostgreSQL migration attaches a database trigger that rejects any `UPDATE`, `DELETE`, or `TRUNCATE` operations on `agentforge_audit_log`.

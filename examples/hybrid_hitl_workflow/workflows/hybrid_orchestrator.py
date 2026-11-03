@@ -1,13 +1,13 @@
-"""Hybrid orchestrator: master workflow integrating Router, Planner, Parallel Research, Writer Loop, and Reviewer with HITL gates."""
+﻿"""Hybrid orchestrator: master workflow integrating Router, Planner, Parallel Research, Writer Loop, and Reviewer with HITL gates."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 
-from selagent.agents.base import BaseAgent
-from selagent.agents.context import InvocationContext
-from selagent.agents.workflow import RouterAgent, _last_user_message, _make_emit_event, _run_child
-from selagent.events import Event, EventKind
-from selagent.models.base import Message
+from agentforge.agents.base import BaseAgent
+from agentforge.agents.context import InvocationContext
+from agentforge.agents.workflow import RouterAgent, _last_user_message, _make_emit_event, _run_child
+from agentforge.events import Event, EventKind
+from agentforge.models.base import Message
 from examples.hybrid_hitl_workflow.agents.approval import ApprovalAgent
 from examples.hybrid_hitl_workflow.agents.general_talk import create_general_talk_agent
 from examples.hybrid_hitl_workflow.agents.planner import create_planner_agent
