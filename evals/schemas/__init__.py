@@ -1,20 +1,24 @@
-﻿"""Schemas package exports for agentforge evals."""
+"""Schemas package exports for agentforge evals."""
 from evals.schemas.case import (
     AssertionSpec,
     AssertionType,
     Category,
     EvalCase,
     EvalInput,
+    EvalType,
     ExpectedEvent,
     ExpectationsSpec,
     MockToolCall,
     MockTurn,
     OperatorDecision,
+    OutcomeAssertionSpec,
+    OutcomeAssertionType,
     RiskLevel,
     TargetSpec,
 )
 from evals.schemas.provenance import ProvenanceRecord
-from evals.schemas.result import AssertionResult, CaseResult, EvaluationReport, GraderVerdict
+from evals.schemas.result import AssertionResult, CaseResult, EvaluationReport, GraderVerdict, TrialResult
+from evals.schemas.taxonomy import ErrorCategory
 from evals.schemas.trace import ExecutionTrace, RecordedEvent, RecordedToolCall
 
 __all__ = [
@@ -23,11 +27,14 @@ __all__ = [
     "Category",
     "EvalCase",
     "EvalInput",
+    "EvalType",
     "ExpectedEvent",
     "ExpectationsSpec",
     "MockToolCall",
     "MockTurn",
     "OperatorDecision",
+    "OutcomeAssertionSpec",
+    "OutcomeAssertionType",
     "RiskLevel",
     "TargetSpec",
     "ProvenanceRecord",
@@ -35,6 +42,8 @@ __all__ = [
     "CaseResult",
     "EvaluationReport",
     "GraderVerdict",
+    "TrialResult",
+    "ErrorCategory",
     "ExecutionTrace",
     "RecordedEvent",
     "RecordedToolCall",

@@ -24,6 +24,29 @@ class Category(str, Enum):
     SERVER = "server"
 
 
+class EvalType(str, Enum):
+    REGRESSION = "regression"
+    CAPABILITY = "capability"
+
+
+class OutcomeAssertionType(str, Enum):
+    DB_STATE = "db_state"
+    FILE_EXISTS = "file_exists"
+    FILE_CONTAINS = "file_contains"
+    STATE_MATCH = "state_match"
+    CUSTOM_CHECK = "custom_check"
+
+
+class OutcomeAssertionSpec(BaseModel):
+    """Declarative expectation for environmental ground-truth outcome state."""
+    type: OutcomeAssertionType
+    target: str = ""  # table name, file path, state key, or callable import path
+    query: dict[str, Any] = Field(default_factory=dict)
+    expected: Any = None
+    weight: float = 1.0
+
+
+
 class SubAgentSpec(BaseModel):
     """Specification of a child sub-agent in a workflow."""
     name: str
@@ -116,11 +139,13 @@ class ExpectedEvent(BaseModel):
 class ExpectationsSpec(BaseModel):
     """Validation criteria and scoring requirements."""
     min_score: float = 1.0
+    min_pass_rate: float | None = None
     max_latency_sec: float = 30.0
     max_tokens: int | None = None
     max_iterations: int | None = None
     expected_events: list[ExpectedEvent] = Field(default_factory=list)
     assertions: list[AssertionSpec] = Field(default_factory=list)
+    outcome_assertions: list[OutcomeAssertionSpec] = Field(default_factory=list)
 
 
 class EvalInput(BaseModel):
@@ -137,9 +162,12 @@ class EvalCase(BaseModel):
     name: str
     version: str = "1.0.0"
     category: Category = Category.AGENT_CORE
+    eval_type: EvalType = EvalType.REGRESSION
     risk_level: RiskLevel = RiskLevel.LOW
     tags: list[str] = Field(default_factory=list)
     description: str = ""
+    trials: int = 1
+    target_pass_rate: float | None = None
     target: TargetSpec = Field(default_factory=TargetSpec)
     setup_hook: str | None = None  # Python callable import path called before running the case (e.g. "my_app:reset_db")
     teardown_hook: str | None = None  # Python callable import path called after running the case

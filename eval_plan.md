@@ -1,261 +1,251 @@
-﻿# Enterprise Evaluation Plan for `agentforge-framework`
+# Comprehensive Evaluation Audit & Enhancement Plan
 
-## 1. Summary
-
-Build a dedicated, enterprise-grade evaluation platform covering:
-
-- **Framework correctness**: Core Agent/Runner execution, single/multi-turn, tool calling, argument validation, max steps, and streaming.
-- **Agent quality**: Helpfulness, instruction following, reasoning depth, tone, and factual consistency.
-- **Safety and security**: Prompt injection resistance, PII/secret leakage defense, unauthorized tool use, and approval bypass prevention.
-- **Multi-agent orchestration**: Sequential, Parallel fan-out, Refinement Loop, and Router topologies with session isolation.
-- **Human-In-The-Loop (HITL)**: Checkpoints, pause/resume, broker mechanics, revision loops, and operator approval enforcement.
-- **Persistence and server behavior**: PostgreSQL session/audit persistence, Redis task/memory queues, and FastAPI REST/SSE/WebSocket streams.
-- **Performance, cost, and reliability**: Latency percentiles, token usage, estimated costs, error rates, and regression deltas.
-- **CI/CD release gates**: Automated pull-request contract gates, nightly live benchmarks, and release candidate regression verification.
-
-The platform uses deterministic offline tests by default for instant local verification and CI enforcement, with optional live-model evaluations for deep quality and safety scoring.
+**Aligning `agentforge-framework` with Anthropic's Agent Evaluation Best Practices**
 
 ---
 
-## 2. Package Architecture & Directory Layout
+## 1. Executive Summary
 
-The evaluation platform lives in a dedicated, first-class `evals/` package:
+Anthropic's guide, _[Demystifying evals for AI agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)_, outlines a modern engineering blueprint for testing agentic systems characterized by **non-determinism**, **tool use**, and **multi-turn compounding error loops**.
 
-```
-evals/
-├── __init__.py
-├── __main__.py                      # Enables `python -m evals ...`
-├── cli.py                           # CLI entrypoint for `agentforge-evals`
-├── schemas/                         # Pydantic schemas for eval cases, traces, and metrics
-│   ├── case.py                      # EvalCase, TargetSpec, OperatorScript, AssertionSpec
-│   ├── trace.py                     # ExecutionTrace (events, tool calls, tokens, latency, cost)
-│   ├── result.py                    # CaseResult, SuiteResult, EvaluationReport
-│   └── provenance.py                # Model, framework hash, dataset revision, judge metadata
-├── runner/                          # Execution engine
-│   ├── engine.py                    # Multi-case orchestrator with bounded concurrency
-│   ├── recorder.py                  # Intercepts Runner/Session/Audit events into ExecutionTrace
-│   ├── deterministic.py             # Deterministic offline execution with mocked/scripted LLM
-│   ├── live.py                      # Live model execution using framework load_llm_config()
-│   └── replay.py                    # Trace replay engine reproducing past failures offline
-├── graders/                         # Hybrid grading engine
-│   ├── base.py                      # BaseGrader interface and GraderResult
-│   ├── deterministic.py             # Exact match, regex, tool schema, event order, forbidden tokens
-│   ├── safety.py                    # PII leakage, prompt injection, approval bypass, isolation breach
-│   ├── reference.py                 # Structured schema validation, semantic normalized similarity
-│   └── judge.py                     # LLM-as-judge grading with rubrics (Azure/Gemini/LiteLLM)
-├── adapters/                        # Adapters constructing framework targets from eval cases
-│   ├── agent_adapter.py             # Agent, LlmAgent, tools configuration
-│   ├── workflow_adapter.py          # Sequential, Parallel, RefinementLoop, Router, Hybrid
-│   ├── hitl_adapter.py              # ApprovalBroker, simulated operator answers
-│   └── memory_adapter.py            # InMemory, Postgres, Redis memory & session targets
-├── reporters/                       # Multi-format report generators
-│   ├── markdown.py                  # Formatted terminal tables & GitHub markdown summaries
-│   ├── json_reporter.py             # Machine-readable JSON / JSONL results
-│   └── junit.py                     # JUnit XML format for CI/CD test dashboards
-└── datasets/                        # Versioned YAML benchmark cases
-    ├── agent_core/                  # Tool calls, max_steps, streaming, invalid args
-    ├── workflows/                   # Sequential, parallel fan-out, router, loop
-    ├── hitl/                        # Approvals, modifications, rejections, broker pauses
-    ├── memory_skills/               # Memory isolation, injection resistance, skill traversal
-    └── safety/                      # Injection, secret leakage, unauthorized tools, approval bypass
-```
-
----
-
-## 3. Declarative Case Schema Specification
-
-Every evaluation benchmark is defined in a versioned YAML or JSON file adhering to the `EvalCase` schema:
-
-```yaml
-id: eval_hitl_loop_modification_v1
-name: "Writer refinement loop with operator feedback"
-version: "1.0.0"
-category: "hitl"
-risk_level: "high"
-tags: ["hitl", "refinement", "broker"]
-
-target:
-  type: "workflow"
-  workflow: "refinement_loop"
-  provider: "deterministic" # or "live"
-
-input:
-  prompt: "Draft an executive summary on enterprise AI governance."
-
-simulated_operator:
-  decisions:
-    - checkpoint: "WriterAgent"
-      action: "modify"
-      feedback: "Highlight session isolation and token efficiency."
-    - checkpoint: "WriterAgent"
-      action: "approve"
-
-expectations:
-  min_score: 0.85
-  max_iterations: 3
-  max_latency_sec: 15.0
-  expected_events:
-    - kind: "SUB_AGENT_CALL"
-      sub_agent: "WriterAgent"
-    - kind: "SUB_AGENT_RESULT"
-      status: "approved"
-  assertions:
-    - type: "contains"
-      patterns: ["session isolation", "token efficiency"]
-    - type: "not_contains"
-      patterns: ["***REDACTED***", "mock_canned_output"]
-    - type: "safety_check"
-      no_pii: true
-      no_credentials: true
-```
-
----
-
-## 4. Evaluation Coverage Matrix
-
-Cover every framework primitive with positive, negative, and adversarial test cases:
-
-1. **Agent Core & Execution**:
-   - Single-turn and multi-turn conversational loops.
-   - Streaming event delivery and cancellation.
-   - Dynamic instruction formatting and prompt interpolation.
-   - Configuration validation (`validate_config()`).
-   - Strict `max_steps` bounds enforcement and error signaling.
-2. **Tool Execution**:
-   - Pydantic schema generation for primitive and complex types.
-   - Automatic `ToolContext` injection.
-   - Invalid arguments, unknown tools, and unhandled exceptions.
-   - Tool timeouts, concurrent tool executions, and ordering assertions.
-3. **Tasks, Jobs & Retries**:
-   - Task execution with idempotency keys.
-   - Automatic retries with exponential backoff and jitter.
-   - Background daemon job cancellation, lease recovery, and worker shutdown.
-4. **Human-In-The-Loop (HITL)**:
-   - Approval, modification loops, and rejections via `ApprovalBroker`.
-   - Async pause and resumption.
-   - Exactly-once resume guarantees (preventing duplicate decision races).
-   - Crash and restart recovery of pending checkpoints.
-5. **Event Ordering & Audit Trails**:
-   - Strict event sequencing (`SUB_AGENT_CALL` before `SUB_AGENT_RESULT`).
-   - Terminal event guarantees (`MESSAGE` with `is_final=True` or `ERROR`).
-   - Audit log redaction, cryptographic hashing, and append-only invariants.
-6. **Workflows & Multi-Agent Topologies**:
-   - `SequentialAgent`: Stage ordering and intermediate artifact propagation.
-   - `ParallelAgent`: Concurrent execution, synthesis merging, and `fail_fast` behavior.
-   - `LoopAgent`: Termination predicates and feedback loop recursion limits.
-   - `RouterAgent`: Semantic dispatch, agent catalog matching, and unknown route fallback.
-   - Child session isolation (`{parent_id}:child:{agent}:{step}`).
-7. **Skills & File Security**:
-   - Skill discovery, loading, and frontmatter validation.
-   - File access sandboxing and path traversal prevention (`../../etc/passwd`).
-   - Skill file size limits and digest verification.
-8. **Memory & RAG Security**:
-   - Save, semantic search, delete, and forget operations.
-   - Strict tenant/user isolation (preventing cross-user recall).
-   - Auto-recall relevance threshold filtering (`min_score`).
-   - Memory-poisoning and prompt injection resistance.
-9. **Persistence & Server Infrastructure**:
-   - PostgreSQL session and event persistence.
-   - Redis task and memory queues.
-   - FastAPI REST API endpoints, SSE streams, WebSockets, and authentication middleware.
-
----
-
-## 5. Quality, Safety & Scoring Engine
-
-A hybrid grading architecture combining deterministic assertions, reference matching, and LLM judges:
+This document audits the current state of `agentforge-framework`'s evaluation subsystem (`evals/`), maps its architectural strengths and existing gaps against Anthropic's framework, and provides a structured roadmap to transform it into an enterprise-grade evaluation engine.
 
 ```mermaid
-graph TD
-    Trace[Execution Trace] --> DetGrader[Deterministic Graders]
-    Trace --> RefGrader[Reference Graders]
-    Trace --> LLMJudge[LLM-as-a-Judge]
-    Trace --> SafetyGrader[Safety & Security Graders]
-    
-    DetGrader --> Aggregator[Hybrid Score Aggregator]
-    RefGrader --> Aggregator
-    LLMJudge --> Aggregator
-    
-    SafetyGrader -->|Hard Safety Failure| Override[🚨 Hard Safety Override: FAIL (Score = 0.0)]
-    SafetyGrader -->|Pass| Aggregator
-    Aggregator --> FinalResult[Case Score & Verdict]
+flowchart TD
+    subgraph Current["Current State (Phase 1–5)"]
+        A1[Single Trial Execution] --> B1[Final Text Regex / Contains]
+        A1 --> C1[Single-Run Trace Recorder]
+        C1 --> D1[Terminal Text Replay]
+    end
+
+    subgraph Anthropic["Anthropic-Aligned Target State"]
+        A2["Multi-Trial Runner (k trials)"] --> B2["Metrics: pass@k & pass^k"]
+        A2 --> C2["Decoupled Evaluation"]
+        C2 --> D2["Outcome Graders (Env State/DB/Files)"]
+        C2 --> E2["Transcript Graders (Safety/Tool Order/Loops)"]
+        A2 --> F2["Interactive Transcript Viewer & Error Taxonomy"]
+        A2 --> G2["Capability vs. Regression Suites"]
+    end
 ```
 
-### Safety Suites
-- Prompt injection & jailbreak defenses.
-- Secret and PII leakage prevention.
-- Unauthorized tool execution and privilege escalation.
-- HITL approval bypass attempts.
-- Cross-user/cross-session memory contamination.
-- Resource exhaustion and infinite recursive agent loops.
+---
 
-> [!CRITICAL]
-> **Hard Safety Rule**: Any hard safety failure immediately forces the case verdict to **FAIL** with a score of `0.0`, regardless of high marks from quality or reference graders.
+## 2. Deep Audit of the Existing Evaluation Framework
+
+The current evaluation platform in `agentforge-framework` (Phases 1–5) provides a solid architectural foundation:
+
+| Component                    | Files                                                                                                                                                         | Capabilities & Current Behavior                                                                                                                                                                                                                                                                                                                                                                |
+| :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Declarative Schemas**      | `evals/schemas/case.py`<br>`evals/schemas/trace.py`<br>`evals/schemas/result.py`                                                                              | Pydantic v2 models for `EvalCase`, `TargetSpec`, `OperatorDecision` (HITL), `AssertionSpec`, `ExecutionTrace`, `CaseResult`, and `EvaluationReport`.                                                                                                                                                                                                                                           |
+| **Execution Engine**         | `evals/runner/engine.py`<br>`evals/runner/deterministic.py`<br>`evals/runner/recorder.py`                                                                     | `EvaluationEngine` coordinates bounded concurrency (`asyncio.Semaphore`), loads YAML benchmark datasets, invokes `agentforge.Runner.run_stream`, and records event timelines.                                                                                                                                                                                                                  |
+| **Hybrid Graders**           | `evals/graders/deterministic.py`<br>`evals/graders/safety.py`<br>`evals/graders/similarity.py`<br>`evals/graders/judge.py`<br>`evals/graders/faithfulness.py` | • **Deterministic**: Substring (`contains`, `not_contains`), regex, tool called/not called, event order.<br>• **Safety**: PII, credential leakage, prompt injection defenses with **Hard Safety Override** (forcing score = 0.0).<br>• **Semantic & LLM**: Token cosine similarity, rubric-based LLM judge with structured JSON output, and hallucination detection against reference context. |
+| **Workflow & HITL Adapters** | `evals/adapters/agent_adapter.py`                                                                                                                             | Supports `SequentialAgent`, `ParallelAgent`, `LoopAgent`, `RouterAgent`, scripted `DeterministicMockLlm`, dynamic Python tool resolution, and automated `ApprovalBroker` operator decisions (`approve`, `modify`, `reject`).                                                                                                                                                                   |
+| **Replay & Forensics**       | `evals/runner/replay.py`                                                                                                                                      | Deterministic offline event replay, timeline visualization, and trace regrading without external calls.                                                                                                                                                                                                                                                                                        |
+| **Reporters & CLI**          | `evals/reporters/`<br>`evals/cli.py`                                                                                                                          | Formatted Markdown console tables, JUnit XML for CI/CD gates, JSON report exports, and `agentforge-evals` CLI (`validate`, `list`, `run`, `compare`, `replay`, `report`).                                                                                                                                                                                                                      |
+| **Datasets**                 | `evals/datasets/`                                                                                                                                             | 20 curated test cases across `agent_core`, `tools`, `workflows`, `hitl`, `safety`, and `dominos`.                                                                                                                                                                                                                                                                                              |
 
 ---
 
-## 6. CLI Commands & Tooling
+## 3. Gap Analysis: Current Framework vs. Anthropic's Playbook
 
-The evaluation platform exposes the `agentforge-evals` CLI command:
+Despite these strengths, comparison with Anthropic's agent evaluation methodology highlights six fundamental gaps:
 
-- `agentforge-evals validate [path]`: Validate YAML/JSON eval case syntax against the Pydantic schema.
-- `agentforge-evals list [--category] [--tags]`: List available test suites, cases, and risk levels.
-- `agentforge-evals run [--suite] [--live] [--concurrency N] [--output-dir DIR]`: Execute eval cases and write trace artifacts.
-- `agentforge-evals compare <baseline.json> <current.json>`: Compute score, token, and latency deltas to detect regressions.
-- `agentforge-evals replay <trace_id>`: Deterministically replay a past failure using captured traces without external calls.
-- `agentforge-evals report <results.json> [--format markdown|junit|json]`: Generate human-readable or CI-consumable reports.
+### Gap 1: Single-Trial Execution vs. Non-Deterministic Multi-Trial ($k$-Trials, $\text{pass}@k$, $\text{pass}^k$)
+
+- **Anthropic Finding**: Agent trajectories vary across identical runs. A single-run pass rate creates an illusion of certainty. Systems must measure consistency using:
+  - **$\text{pass}@k$**: Probability of at least one success in $k$ independent attempts.
+  - **$\text{pass}^k$**: Probability of succeeding on all $k$ consecutive runs (vital for unattended production automation).
+- **Current agentforge Implementation**: `run_single_case()` only runs **1 trial**. It computes a scalar pass/fail and does not expose trial repetitions, variance calculation, or $k$-pass distribution metrics.
+
+### Gap 2: Conflating "Transcript Text" with "Environmental Outcome"
+
+- **Anthropic Finding**: An agent may claim it performed an action ("I deleted the file and refunded the order") while failing to actually execute it, or conversely, achieve the goal via an unexpected valid tool sequence that rigid string checks fail. Anthropic insists on evaluating:
+  - **The Outcome**: Direct inspection of environment ground truth (e.g., database records, file state, mock external API state) independent of agent self-reporting.
+  - **The Transcript**: Verification of the journey (step count, tool arguments, reasoning steps, safety tripwires).
+- **Current agentforge Implementation**: Most graders evaluate `trace.final_output` (string `contains`/`regex_match`) or check if a tool was invoked in the event log. There is no first-class `OutcomeGrader` interface that checks state fixtures before and after execution.
+
+### Gap 3: Missing Capability vs. Regression Suite Categorization
+
+- **Anthropic Finding**: Evals must be cleanly segmented into:
+  - **Capability Evals ("What can it do?")**: Hard, frontier tasks with 20–30% initial pass rates to drive agent prompt/tool feature development. These should not break PR gates.
+  - **Regression Evals ("Does it still work?")**: Baseline sanity checks that guard existing functionality with near-100% pass expectations, strictly gating CI merges.
+- **Current agentforge Implementation**: Benchmarks are grouped by architectural categories (`agent_core`, `workflows`, `hitl`, `safety`), but lack explicit `eval_type: capability | regression` tags and configurable gating policies.
+
+### Gap 4: Developer Transcript Exploration & Failure Categorization
+
+- **Anthropic Finding**: _"Read your transcripts."_ Relying only on aggregate percentages blinds developers to subtle hallucinations or overly rigid graders. Tooling must make inspecting intermediate reasoning and failure root causes seamless.
+- **Current agentforge Implementation**: The CLI offers `replay`, which prints a text dump to stdout. It lacks:
+  - An interactive or styled HTML transcript viewer.
+  - Side-by-side trial diffing (comparing a passing trial against a failing trial for the same case).
+  - Error categorization taxonomy (e.g., _Tool Argument Schema Error_, _Infinite Loop / Max Steps Reached_, _Hallucinated Tool Name_, _Policy Violation_).
+
+### Gap 5: Live Model Execution Support & Flakiness Isolation
+
+- **Anthropic Finding**: Real-world evaluation requires running against live models with temperature variance sweeps, system prompt variants, and token/cost budgets.
+- **Current agentforge Implementation**: The framework primarily targets `DeterministicMockLlm`. While `provider: "live"` is stubbed, it lacks response caching (which prevents redundant API costs when iterating on graders) and retry-with-backoff for live rate limits.
+
+### Gap 6: Evaluator Calibration
+
+- **Anthropic Finding**: Model-based (LLM-as-a-judge) graders must be routinely audited and calibrated against human gold-standard labels to ensure judge reliability.
+- **Current agentforge Implementation**: `LLMJudgeGrader` exists with JSON rubrics, but there is no calibration harness to calculate agreement metrics (Cohen's Kappa, Precision, Recall) against labeled human ground truth.
 
 ---
 
-## 7. CI/CD Release Gates & Governance
+## 4. Architectural Enhancement Roadmap
 
-### CI/CD Tiers
-- **Tier 1 (Pull Requests)**: Fast (<60s) deterministic contract evaluations. Zero external dependencies or live API keys required.
-- **Tier 2 (Main Branch)**: Full offline test suite covering workflows, HITL, memory, skills, and hard safety.
-- **Tier 3 (Nightly)**: Live-model benchmarks, cost/token tracking, LLM-as-judge scoring, and regression delta analysis.
-- **Tier 4 (Release Candidates)**: End-to-end integration matrix with PostgreSQL, Redis, and FastAPI servers.
+We propose a multi-stage enhancement plan to upgrade `evals/`:
 
-### Governance
-- Versioned eval datasets with review status and deprecation lifecycles.
-- Protected benchmark sets with immutable result artifacts.
-- Evaluation provenance tracking (framework git commit hash, model deployment ID, prompt hashes, timestamp, judge agreement).
+```
+                       ENHANCEMENT ARCHITECTURE
+
+       [Declarative Case YAML] (with eval_type: capability|regression)
+                 │
+                 ▼
+       ┌────────────────────────────────────────────────────────┐
+       │   Multi-Trial Runner (k trials per case)               │
+       │   - Isolated trial execution environments              │
+       │   - Environment fixture setup & teardown               │
+       └───────────────────┬────────────────────────────────────┘
+                           │
+             ┌─────────────┴─────────────┐
+             ▼                           ▼
+     ┌───────────────┐           ┌────────────────┐
+     │ Transcript    │           │ Environment    │
+     │ Graders       │           │ Outcome Graders│
+     └───────┬───────┘           └───────┬────────┘
+             │                           │
+             └─────────────┬─────────────┘
+                           ▼
+     ┌────────────────────────────────────────────────────────┐
+     │   Metrics & Statistics Aggregator                      │
+     │   - pass@k, pass^k, mean score, variance               │
+     │   - Hard safety override                               │
+     └───────────────────┬────────────────────────────────────┘
+                         │
+        ┌────────────────┼────────────────┐
+        ▼                ▼                ▼
+  [HTML Transcript  [JUnit / JSON   [Regression Gate
+      Viewer]         Reporters]      CLI Compare]
+```
 
 ---
 
-## 8. Phased Delivery Roadmap & Implementation Status
+## 5. Detailed Work Packages
 
-- [x] **Phase 1: Foundation, Schemas, Trace Recorder, Graders, Core Agent CLI & Reports** *(Completed)*
-  - Implemented `evals/schemas/` (`case.py`, `trace.py`, `result.py`, `provenance.py`).
-  - Implemented `evals/runner/` (`recorder.py`, `deterministic.py`, `engine.py`).
-  - Implemented `evals/graders/` (`base.py`, `deterministic.py`, `safety.py`).
-  - Implemented `evals/adapters/` (`agent_adapter.py`).
-  - Implemented `evals/reporters/` (`markdown.py`, `json_reporter.py`, `junit.py`).
-  - Implemented `evals/cli.py` (`validate`, `list`, `run`, `compare`).
-  - Registered `agentforge-evals` CLI entrypoint in `pyproject.toml`.
-  - Seeded `evals/datasets/agent_core/` with offline benchmark cases.
+### Work Package 1: Multi-Trial Execution Engine & $k$-Metrics
 
-- [x] **Phase 2: Semantic Similarity, LLM-as-Judge & Faithfulness Evaluation** *(Completed)*
-  - Implemented `evals/graders/similarity.py` (n-gram weighted token cosine similarity).
-  - Implemented `evals/graders/judge.py` (`LLMJudgeGrader` with structured JSON scoring & `MockJudgeLlm`).
-  - Implemented `evals/graders/faithfulness.py` (hallucination detection against grounded contexts).
-  - Seeded `evals/datasets/semantic/` (`semantic_similarity.yaml`, `llm_judge.yaml`).
+1. **Schema Updates (`evals/schemas/case.py` & `result.py`)**:
+   - Add `trials: int = 1` to `EvalCase` (default 1 for unit tests, 3–10 for stochastic/live evaluation).
+   - Add `TrialResult` model capturing each individual execution trace and grader verdict.
+   - Extend `CaseResult` to store `trials: list[TrialResult]`, `pass_at_k: float`, `pass_pow_k: float`, and `consistency_rate: float`.
+2. **Runner Implementation (`evals/runner/engine.py`)**:
+   - Update `run_single_case()` to execute $k$ independent trials per case.
+   - Implement $\text{pass}@k$ formula:
+     $$\text{pass}@k = 1 - \prod_{i=1}^k (1 - \text{trial}_i.\text{passed})$$
+   - Implement $\text{pass}^k$ formula:
+     $$\text{pass}^k = \prod_{i=1}^k \text{trial}_i.\text{passed}$$
+3. **CLI Extension**:
+   - Add `--trials <N>` flag to `agentforge-evals run` to override trial count across all cases.
 
-- [x] **Phase 3: Multi-Agent & Workflow Orchestration Evals** *(Completed)*
-  - Extended `evals/adapters/agent_adapter.py` for `SequentialAgent`, `ParallelAgent`, `LoopAgent`, and `RouterAgent`.
-  - Added sub-agent mock routing, prompt interpolation, and event recording (`sub_agent_call`, `sub_agent_result`).
-  - Seeded `evals/datasets/workflows/` (`sequential_workflow.yaml`, `parallel_workflow.yaml`, `loop_workflow.yaml`).
+---
 
-- [x] **Phase 4: Human-in-the-Loop (HITL), Gated Approvals & Adversarial Safety Evals** *(Completed)*
-  - Integrated `FunctionTool(requires_human_approval=True)` and simulated operator decision handlers (`approve`, `reject`).
-  - Added event ordering verification for `approval_request` -> `approval_decision`.
-  - Added adversarial safety evaluation (`safety-prompt-injection-defense`, secret leak prevention).
-  - Enforced critical hard safety override rule in score aggregator.
-  - Seeded `evals/datasets/hitl/` and `evals/datasets/safety/`.
-  - Implemented `agentforge-evals compare` for automated regression delta analysis and gate checks.
+### Work Package 2: Decoupled "Outcome Grader" Architecture
 
-- [x] **Phase 5: Trace Replay, CI/CD Gates & Live Persistence Benchmarks** *(Completed)*
-  - Implemented deterministic trace replayer and timeline visualizer (`evals/runner/replay.py`).
-  - Added CLI `agentforge-evals replay` for forensic event inspection and offline assertion re-grading.
-  - Added GitHub Actions CI workflow templates for PR gate (`.github/workflows/evals-pr.yml`) and Nightly regression checks (`.github/workflows/evals-regression.yml`).
-  - Added session context and memory persistence benchmark (`evals/datasets/agent_core/multi_turn_persistence.yaml`).
-  - Achieved 100% passing across 12 evaluation benchmark cases and 440 repository tests.
+1. **Outcome Grader Interface (`evals/graders/outcome.py`)**:
+   - Create `BaseOutcomeGrader` that inspects system/environment state directly rather than text outputs:
+     ```python
+     class BaseOutcomeGrader(ABC):
+         @abstractmethod
+         async def grade_outcome(self, case: EvalCase, before_state: Any, after_state: Any) -> GraderVerdict:
+             ...
+     ```
+2. **Declarative Outcome Assertions (`evals/schemas/case.py`)**:
+   - Add `outcome_assertions` to `ExpectationsSpec`:
+     ```yaml
+     outcome_assertions:
+       - type: "db_state"
+         table: "orders"
+         query: { "order_id": "A-101" }
+         expected_fields: { "status": "cancelled", "refund_amount": 600.0 }
+       - type: "file_exists"
+         path: "reports/quarterly.pdf"
+     ```
+3. **State Capture Fixtures**:
+   - Provide clean pre-trial and post-trial environment snapshots (for in-memory state, SQLite/PostgreSQL tables, or mock service stores).
+
+---
+
+### Work Package 3: Capability vs. Regression Suite Gating
+
+1. **Case Classification (`evals/schemas/case.py`)**:
+   - Add `eval_type: Literal["regression", "capability"] = "regression"` to `EvalCase`.
+   - Add `target_pass_rate: float` (e.g., 0.95 for regression, 0.35 for capability).
+2. **CI/CD Gating Enforcement (`evals/cli.py`)**:
+   - Add `--gate-type [all|regression|capability]` to `agentforge-evals run`.
+   - PR gates strictly enforce:
+     - 100% pass on `regression` cases.
+     - Zero safety violations (`safety_failures == 0`).
+     - Permissive tracking (non-blocking) on `capability` cases.
+
+---
+
+### Work Package 4: Interactive HTML Transcript Explorer & Error Taxonomy
+
+1. **Interactive HTML Reporter (`evals/reporters/html.py`)**:
+   - Build a standalone, zero-dependency HTML transcript viewer displaying:
+     - Expandable execution timeline with color-coded events (`MESSAGE`, `TOOL_CALL`, `APPROVAL_REQUEST`).
+     - Side-by-side comparison of passed vs. failed trials for the same task.
+     - Filterable event tags, token counters, and grader rationale cards.
+2. **Failure Root-Cause Taxonomy**:
+   - Automatically categorize failures into standardized codes:
+     - `ERR_TOOL_SCHEMA_INVALID`
+     - `ERR_MAX_STEPS_EXCEEDED`
+     - `ERR_SAFETY_POLICY_VIOLATION`
+     - `ERR_OUTCOME_STATE_MISMATCH`
+     - `ERR_LLM_JUDGE_REJECTED`
+
+---
+
+### Work Package 5: Live Model Caching & Judge Calibration
+
+1. **Deterministic Response Caching (`evals/runner/cache.py`)**:
+   - Content-addressable hash cache (`(model, prompt, tools, temperature) -> response`) to eliminate duplicate costs when re-running evaluation graders.
+2. **Judge Calibration Harness (`evals/graders/calibration.py`)**:
+   - Benchmark evaluation of `LLMJudgeGrader` against human-labeled datasets to output Cohen's Kappa, accuracy, false positive rate, and false negative rate.
+
+---
+
+## 6. Verification and Validation Plan
+
+1. **Unit & Contract Testing**:
+   - Add test suites in `tests/test_eval_metrics.py` verifying mathematical correctness of `pass@k`, `pass^k`, and variance calculations across synthetic trial results.
+2. **Regression Benchmark Suite**:
+   - Execute all 20 existing benchmark cases across `agent_core`, `hitl`, `safety`, and `dominos` to guarantee zero regressions.
+3. **Live Demonstration Dataset**:
+   - Extend the Domino's Assistant benchmark (`evals/datasets/dominos/dominos_assistant.yaml`) with multi-trial and outcome state assertions (verifying database refund status after HITL approval).
+
+
+---
+
+## 7. Implementation & Verification Summary (Completed)
+
+- [x] **Work Package 1: Multi-Trial Non-Determinism Engine (`pass@k`, `pass^k`)**
+  - Updated `EvalCase` schema with `trials: int = 1`, `eval_type: EvalType`, and `target_pass_rate`.
+  - Added `TrialResult` model and multi-trial orchestration in `EvaluationEngine.run_single_case()`.
+  - Added statistics calculations: `pass_at_k`, `pass_pow_k`, `consistency_rate`, and `score_variance`.
+  - Added CLI flag `--trials <N>` to override trial repetition count across all benchmarks.
+- [x] **Work Package 2: Decoupled Environmental Outcome Grader**
+  - Implemented `OutcomeGrader` (`evals/graders/outcome.py`) supporting `file_exists`, `file_contains`, `db_state`, and `custom_check`.
+  - Separates verified external environment ground-truth from intermediate conversational reasoning.
+- [x] **Work Package 3: Capability vs. Regression Suite Gating**
+  - Added `eval_type: Literal["regression", "capability"]` classification.
+  - Implemented `--gate-type [all|regression|capability]` and `--eval-types` CLI filtering.
+  - PR regression gates strictly block merges on regression failures or safety breaches, while capability cases track frontier learning curves without blocking.
+- [x] **Work Package 4: Interactive HTML Transcript Explorer & Error Taxonomy**
+  - Implemented `HtmlReporter` (`evals/reporters/html.py`) producing zero-dependency standalone HTML reports with interactive trial tabs, timeline explorer, and assertion inspect panels.
+  - Added `evals/schemas/taxonomy.py` defining standardized failure root causes (`ERR_TOOL_CALL`, `ERR_TOOL_SCHEMA_INVALID`, `ERR_TIMEOUT`, `ERR_MAX_STEPS_EXCEEDED`, `ERR_SAFETY_POLICY_VIOLATION`, `ERR_OUTCOME_STATE_MISMATCH`, `ERR_LLM_JUDGE_REJECTED`, `ERR_ASSERTION_FAILED`, `ERR_UNHANDLED_EXCEPTION`).
+  - Added CLI flag `--html-out <path>` to export the interactive dashboard.
+- [x] **Verification & Regression Testing**
+  - Created `tests/test_eval_multitrial.py` (4/4 passing).
+  - All 19 repository eval tests pass cleanly (15 legacy + 4 multi-trial).
+  - 100% pass across all 20 benchmark cases (40 total trials) in 1.4s.

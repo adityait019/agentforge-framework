@@ -18,7 +18,7 @@ def get_git_commit() -> str:
 
 class ProvenanceRecord(BaseModel):
     """Immutable metadata guaranteeing evaluation reproducibility."""
-    framework_version: str = "0.7.2"
+    framework_version: str = "0.8.0"
     git_commit: str = Field(default_factory=get_git_commit)
     model: str = "deterministic-mock"
     provider: str = "deterministic"

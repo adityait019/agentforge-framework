@@ -1,4 +1,4 @@
-﻿# Project Structure
+# Project Structure
 
 This document outlines the codebase layout of `agentforge-framework`, detailing the role of each directory, module, and file.
 
@@ -35,7 +35,7 @@ agentforge-framework/
 
 ```
 agentforge/
-├── __init__.py                # Top-level API exports and version (__version__ = "0.7.2")
+├── __init__.py                # Top-level API exports and version (__version__ = "0.8.0")
 ├── _ids.py                    # Nanoid / prefixed random identifier generator
 ├── audit.py                   # AuditLog ABC, InMemoryAuditLog, redaction, summarize
 ├── errors.py                  # Standard exception hierarchy (agentforgeError and subclasses)

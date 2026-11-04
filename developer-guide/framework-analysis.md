@@ -1,6 +1,6 @@
-﻿# Framework Analysis: agentforge-framework
+# Framework Analysis: agentforge-framework
 
-This document provides a comprehensive architectural and codebase analysis of `agentforge-framework` (package name `agentforge`, version `0.7.2`). It serves as the analytical foundation for the developer documentation portal.
+This document provides a comprehensive architectural and codebase analysis of `agentforge-framework` (package name `agentforge`, version `0.8.0`). It serves as the analytical foundation for the developer documentation portal.
 
 ---
 

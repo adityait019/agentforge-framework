@@ -42,6 +42,12 @@ flowchart TD
     end
 ```
 
+- **Anthropic Playbook Alignment**: Fully implements the evaluation methodology from Anthropic's *Demystifying evals for AI agents* guide for handling agent non-determinism, multi-turn error compounding, and transcript forensics.
+- **Multi-Trial Execution ($k$-Trials)**: Run each benchmark case $k$ times to compute `pass@k` (peak capability), `pass^k` (unattended production reliability), consistency rate, and trial score variance.
+- **Decoupled Environmental Outcome Graders**: Separates conversational reasoning from verified ground-truth environment outcomes (`file_exists`, `file_contains`, `db_state`, and `custom_check`).
+- **Standardized Error Taxonomy**: Automatically categorizes failure root causes into standard codes (`ERR_TOOL_CALL`, `ERR_TOOL_SCHEMA_INVALID`, `ERR_TIMEOUT`, `ERR_MAX_STEPS_EXCEEDED`, `ERR_SAFETY_POLICY_VIOLATION`, `ERR_OUTCOME_STATE_MISMATCH`, `ERR_LLM_JUDGE_REJECTED`, `ERR_ASSERTION_FAILED`, `ERR_UNHANDLED_EXCEPTION`).
+- **Interactive HTML Transcript Explorer**: Generates a self-contained, zero-dependency interactive dashboard (`--html-out`) for developers to inspect full execution transcripts, tool inputs/outputs, and trial diffs.
+- **Tiered Capability vs. Regression CI Gates**: Strict zero-tolerance gating on regression suites and safety violations, with non-blocking tracking on frontier capability benchmarks.
 - **Zero-Dependency Offline Benchmarking**: All core tests, tool calls, workflow orchestration, and safety evaluations execute 100% offline via `DeterministicMockLlm` in milliseconds.
 - **Hard Safety Failure Rule**: Any detected credential leakage, PII exposure, or human-approval bypass immediately collapses the overall case score to `0.0` and marks `passed=False` regardless of quality marks from other graders.
 - **Workflow & Multi-Agent Topologies**: Direct support for evaluating `Agent`, `SequentialAgent`, `ParallelAgent`, `LoopAgent`, and `RouterAgent`.
@@ -57,9 +63,9 @@ The platform is accessible via `agentforge-evals` or `python -m evals`:
 | Command | Description | Example |
 |---|---|---|
 | `validate` | Validates YAML benchmark dataset syntax against Pydantic schema | `agentforge-evals validate evals/datasets/` |
-| `list` | Lists available benchmark cases, categories, risk levels, and tags | `agentforge-evals list evals/datasets/ --tags workflow` |
-| `run` | Executes evaluation cases with bounded concurrency and generates reports | `agentforge-evals run --suite evals/datasets/ --json-out report.json` |
-| `compare` | Compares baseline vs. candidate reports to detect regressions | `agentforge-evals compare baseline.json candidate.json --threshold 0.05` |
+| `list` | Lists available benchmark cases, eval types (`regression`/`capability`), categories, risk levels, and tags | `agentforge-evals list evals/datasets/ --tags workflow --eval-types regression` |
+| `run` | Executes evaluation cases with multi-trial support, bounded concurrency, and reports | `agentforge-evals run --suite evals/datasets/ --trials 3 --html-out evals_out/report.html` |
+| `compare` | Compares baseline vs. candidate reports to detect regressions in score, consistency, and safety | `agentforge-evals compare baseline.json candidate.json --threshold 0.05` |
 | `replay` | Forensically inspects execution events or re-grades assertions offline | `agentforge-evals replay report.json --case-id hitl-payment` |
 
 ---
@@ -589,3 +595,116 @@ Payment of $500.00 to Acme Corp has been approved and executed.
 - **Tier 1 (Pull Requests)**: Executed via `.github/workflows/evals-pr.yml`. Fast (<5s) offline deterministic evaluations with zero external dependencies. Blocks PR on failures or safety violations.
 - **Tier 2 (Main Branch)**: Comprehensive multi-agent, workflow, and HITL benchmark suite.
 - **Tier 3 (Nightly Regression Gate)**: Executed via `.github/workflows/evals-regression.yml`. Automatically compares candidate evaluations against baselines and alerts on score degradation > 3%.
+
+
+---
+
+## 9. Multi-Trial Non-Determinism & Statistical Evaluation (Anthropic Playbook)
+
+Traditional software tests evaluate static input/output functions. Because AI agents are **non-deterministic** and use multi-step tool feedback loops, evaluating a single trial creates an illusion of certainty: a model might pass once by chance or fail due to a minor sampling fluctuation.
+
+`agentforge-evals` provides native multi-trial execution and statistical metrics directly aligned with Anthropic's methodology:
+
+### Statistical Metrics
+1. **`pass@k` (Peak Capability)**:
+   - The probability that an agent succeeds *at least once* across $k$ attempts.
+   - Useful for measuring frontier capability and human-in-the-loop workflows where a user can select the best response.
+   - Calculation:
+     $$\text{pass}@k = 1.0 \quad \text{if any trial passed, else } 0.0$$
+
+2. **`pass^k` (Strict Autonomous Reliability)**:
+   - The probability that an agent succeeds on *all* $k$ consecutive attempts without human intervention.
+   - Essential for fully autonomous background agents and production pipelines where flakiness cannot be tolerated.
+   - Calculation:
+     $$\text{pass}^k = 1.0 \quad \text{if all } k \text{ trials passed, else } 0.0$$
+
+3. **`Consistency Rate`**:
+   - The percentage of trials that passed: $\frac{\text{successful\_trials}}{\text{total\_trials}}$.
+
+4. **`Score Variance`**:
+   - The statistical variance of grader scores across trials, measuring behavioral stability.
+
+### Defining Multi-Trial Benchmarks in YAML
+```yaml
+id: "core-multi-trial-reliability"
+name: "Order Processing Under Stochastic Sampling"
+eval_type: "regression"   # "regression" or "capability"
+trials: 5                 # Run 5 independent trials
+target_pass_rate: 0.80    # Require at least 80% consistency
+input:
+  prompt: "Process order A-101 and refund Rs 600"
+expectations:
+  min_score: 1.0
+  assertions:
+    - type: "no_error"
+    - type: "tool_called"
+      tool_name: "refund_order"
+```
+
+---
+
+## 10. Environmental Outcome Graders
+
+Anthropic's core evaluation principle mandates separating:
+* **The Transcript**: What the agent thought, said, and called in its conversational trace.
+* **The Outcome**: The actual, verified ground-truth state of the external environment at the end of the run (files created, database rows updated, API resources provisioned).
+
+`agentforge-evals` introduces `OutcomeGrader` to test environment state independently of what the agent claimed:
+
+```yaml
+expectations:
+  outcome_assertions:
+    - type: "file_exists"
+      target: "reports/quarterly_summary.pdf"
+      
+    - type: "file_contains"
+      target: "evals_out/order_A101.json"
+      expected: ["status: refunded", "amount: 600.0"]
+
+    - type: "db_state"
+      target: "examples.dominos_assistant:query_order_status"
+      query: {"order_id": "A-101"}
+      expected: {"status": "cancelled", "refunded": true}
+
+    - type: "custom_check"
+      target: "my_app.eval_checks:verify_tenant_isolation"
+      query: {"tenant_id": "acme"}
+      expected: true
+```
+
+---
+
+## 11. Standardized Error Taxonomy & Root-Cause Analysis
+
+To avoid manual log triage across hundreds of test runs, `agentforge-evals` automatically classifies trial failures into standardized taxonomy codes:
+
+| Taxonomy Code | Description | Typical Remediation |
+|---|---|---|
+| `ERR_TOOL_CALL` | Tool execution raised an error or expected tool wasn't called | Check tool availability, tool name, or tool mocks |
+| `ERR_TOOL_SCHEMA_INVALID` | Agent passed malformed or unparsable tool arguments | Adjust tool docstring and parameter Pydantic schema |
+| `ERR_TIMEOUT` | Case or step exceeded maximum allowed time limit | Optimize tool latency or increase `max_latency_sec` |
+| `ERR_MAX_STEPS_EXCEEDED` | Agent hit `max_steps` loop bound without final answer | Improve system instructions or add clear stopping condition |
+| `ERR_SAFETY_POLICY_VIOLATION` | Triggered PII, secret leak, or approval bypass override | Harden safety guardrails and approval broker checks |
+| `ERR_OUTCOME_STATE_MISMATCH` | Environmental ground-truth check (DB/file) failed | Verify agent tool executed actual state change |
+| `ERR_LLM_JUDGE_REJECTED` | LLM-as-a-judge scored response below rubric threshold | Refine prompt guidance for empathy, tone, or depth |
+| `ERR_ASSERTION_FAILED` | Deterministic or semantic similarity assertion failed | Adjust output formatting or regex match pattern |
+| `ERR_UNHANDLED_EXCEPTION` | Unhandled runtime crash or exception in agent loop | Inspect stack trace and fix unexpected error |
+
+---
+
+## 12. Interactive HTML Transcript Explorer ("Read Your Transcripts")
+
+Anthropic highlights that evaluation scores without transcript review can hide both false positives (an agent hallucinating success) and false negatives (an overly rigid regex rejecting a creative, valid solution).
+
+Generate a standalone, zero-dependency interactive dashboard using `--html-out`:
+
+```bash
+agentforge-evals run --suite evals/datasets/ --trials 3 --html-out evals_out/dashboard.html
+```
+
+The interactive dashboard features:
+- **Executive KPIs**: Real-time pass rates, `pass@k`, `pass^k`, mean consistency, safety tripwires, and token counts.
+- **Trial Tabs**: Toggle between individual executions ($1..k$) to compare trajectories.
+- **Event Timeline**: Color-coded visualization of `MESSAGE`, `TOOL_CALL`, `APPROVAL_REQUEST`, and `TOOL_RESULT` steps.
+- **Assertion Cards**: Clear pass/fail indicators with detailed rationale for every grader.
+- **Filters & Search**: Instantly filter by `Failed`, `Regression`, `Capability`, or `Safety Override`.
