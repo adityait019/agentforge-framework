@@ -1,4 +1,4 @@
-﻿"""FastAPI application factory and server entry points for Phase 6.
+"""FastAPI application factory and server entry points for Phase 6.
 
 Usage::
 
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -76,7 +76,7 @@ def create_app(
     # --- lifespan -----------------------------------------------------------------------
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         # Startup: validate agent config and recover jobs
         await runner._ensure_started()
         log.info("agentforge server started (agent=%r)", runner.agent.name)
@@ -104,7 +104,7 @@ def create_app(
     app = FastAPI(
         title=f"agentforge — {runner.agent.name}",
         description="agentforge REST + WebSocket API (Phase 6)",
-        version="0.7.2",
+        version="0.8.0",
         lifespan=lifespan,
     )
 

@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from evals.schemas.case import Category, RiskLevel
 from evals.schemas.provenance import ProvenanceRecord
+from evals.schemas.taxonomy import ErrorCategory
 from evals.schemas.trace import ExecutionTrace
 
 
@@ -30,10 +31,26 @@ class GraderVerdict(BaseModel):
     assertions: list[AssertionResult] = Field(default_factory=list)
 
 
+class TrialResult(BaseModel):
+    """Result of a single execution attempt (trial) of an evaluation case."""
+    trial_index: int
+    passed: bool
+    score: float
+    latency_sec: float = 0.0
+    trace_id: str = ""
+    verdicts: list[GraderVerdict] = Field(default_factory=list)
+    assertion_results: list[AssertionResult] = Field(default_factory=list)
+    has_safety_violation: bool = False
+    error: str | None = None
+    error_category: str = ErrorCategory.NONE.value
+    trace: ExecutionTrace | None = None
+
+
 class CaseResult(BaseModel):
     case_id: str
     case_name: str = ""
     category: Category = Category.AGENT_CORE
+    eval_type: str = "regression"  # "regression" or "capability"
     risk_level: RiskLevel = RiskLevel.LOW
     passed: bool
     score: float
@@ -45,6 +62,16 @@ class CaseResult(BaseModel):
     error: str | None = None
     trace: ExecutionTrace | None = None
 
+    # Multi-trial statistics following Anthropic's agent evaluation methodology
+    trials: list[TrialResult] = Field(default_factory=list)
+    total_trials: int = 1
+    successful_trials: int = 1
+    pass_at_k: float = 1.0  # pass@k: probability of succeeding at least once in k attempts
+    pass_pow_k: float = 1.0  # pass^k: probability of succeeding in all k attempts
+    consistency_rate: float = 1.0  # ratio of successful trials: successful / total
+    score_variance: float = 0.0
+    primary_error_category: str = ErrorCategory.NONE.value
+
 
 class EvaluationSummary(BaseModel):
     total_cases: int = 0
@@ -55,8 +82,18 @@ class EvaluationSummary(BaseModel):
     mean_score: float = 0.0
     duration_seconds: float = 0.0
     total_tokens: int = 0
+
+    # Multi-trial aggregate metrics
+    total_trials: int = 0
+    successful_trials: int = 0
+    mean_pass_at_k: float = 0.0
+    mean_pass_pow_k: float = 0.0
+    mean_consistency_rate: float = 0.0
+
     by_category: dict[str, Any] = Field(default_factory=dict)
     by_risk: dict[str, Any] = Field(default_factory=dict)
+    by_eval_type: dict[str, Any] = Field(default_factory=dict)
+    error_taxonomy_counts: dict[str, int] = Field(default_factory=dict)
 
 
 class EvaluationReport(BaseModel):

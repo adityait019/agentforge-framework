@@ -1,4 +1,4 @@
-﻿"""agentforge: a small, async-first agent framework for Python 3.12+."""
+"""agentforge: a small, async-first agent framework for Python 3.12+."""
 from agentforge.agents.base import BaseAgent
 from agentforge.agents.context import InvocationContext
 from agentforge.agents.llm_agent import Agent
@@ -105,7 +105,7 @@ from agentforge.tracing import (
     trace,
 )
 
-__version__ = "0.7.2"
+__version__ = "0.8.0"
     
 __all__ = [
     "AuditLog", "AuditRecord", "BaseEmbedder", "BaseMemory", "EmbeddingConfig", "EmbeddingError",

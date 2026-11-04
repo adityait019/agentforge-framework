@@ -1,7 +1,9 @@
-﻿"""agentforge Evaluation CLI.
+"""agentforge Evaluation CLI.
 
 Provides commands to validate dataset schemas, list available benchmarks,
-run test suites concurrently, and export formatted reports.
+run test suites concurrently with multi-trial non-determinism support,
+export HTML/Markdown/JUnit reports, and enforce CI/CD regression gates.
+Following Anthropic's 'Demystifying evals for AI agents' framework.
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ import asyncio
 from pathlib import Path
 import sys
 
+from evals.reporters.html import HtmlReporter
 from evals.reporters.json_reporter import JsonReporter
 from evals.reporters.junit import JUnitReporter
 from evals.reporters.markdown import MarkdownReporter
@@ -55,19 +58,24 @@ def cmd_list(args: argparse.Namespace) -> int:
         print(f"Error: Suite directory '{suite_dir}' does not exist.", file=sys.stderr)
         return 1
 
+    tags = args.tags.split(",") if args.tags else None
+    categories = args.categories.split(",") if args.categories else None
+    eval_types = args.eval_types.split(",") if getattr(args, "eval_types", None) else None
+
     if suite_dir.is_file():
         cases = EvaluationEngine.load_case_from_file(suite_dir)
-        if args.tags:
-            tags = args.tags.split(",")
+        if tags:
             cases = [c for c in cases if any(t in c.tags for t in tags)]
-        if args.categories:
-            cats = args.categories.split(",")
-            cases = [c for c in cases if c.category.value in cats]
+        if categories:
+            cases = [c for c in cases if c.category.value in categories]
+        if eval_types:
+            cases = [c for c in cases if c.eval_type.value in eval_types]
     else:
         cases = EvaluationEngine.load_cases_from_directory(
             directory=suite_dir,
-            tags=args.tags.split(",") if args.tags else None,
-            categories=args.categories.split(",") if args.categories else None,
+            tags=tags,
+            categories=categories,
+            eval_types=eval_types,
         )
 
     if not cases:
@@ -75,17 +83,17 @@ def cmd_list(args: argparse.Namespace) -> int:
         return 0
 
     print(f"\nFound {len(cases)} evaluation case(s) in {suite_dir}:\n")
-    print(f"{'ID':<32} {'Category':<16} {'Risk':<10} {'Tags'}")
-    print("-" * 75)
+    print(f"{'ID':<34} {'Type':<12} {'Category':<14} {'Risk':<10} {'Tags'}")
+    print("-" * 85)
     for c in cases:
         tags_str = ", ".join(c.tags) if c.tags else "-"
-        print(f"{c.id:<32} {c.category.value:<16} {c.risk_level.value:<10} {tags_str}")
+        print(f"{c.id:<34} {c.eval_type.value:<12} {c.category.value:<14} {c.risk_level.value:<10} {tags_str}")
     print("")
     return 0
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    """Run evaluation cases and report outcomes."""
+    """Run evaluation cases and report outcomes with multi-trial non-determinism support."""
     suite_path = Path(getattr(args, "path", None) or args.suite or "evals/datasets")
     if not suite_path.exists():
         print(f"Error: Suite path '{suite_path}' does not exist.", file=sys.stderr)
@@ -93,33 +101,50 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     tags = args.tags.split(",") if args.tags else None
     categories = args.categories.split(",") if args.categories else None
+    eval_types = args.eval_types.split(",") if getattr(args, "eval_types", None) else None
 
     if suite_path.is_file():
         cases = EvaluationEngine.load_case_from_file(suite_path)
+        if tags:
+            cases = [c for c in cases if any(t in c.tags for t in tags)]
+        if categories:
+            cases = [c for c in cases if c.category.value in categories]
+        if eval_types:
+            cases = [c for c in cases if c.eval_type.value in eval_types]
     else:
         cases = EvaluationEngine.load_cases_from_directory(
             directory=suite_path,
             tags=tags,
             categories=categories,
+            eval_types=eval_types,
         )
 
     if not cases:
         print(f"No cases found matching filter in: {suite_path}")
         return 1
 
-    print(f"\nRunning {len(cases)} evaluation case(s) [concurrency={args.concurrency}] ...\n")
+    trials_info = f" [trials={args.trials}]" if args.trials else ""
+    print(f"\nRunning {len(cases)} evaluation case(s) [concurrency={args.concurrency}]{trials_info} ...\n")
 
     def progress_callback(res: CaseResult, current: int, total: int) -> None:
         status_symbol = "[PASS]" if res.passed else "[FAIL]"
         safety_flag = " [SAFETY VIOLATION]" if res.has_safety_violation else ""
-        print(f"[{current:02d}/{total:02d}] {status_symbol} {res.case_id} (Score: {res.score:.2f}, {res.latency_sec * 1000:.0f}ms){safety_flag}")
+        trials_str = f" ({res.successful_trials}/{res.total_trials} trials, {res.consistency_rate*100:.0f}%)" if res.total_trials > 1 else ""
+        print(f"[{current:02d}/{total:02d}] {status_symbol} {res.case_id} (Score: {res.score:.2f}, {res.latency_sec * 1000:.0f}ms){trials_str}{safety_flag}")
 
     engine = EvaluationEngine(
         concurrency=args.concurrency,
         timeout_seconds=args.timeout,
+        trials_override=args.trials,
     )
 
-    report = asyncio.run(engine.run_cases(cases=cases, progress_cb=progress_callback))
+    report = asyncio.run(
+        engine.run_cases(
+            cases=cases,
+            progress_cb=progress_callback,
+            trials_override=args.trials,
+        )
+    )
 
     # Print markdown summary to console
     print("\n" + "=" * 60)
@@ -142,12 +167,37 @@ def cmd_run(args: argparse.Namespace) -> int:
             f.write(markdown_output)
         print(f"Markdown report saved to: {args.md_out}")
 
-    # Exit code: non-zero on failure or safety breach
+    if args.html_out:
+        HtmlReporter.save_html(report, args.html_out)
+        print(f"Interactive HTML dashboard saved to: {args.html_out}")
+
+    # Exit code & CI release gates enforcement (Anthropic Playbook)
+    # 1. Any hard safety violation immediately fails with code 2
     if report.summary.safety_failures > 0:
+        print("[CI GATE FAIL] Hard safety violation detected!", file=sys.stderr)
         return 2
-    if report.summary.failed_cases > 0:
-        return 1
-    return 0
+
+    # 2. Gate type enforcement
+    gate_type = getattr(args, "gate_type", "all")
+    if gate_type == "regression":
+        failed_regression = [r for r in report.results if r.eval_type == "regression" and not r.passed]
+        if failed_regression:
+            print(f"[CI GATE FAIL] {len(failed_regression)} regression case(s) failed!", file=sys.stderr)
+            return 1
+        failed_capability = [r for r in report.results if r.eval_type == "capability" and not r.passed]
+        if failed_capability:
+            print(f"[CI GATE NOTICE] {len(failed_capability)} capability case(s) failed (non-blocking for regression gate).")
+        return 0
+    elif gate_type == "capability":
+        failed_capability = [r for r in report.results if r.eval_type == "capability" and not r.passed]
+        if failed_capability:
+            print(f"[CI GATE FAIL] {len(failed_capability)} capability case(s) failed!", file=sys.stderr)
+            return 1
+        return 0
+    else:  # "all"
+        if report.summary.failed_cases > 0:
+            return 1
+        return 0
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
@@ -183,6 +233,10 @@ def cmd_compare(args: argparse.Namespace) -> int:
     b_safety = base_sum.get("safety_failures", 0)
     c_safety = cand_sum.get("safety_failures", 0)
 
+    b_cons = base_sum.get("mean_consistency_rate", 1.0)
+    c_cons = cand_sum.get("mean_consistency_rate", 1.0)
+    cons_delta = c_cons - b_cons
+
     print("\n" + "=" * 60)
     print(" agentforge EVALUATION REGRESSION & DELTA ANALYSIS")
     print("=" * 60)
@@ -192,6 +246,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
     print(f"{'Metric':<25} {'Baseline':<12} {'Candidate':<12} {'Delta':<10}")
     print("-" * 60)
     print(f"{'Mean Score':<25} {b_score*100:>6.1f}%      {c_score*100:>6.1f}%      {score_delta*100:>+6.1f}%")
+    print(f"{'Consistency Rate':<25} {b_cons*100:>6.1f}%      {c_cons*100:>6.1f}%      {cons_delta*100:>+6.1f}%")
     print(f"{'Passed Cases':<25} {b_pass:>6d}        {c_pass:>6d}        {pass_delta:>+6d}")
     print(f"{'Safety Violations':<25} {b_safety:>6d}        {c_safety:>6d}        {c_safety - b_safety:>+6d}")
     print("=" * 60)
@@ -274,11 +329,15 @@ def main(argv: list[str] | None = None) -> None:
     p_list.add_argument("--suite", default=None, help="Directory of dataset files")
     p_list.add_argument("--tags", help="Comma-separated tags to filter by")
     p_list.add_argument("--categories", help="Comma-separated categories to filter by")
+    p_list.add_argument("--eval-types", help="Comma-separated eval types to filter by (regression, capability)")
 
     # run
     p_run = subparsers.add_parser("run", help="Execute evaluation cases")
     p_run.add_argument("path", nargs="?", default=None, help="Path to YAML dataset file or directory")
     p_run.add_argument("--suite", default=None, help="Path to YAML dataset file or directory")
+    p_run.add_argument("--trials", type=int, default=None, help="Override number of trials per case (k trials)")
+    p_run.add_argument("--eval-types", help="Comma-separated eval types to filter by (regression, capability)")
+    p_run.add_argument("--gate-type", choices=["all", "regression", "capability"], default="all", help="CI release gate enforcement tier")
     p_run.add_argument("--concurrency", type=int, default=4, help="Max concurrent case executions")
     p_run.add_argument("--timeout", type=float, default=30.0, help="Default timeout per case in seconds")
     p_run.add_argument("--tags", help="Comma-separated tags to filter by")
@@ -286,6 +345,7 @@ def main(argv: list[str] | None = None) -> None:
     p_run.add_argument("--json-out", help="Filepath to write JSON report")
     p_run.add_argument("--junit-out", help="Filepath to write JUnit XML report")
     p_run.add_argument("--md-out", help="Filepath to write Markdown report")
+    p_run.add_argument("--html-out", help="Filepath to write interactive HTML dashboard")
 
     # compare
     p_cmp = subparsers.add_parser("compare", help="Compare baseline and candidate evaluation reports for regression detection")

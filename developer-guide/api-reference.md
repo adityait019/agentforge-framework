@@ -1,6 +1,6 @@
-﻿# API Reference
+# API Reference
 
-This document provides a comprehensive technical reference for all public classes, functions, and interfaces in `agentforge-framework` (version `0.7.2`).
+This document provides a comprehensive technical reference for all public classes, functions, and interfaces in `agentforge-framework` (version `0.8.0`).
 
 ---
 
