@@ -1,4 +1,4 @@
-﻿"""Direct HTTP adapters for Azure OpenAI and Gemini; no LiteLLM dependency."""
+"""Direct HTTP adapters for Azure OpenAI and Gemini; no LiteLLM dependency."""
 from __future__ import annotations
 
 import json
@@ -11,7 +11,7 @@ import httpx
 from agentforge._ids import new_id
 from agentforge.errors import ConfigurationError, LlmError
 from agentforge.models.base import BaseLlm, LlmRequest, LlmResponse, Message, ToolCall, Usage
-from agentforge.models.config import LlmConfig, register_provider
+from agentforge.models.config import LlmConfig, is_reasoning_model, register_provider
 
 _DEFAULT_GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -44,6 +44,16 @@ def _from_openai_response(raw: Any) -> LlmResponse:
     message = _get(choice, "message")
     if message is None:
         raise LlmError("Model response has no message.")
+    
+    thinking_content = _get(message, "reasoning_content")
+    content = _get(message, "content")
+    if thinking_content is None and content:
+        import re
+        m = re.match(r"\s*<think>(.*?)</think>\s*(.*)", content, re.DOTALL)
+        if m:
+            thinking_content = m.group(1).strip()
+            content = m.group(2).strip() or None
+
     calls: list[ToolCall] = []
     for item in _get(message, "tool_calls") or []:
         function = _get(item, "function")
@@ -61,7 +71,7 @@ def _from_openai_response(raw: Any) -> LlmResponse:
     prompt = int(_get(usage_raw, "prompt_tokens", 0) or 0)
     completion = int(_get(usage_raw, "completion_tokens", 0) or 0)
     return LlmResponse(
-        message=Message.assistant(_get(message, "content"), calls),
+        message=Message.assistant(content, calls, thinking_content=thinking_content),
         usage=Usage(
             prompt_tokens=prompt,
             completion_tokens=completion,
@@ -165,11 +175,17 @@ def _from_gemini_response(raw: Any) -> LlmResponse:
     candidate = candidates[0]
     content = _get(candidate, "content") or {}
     text_parts: list[str] = []
+    thinking_parts: list[str] = []
     calls: list[ToolCall] = []
     for part in _get(content, "parts") or []:
         text = _get(part, "text")
-        if text:
-            text_parts.append(str(text))
+        thought = _get(part, "thought", False)
+        if thought:
+            if text:
+                thinking_parts.append(str(text))
+        else:
+            if text:
+                text_parts.append(str(text))
         function_call = _get(part, "functionCall")
         if function_call:
             name = _get(function_call, "name")
@@ -185,8 +201,10 @@ def _from_gemini_response(raw: Any) -> LlmResponse:
     usage_raw = _get(raw, "usageMetadata") or {}
     prompt = int(_get(usage_raw, "promptTokenCount", 0) or 0)
     completion = int(_get(usage_raw, "candidatesTokenCount", 0) or 0)
+    thinking_content = "\n".join(thinking_parts) if thinking_parts else None
+    final_text = "\n".join(text_parts) if text_parts else None
     return LlmResponse(
-        message=Message.assistant("\n".join(text_parts) or None, calls),
+        message=Message.assistant(final_text, calls, thinking_content=thinking_content),
         usage=Usage(
             prompt_tokens=prompt,
             completion_tokens=completion,
@@ -299,10 +317,18 @@ class CustomLlm(BaseLlm):
 
     def _azure_payload(self, request: LlmRequest) -> dict[str, Any]:
         payload: dict[str, Any] = {"messages": _openai_messages(request.messages)}
-        if self.config.temperature is not None:
-            payload["temperature"] = self.config.temperature
-        if self.config.max_tokens is not None:
-            payload["max_tokens"] = self.config.max_tokens
+        is_reasoning = is_reasoning_model(self.config.model) or self.config.reasoning_effort is not None
+        if is_reasoning:
+            payload["temperature"] = 1
+            if self.config.max_tokens is not None:
+                payload["max_completion_tokens"] = self.config.max_tokens
+            if self.config.reasoning_effort:
+                payload["reasoning_effort"] = self.config.reasoning_effort
+        else:
+            if self.config.temperature is not None:
+                payload["temperature"] = self.config.temperature
+            if self.config.max_tokens is not None:
+                payload["max_tokens"] = self.config.max_tokens
         for key, value in self.config.extra.items():
             if key not in {"api_version", "backend"}:
                 payload[key] = value
@@ -348,6 +374,10 @@ class CustomLlm(BaseLlm):
         for key, value in self.config.extra.items():
             if key not in {"api_version", "backend"}:
                 generation[key] = value
+        if self.config.thinking_budget_tokens is not None:
+            generation["thinkingConfig"] = {
+                "thinkingBudget": self.config.thinking_budget_tokens
+            }
         if generation:
             payload["generationConfig"] = generation
         if request.tools:

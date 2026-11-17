@@ -1,10 +1,10 @@
-﻿"""LiteLLM adapter: one interface to OpenAI, Anthropic, Azure, Bedrock, Ollama, ..."""
+"""LiteLLM adapter: one interface to OpenAI, Anthropic, Azure, Bedrock, Ollama, ..."""
 import json
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from agentforge._ids import new_id
-from agentforge.errors import ConfigurationError, LlmError
+from agentforge.errors import LlmError
 from agentforge.models.base import (
     BaseLlm,
     LlmRequest,
@@ -13,7 +13,7 @@ from agentforge.models.base import (
     ToolCall,
     Usage,
 )
-from agentforge.models.config import LlmConfig
+from agentforge.models.config import LlmConfig, is_reasoning_model
 
 type CompletionFn = Callable[..., Awaitable[Any]]
 
@@ -60,6 +60,17 @@ def from_openai_response(raw: Any) -> LlmResponse:
     if msg is None:
         raise LlmError("Model response has no message.")
 
+    thinking_content = _get(msg, "reasoning_content")
+    content = _get(msg, "content")
+
+    # DeepSeek-R1: thinking in <think>...</think> tags within content
+    if thinking_content is None and content:
+        import re
+        m = re.match(r"\s*<think>(.*?)</think>\s*(.*)", content, re.DOTALL)
+        if m:
+            thinking_content = m.group(1).strip()
+            content = m.group(2).strip() or None
+
     calls: list[ToolCall] = []
     for tc in _get(msg, "tool_calls") or []:
         fn = _get(tc, "function")
@@ -82,7 +93,7 @@ def from_openai_response(raw: Any) -> LlmResponse:
         total_tokens=_get(usage_raw, "total_tokens", 0) or 0,
     )
     return LlmResponse(
-        message=Message.assistant(_get(msg, "content"), calls),
+        message=Message.assistant(content, calls, thinking_content=thinking_content),
         usage=usage,
         finish_reason=_get(choice, "finish_reason"),
     )
@@ -102,23 +113,32 @@ class LiteLlm(BaseLlm):
         self._completion = completion_fn
         if completion_fn is None:
             from agentforge.models.custom_adapter import CustomLlm
-            backend = "azure" if "azure" in config.model.lower() or config.extra.get("api_version") else "openai"
+            is_azure = "azure" in config.model.lower() or config.extra.get("api_version")
+            backend = "azure" if is_azure else "openai"
             self._custom: CustomLlm | None = CustomLlm(config, backend=backend, api_key=api_key or "")
         else:
             self._custom = None
 
     async def generate(self, request: LlmRequest) -> LlmResponse:
         cfg = self.config
+        is_reasoning = is_reasoning_model(cfg.model) or cfg.reasoning_effort is not None
         kwargs: dict[str, Any] = {
             "model": cfg.model,
             "messages": to_openai_messages(request.messages),
             "timeout": cfg.timeout_sec,
             **cfg.extra,
         }
-        if cfg.temperature is not None:
-            kwargs["temperature"] = cfg.temperature
-        if cfg.max_tokens is not None:
-            kwargs["max_tokens"] = cfg.max_tokens
+        if is_reasoning:
+            kwargs["temperature"] = 1
+            if cfg.max_tokens is not None:
+                kwargs["max_completion_tokens"] = cfg.max_tokens
+            if cfg.reasoning_effort:
+                kwargs["reasoning_effort"] = cfg.reasoning_effort
+        else:
+            if cfg.temperature is not None:
+                kwargs["temperature"] = cfg.temperature
+            if cfg.max_tokens is not None:
+                kwargs["max_tokens"] = cfg.max_tokens
         if cfg.api_base:
             kwargs["api_base"] = cfg.api_base
         if self._api_key:

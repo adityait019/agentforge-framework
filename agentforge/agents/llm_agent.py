@@ -1,4 +1,4 @@
-﻿"""Agent: an LLM with instructions and tools, run in a call-model / run-tools loop."""
+"""Agent: an LLM with instructions and tools, run in a call-model / run-tools loop."""
 import asyncio
 import inspect
 import json
@@ -52,13 +52,13 @@ from agentforge.tracing import (
     GEN_AI_USAGE_COMPLETION_TOKENS,
     GEN_AI_USAGE_PROMPT_TOKENS,
     GEN_AI_USAGE_TOTAL_TOKENS,
+    SpanKind,
     agentforge_AGENT_NAME,
     agentforge_MAX_STEPS,
     agentforge_TOOL_ARGUMENTS,
     agentforge_TOOL_CALL_ID,
     agentforge_TOOL_NAME,
     agentforge_TURN_STEP,
-    SpanKind,
     trace,
 )
 
@@ -302,6 +302,16 @@ class Agent(BaseAgent):
             self._llm = self._model_spec.build()
         return self._llm
 
+    @property
+    def _config(self) -> LlmConfig | None:
+        if isinstance(self._model_spec, LlmConfig):
+            return self._model_spec
+        if hasattr(self._model_spec, "config") and isinstance(self._model_spec.config, LlmConfig):
+            return self._model_spec.config
+        if hasattr(self._llm, "config") and isinstance(self._llm.config, LlmConfig):
+            return self._llm.config
+        return None
+
     # ---- the loop ------------------------------------------------------------------------------
 
     @override
@@ -354,7 +364,15 @@ class Agent(BaseAgent):
                     yield self._error(f"{type(exc).__name__}: {exc}")
                     return
 
-            msg = response.message.model_copy(update={"role": "assistant"})
+            emit_thinking = self._config.emit_thinking_events if self._config is not None else True
+            if response.message.thinking_content and emit_thinking:
+                yield Event(
+                    author=self.name,
+                    kind=EventKind.THINKING,
+                    data={"thinking_content": response.message.thinking_content},
+                )
+
+            msg = response.message.model_copy(update={"role": "assistant", "thinking_content": None})
             if not msg.tool_calls:
                 yield Event(
                     author=self.name, kind=EventKind.MESSAGE, message=msg,

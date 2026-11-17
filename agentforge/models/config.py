@@ -1,12 +1,29 @@
-﻿"""LlmConfig: declarative model settings. Holds env-var *names*, never secret values."""
+"""LlmConfig: declarative model settings. Holds env-var *names*, never secret values."""
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from agentforge.errors import ConfigurationError
 from agentforge.models.base import BaseLlm
 from agentforge.secret_sources import get_secret, is_valid_name, lookup_hint
+
+REASONING_MODEL_PREFIXES = (
+    "o1",
+    "o3",
+    "o4",  # OpenAI reasoning family
+    "deepseek-r1",  # DeepSeek-R1
+    "gemini-2.0-flash-thinking",  # Gemini thinking
+    "gemini-2.5",  # Gemini 2.5 (has thinking)
+)
+
+
+def is_reasoning_model(model_name: str) -> bool:
+    """Heuristic: returns True if the model natively supports reasoning tokens."""
+    if not model_name:
+        return False
+    name = model_name.lower().split("/")[-1]  # strip provider prefix
+    return any(name.startswith(prefix) for prefix in REASONING_MODEL_PREFIXES)
 
 
 class LlmConfig(BaseModel):
@@ -27,6 +44,16 @@ class LlmConfig(BaseModel):
     max_tokens: int | None = Field(default=None, gt=0)
     timeout_sec: float | None = Field(default=60.0, gt=0)
     extra: dict[str, Any] = Field(default_factory=dict, description="Passed through to provider.")
+
+    # --- Reasoning model fields ---
+    reasoning_effort: Literal["low", "medium", "high"] | None = None
+    """OpenAI o-series: controls how many reasoning tokens to use."""
+
+    thinking_budget_tokens: int | None = Field(default=None, gt=0)
+    """Anthropic extended thinking / Gemini: max reasoning tokens allocated."""
+
+    emit_thinking_events: bool = True
+    """Whether to emit EventKind.THINKING events for this agent."""
 
     def resolve_api_key(self) -> str | None:
         if self.api_key_env is None:
