@@ -1,4 +1,4 @@
-﻿# Core Concepts
+# Core Concepts
 
 Understanding the core abstractions of `agentforge-framework` allows you to design scalable, testable, and robust AI applications.
 
@@ -33,6 +33,7 @@ Unlike frameworks that store conversations as raw lists of OpenAI-style messages
 | EventKind | Description | What It Contains |
 |---|---|---|
 | `MESSAGE` | Text from the user or assistant | Text content, role, token usage |
+| `THINKING` | Reasoning / chain-of-thought tokens from reasoning models | Reasoning content (ephemeral, not saved in session history) |
 | `TOOL_CALL` | Model decided to invoke one or more tools | Tool name, parameters, call ID |
 | `TOOL_RESULT` | Tool execution output | Serialized return value, execution error (if any) |
 | `APPROVAL_REQUEST`| Tool execution blocked for a human decision | Tool name, arguments, justification |

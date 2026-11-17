@@ -1,4 +1,4 @@
-﻿# Configuration & Secrets Guide
+# Configuration & Secrets Guide
 
 `agentforge-framework` adheres to strict security and configuration hygiene:
 
@@ -54,6 +54,59 @@ config = LlmConfig(
 ```
 
 > **Zero LiteLLM Dependency**: Unlike other agent frameworks, `agentforge` does not require `litellm` or heavy vendor SDKs. Direct HTTP calls run over `httpx>=0.27`, ensuring minimal dependencies, fast startup times, and full control over payload formats.
+
+### Native Reasoning Model Support
+
+`agentforge` natively supports reasoning and extended thinking models (OpenAI `o1`/`o3-mini`/`o4`, DeepSeek-R1, and Gemini Thinking) with automatic payload adaptation:
+
+```python
+from agentforge import LlmConfig, is_reasoning_model
+
+# OpenAI o3-mini with high reasoning effort
+o3_config = LlmConfig(
+    model="o3-mini",
+    provider="custom_openai",
+    api_key_env="OPENAI_API_KEY",
+    reasoning_effort="high",         # "low", "medium", or "high"
+    max_tokens=8192,                 # Automatically mapped to max_completion_tokens
+    emit_thinking_events=True,       # Emits EventKind.THINKING events
+)
+
+# Gemini Thinking model with reasoning budget
+gemini_thinking = LlmConfig(
+    model="gemini-2.0-flash-thinking-exp",
+    provider="custom_gemini",
+    api_key_env="GEMINI_API_KEY",
+    thinking_budget_tokens=4096,     # generationConfig.thinkingConfig.thinkingBudget
+)
+
+# Check whether any model name natively supports reasoning tokens
+is_reasoning = is_reasoning_model("o3-mini")  # True
+```
+
+#### Automatic Provider Payload Adaptation
+
+When a model is detected as a reasoning model (via `is_reasoning_model()` prefix heuristic or explicit `reasoning_effort`):
+
+| Model Family | `temperature` | Token Parameter | Thinking Extraction | Payload Adaptation |
+|---|---|---|---|---|
+| **OpenAI `o1` / `o3` / `o4`** | Enforced to `1` (API requirement) | `max_completion_tokens` | Captured from `reasoning_content` | `reasoning_effort` passed when configured |
+| **DeepSeek-R1** | Unchanged | `max_tokens` | Extracted from `<think>...</think>` tags & `reasoning_content` | Clean answer returned in message `content` |
+| **Gemini Thinking** (`2.0`, `2.5`) | Unchanged | `maxOutputTokens` | Extracted from parts with `thought=True` | `thinkingConfig.thinkingBudget` passed |
+
+#### SDLC Per-Role Model Configuration
+
+In multi-agent systems, models and reasoning effort can be configured globally or per-role via environment variables:
+
+```bash
+# Global fallback
+export SDLC_MODEL=gpt-4o-mini
+
+# Specific agent role override (e.g. User Story Agent using o3-mini)
+export SDLC_MODEL_USER_STORIES=o3-mini
+export SDLC_MODEL_USER_STORY_REASONING_EFFORT=high   # low | medium | high
+export SDLC_MODEL_THINKING_BUDGET=8000               # Gemini / Anthropic token budget
+```
 
 ### Native Environment Settings (`LlmSettings`)
 

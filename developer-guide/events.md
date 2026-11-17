@@ -1,4 +1,4 @@
-﻿# Events & Streaming
+# Events & Streaming
 
 `agentforge-framework` is built on a streaming, event-driven architecture. Every user interaction, model reasoning step, tool call, approval decision, and background task is emitted as a typed `Event`.
 
@@ -22,7 +22,7 @@ class Event(BaseModel):
 ```
 
 ### Event Convenience Property:
-- `event.text`: Helper returning `event.message.content or ""` if a message exists.
+- `event.text`: Helper returning `event.message.content or ""` if a message exists, or `str(event.data["thinking_content"])` for `THINKING` events.
 
 ---
 
@@ -31,6 +31,7 @@ class Event(BaseModel):
 | `EventKind` Enum | Emitted By | Purpose | Payload in `data` |
 |---|---|---|---|
 | `MESSAGE` | User / Agent | Dialogue text from user or LLM. | None |
+| `THINKING` | Agent | Captured reasoning / chain-of-thought tokens from reasoning models (`o1`, `o3`, `R1`, Gemini). | `{"thinking_content": "<reasoning text>"}` |
 | `TOOL_CALL` | Agent | LLM has decided to call one or more tools. | List of tool calls |
 | `TOOL_RESULT` | Tool | Output returned by a tool or task. | Tool output or error string |
 | `APPROVAL_REQUEST` | HumanGate | Tool call blocked awaiting human decision. | Tool name, arguments, policy reason |
@@ -45,6 +46,10 @@ class Event(BaseModel):
 | `ERROR` | Runner / Agent | Unrecoverable turn failure (model error, step cap). | Error message |
 | `SUB_AGENT_CALL` | Workflow / Tool | Work delegated to a child sub-agent. | Sub-agent name, input, child session ID |
 | `SUB_AGENT_RESULT` | Workflow / Tool | Child sub-agent completed execution. | Sub-agent name, event count, status |
+
+> [!NOTE]
+> **Ephemeral Invariant for Reasoning Tokens (`EventKind.THINKING`)**:
+> `thinking_content` is streamed immediately via `EventKind.THINKING` so UIs can display collapsible reasoning blocks. However, thinking content is **never stored in session history** and **never re-sent to the model** on subsequent turns, avoiding token bloat and API errors.
 
 ---
 
@@ -73,6 +78,8 @@ async def main():
         match event.kind:
             case EventKind.MESSAGE if event.author == "user":
                 print(f"[User]: {event.text}")
+            case EventKind.THINKING:
+                print(f"[Thinking]: {event.text}")
             case EventKind.TOOL_CALL:
                 print(f"[Model Call]: Invoking tools...")
             case EventKind.TOOL_RESULT:
