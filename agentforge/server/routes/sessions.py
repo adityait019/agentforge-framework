@@ -1,4 +1,4 @@
-﻿"""Session, messages, events, and pending-request routes.
+"""Session, messages, events, and pending-request routes.
 
 POST /v1/sessions                       – create session
 GET  /v1/sessions                       – list user's sessions

@@ -1,4 +1,4 @@
-﻿"""Source Intake Agent (SIA): create a traceable CRD for downstream SDLC agents.
+"""Source Intake Agent (SIA): create a traceable CRD for downstream SDLC agents.
 
 Run from ``agentforge-framework`` with Azure OpenAI settings in the environment or ``.env``:
     python examples/sdlc_agent_colony/sia_agent.py

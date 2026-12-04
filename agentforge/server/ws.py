@@ -1,4 +1,4 @@
-﻿"""WebSocket handler for /v1/ws.
+"""WebSocket handler for /v1/ws.
 
 Protocol (all messages are JSON objects with a ``type`` field):
 

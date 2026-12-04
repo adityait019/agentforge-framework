@@ -1,4 +1,4 @@
-﻿"""Unit and integration tests for the Hybrid Human-In-The-Loop Multi-Agent Workflow."""
+"""Unit and integration tests for the Hybrid Human-In-The-Loop Multi-Agent Workflow."""
 from __future__ import annotations
 
 import pytest

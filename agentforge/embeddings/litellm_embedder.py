@@ -1,4 +1,4 @@
-﻿"""Cloud embeddings through LiteLLM: OpenAI, Azure OpenAI, Cohere, Voyage, Bedrock, Vertex, Mistral,
+"""Cloud embeddings through LiteLLM: OpenAI, Azure OpenAI, Cohere, Voyage, Bedrock, Vertex, Mistral,
 and Hugging Face inference endpoints, all behind one interface."""
 from collections.abc import Awaitable, Callable
 from typing import Any

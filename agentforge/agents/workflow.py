@@ -1,4 +1,4 @@
-﻿"""Workflow agents: orchestrate sub-agents without writing a model loop yourself.
+"""Workflow agents: orchestrate sub-agents without writing a model loop yourself.
 
 All four classes extend ``BaseAgent`` and produce the same ``Event`` stream as a
 regular ``Agent``, so they plug into any ``Runner`` unchanged.

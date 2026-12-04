@@ -1,4 +1,4 @@
-﻿"""Pluggable span exporters for agentforge tracing."""
+"""Pluggable span exporters for agentforge tracing."""
 from __future__ import annotations
 
 import io

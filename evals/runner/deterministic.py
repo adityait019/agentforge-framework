@@ -1,4 +1,4 @@
-﻿"""Deterministic single-case runner for offline evaluation.
+"""Deterministic single-case runner for offline evaluation.
 
 Executes an individual EvalCase against a target agent using agentforge's Runner,
 capturing full execution traces via TraceRecorder without requiring live API keys.
