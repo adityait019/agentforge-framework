@@ -1,4 +1,4 @@
-﻿# Architecture Overview
+# Architecture Overview
 
 This document provides a deep architectural examination of `agentforge-framework`. It details the component hierarchy, runtime execution flow, session lifecycle, concurrency guarantees, and sub-agent isolation models.
 
@@ -98,8 +98,13 @@ sequenceDiagram
     Runner->>Agent: run_async(ctx)
     loop Up to max_steps
         Agent->>Model: generate(request with history)
-        Model-->>Agent: response (tool_calls or final text)
+        Model-->>Agent: response (message with optional thinking_content)
         
+        opt Model produced reasoning tokens
+            Agent-->>Runner: emit(THINKING event)
+            Runner-->>Client: Stream THINKING event
+        end
+
         alt Model requests tool call
             Agent-->>Runner: emit(TOOL_CALL event)
             Runner->>SessionStore: append_event(TOOL_CALL)
@@ -128,6 +133,8 @@ sequenceDiagram
     end
     Runner-->>Client: Complete stream
 ```
+
+> **Ephemeral Reasoning Invariant**: `thinking_content` flows out to clients through `EventKind.THINKING` to enable rich UI thought-bubbles and reasoning progress bars. However, when the assistant message is recorded into the session, `thinking_content` is explicitly stripped (`thinking_content = None`). Thinking tokens are never preserved in conversation history and never sent back to the model, preventing token inflation and provider payload errors.
 
 ---
 

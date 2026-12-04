@@ -125,6 +125,48 @@ class Runner(
 - `PendingRequestsError`: New message sent to a session currently awaiting human input.
 - `SessionConflictError`: Concurrent turn collision on the same session position.
 
+### `Event` & `EventKind`
+
+Point-in-time state transition recorded in session history and yielded during streaming execution.
+
+#### Signature
+```python
+class Event(BaseModel):
+    id: str = Field(default_factory=lambda: new_id("evt_"))
+    author: str                              # "user" or agent name
+    kind: EventKind                          # Enum value
+    message: Message | None = None           # Present for LLM turns
+    is_final: bool = False                   # True if last event of turn
+    error: str | None = None                 # Error details
+    data: dict[str, Any] | None = None       # Structured metadata
+    usage: Usage | None = None               # Token usage counts
+    timestamp: datetime                      # UTC timestamp
+    trace_id: str | None = None
+    span_id: str | None = None
+
+    @property
+    def text(self) -> str:
+        """Returns message content, or thinking_content for THINKING events."""
+```
+
+#### `EventKind` Values
+- `MESSAGE`: Text content from user or assistant.
+- `THINKING`: Chain-of-thought tokens from reasoning models (`o1`, `o3-mini`, `o4`, DeepSeek-R1, Gemini Thinking).
+- `TOOL_CALL`: Model turn invoking one or more tools.
+- `TOOL_RESULT`: Tool or task output returned to model.
+- `APPROVAL_REQUEST`: Tool execution paused awaiting human approval.
+- `APPROVAL_DECISION`: Approver's decision on a tool call.
+- `INPUT_REQUEST`: Model asking human a question.
+- `INPUT_RESPONSE`: Human response to question.
+- `SKILL_LOADED`: On-demand skill instruction loaded.
+- `SKILL_FILE_READ`: Skill file accessed.
+- `MEMORY_SAVED`: Long-term fact saved to memory.
+- `MEMORY_RECALLED`: Memories injected into turn context.
+- `INTERRUPT`: Execution paused awaiting human action.
+- `ERROR`: Unrecoverable runtime or execution error.
+- `SUB_AGENT_CALL`: Work delegated to sub-agent.
+- `SUB_AGENT_RESULT`: Output returned from sub-agent.
+
 ---
 
 ## 3. Tool & Task Decorators
@@ -281,7 +323,7 @@ def as_tool(
 
 ### `LlmConfig`
 
-Declarative LLM parameters referencing environment variable names.
+Declarative LLM parameters referencing environment variable names with native reasoning model support.
 
 #### Signature
 ```python
@@ -294,7 +336,60 @@ class LlmConfig(BaseModel):
     max_tokens: int | None = None
     timeout_sec: float | None = 60.0
     extra: dict[str, Any] = Field(default_factory=dict)
+    reasoning_effort: Literal["low", "medium", "high"] | None = None
+    thinking_budget_tokens: int | None = Field(default=None, gt=0)
+    emit_thinking_events: bool = True
 ```
+
+#### Parameters
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `model` | `str` | *Required* | Model identifier (e.g. `"gpt-4o-mini"`, `"o3-mini"`, `"gemini-2.5-pro"`). |
+| `provider` | `str` | `"custom_azure"` | Provider factory (`"custom_azure"`, `"custom_openai"`, `"custom_gemini"`). |
+| `api_key_env` | `str \| None` | `None` | Variable NAME containing API key (never the key itself). |
+| `api_base` | `str \| None` | `None` | Custom endpoint URL. |
+| `temperature` | `float \| None` | `None` | Sampling temperature (automatically enforced to `1` on reasoning models). |
+| `max_tokens` | `int \| None` | `None` | Token ceiling (mapped to `max_completion_tokens` on reasoning models). |
+| `timeout_sec` | `float \| None` | `60.0` | Per-request HTTP timeout. |
+| `extra` | `dict[str, Any]` | `{}` | Passed through to provider payload. |
+| `reasoning_effort` | `Literal["low", "medium", "high"] \| None` | `None` | OpenAI o-series token effort level. |
+| `thinking_budget_tokens` | `int \| None` | `None` | Reasoning token budget for Gemini Thinking / Anthropic. |
+| `emit_thinking_events` | `bool` | `True` | Whether to yield `EventKind.THINKING` events during streaming turns. |
+
+### `is_reasoning_model`
+
+Heuristic helper to check if a model natively produces reasoning tokens.
+
+#### Signature
+```python
+def is_reasoning_model(model_name: str) -> bool
+```
+
+Matches prefixes: `"o1"`, `"o3"`, `"o4"`, `"deepseek-r1"`, `"gemini-2.0-flash-thinking"`, `"gemini-2.5"`.
+
+### `Message`
+
+Provider-neutral conversation message model.
+
+#### Signature
+```python
+class Message(BaseModel):
+    role: Literal["system", "user", "assistant", "tool"]
+    content: str | None = None
+    tool_calls: list[ToolCall] = Field(default_factory=list)
+    tool_call_id: str | None = None
+    name: str | None = None
+    thinking_content: str | None = None
+```
+
+#### Factory Methods
+- `Message.system(text: str) -> Message`
+- `Message.user(text: str) -> Message`
+- `Message.assistant(text: str | None = None, tool_calls: Sequence[ToolCall] = (), thinking_content: str | None = None) -> Message`
+- `Message.tool_result(call: ToolCall, content: str) -> Message`
+
+> **Note**: `thinking_content` is captured per-turn and emitted via `EventKind.THINKING`. It is never stored in session history and never re-sent to the model.
 
 ### `load_llm_config`
 

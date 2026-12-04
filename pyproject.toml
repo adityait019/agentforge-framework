@@ -37,7 +37,7 @@ packages = ["agentforge", "evals"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-testpaths = ["tests"]
+testpaths = ["tests", "examples/sdlc_agent/tests"]
 
 [tool.ruff]
 line-length = 110

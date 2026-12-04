@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from agentforge.events import Event, EventKind
+from agentforge.tracing.pricing import DEFAULT_ESTIMATE_PER_M
 from evals.schemas.trace import ExecutionTrace, RecordedEvent, RecordedToolCall
 
 
@@ -26,6 +27,7 @@ class TraceRecorder:
         self.prompt_tokens = 0
         self.completion_tokens = 0
         self.total_tokens = 0
+        self.tracer_trace_id: str | None = None  # the agentforge.tracing trace id of this run
 
     def record_event(self, event: Event) -> None:
         """Capture a streamed framework Event."""
@@ -37,6 +39,12 @@ class TraceRecorder:
             is_final=getattr(event, "is_final", False),
         )
         self.events.append(rec)
+
+        usage = getattr(event, "usage", None)
+        if usage is not None:  # every model call reports its tokens on the event it produced
+            self.prompt_tokens += usage.prompt_tokens
+            self.completion_tokens += usage.completion_tokens
+            self.total_tokens += usage.total_tokens
 
         if event.kind == EventKind.TOOL_CALL:
             if event.message and event.message.tool_calls:
@@ -69,8 +77,9 @@ class TraceRecorder:
         completed_at = datetime.now(timezone.utc)
         output = self.final_output or fallback_output
 
-        # Token cost estimation (standard blake estimate: $2.5 / 1M prompt, $10 / 1M completion)
-        cost = (self.prompt_tokens * 2.5e-6) + (self.completion_tokens * 1e-5)
+        # Rough, model-agnostic estimate (placeholder rates; real per-model prices live on spans).
+        in_rate, out_rate = DEFAULT_ESTIMATE_PER_M
+        cost = (self.prompt_tokens * in_rate + self.completion_tokens * out_rate) / 1_000_000
 
         return ExecutionTrace(
             trace_id=self.trace_id,
@@ -87,4 +96,5 @@ class TraceRecorder:
             total_tokens=self.total_tokens or (self.prompt_tokens + self.completion_tokens),
             estimated_cost_usd=round(cost, 6),
             error=self.error or error,
+            metadata={"tracer_trace_id": self.tracer_trace_id} if self.tracer_trace_id else {},
         )

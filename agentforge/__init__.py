@@ -40,6 +40,7 @@ from agentforge.models import (
     BaseLlm,
     CustomLlm,
     LlmConfig,
+    is_reasoning_model,
     Message,
     MockLlm,
     register_provider,
@@ -126,7 +127,7 @@ __all__ = [
     # Core
     "Agent", "AgentRunError", "BaseAgent", "BaseLlm", "BaseSessionService", "BaseTool",
     "ConfigurationError", "CustomLlm", "Event", "EventKind", "FunctionTool", "InMemorySessionService",
-    "InvocationContext", "LlmConfig", "LlmError", "Message", "MockLlm", "RunResult", "LlmSettings", "load_llm_config", "Runner",
+    "InvocationContext", "LlmConfig", "is_reasoning_model", "LlmError", "Message", "MockLlm", "RunResult", "LlmSettings", "load_llm_config", "Runner",
     "agentforgeError", "Session", "SessionError", "ToolContext", "ToolDefinitionError",
     "register_provider", "tool", "tool_call", "tool_calls",
     # Logging

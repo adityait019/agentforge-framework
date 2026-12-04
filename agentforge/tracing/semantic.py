@@ -11,6 +11,10 @@ GEN_AI_RESPONSE_MODEL = "gen_ai.response.model"
 GEN_AI_RESPONSE_FINISH_REASONS = "gen_ai.response.finish_reasons"
 GEN_AI_RESPONSE_ID = "gen_ai.response.id"
 
+# Content (only recorded when content capture is enabled; see agentforge.tracing.content)
+GEN_AI_PROMPT = "gen_ai.prompt"  # list of {role, content, tool_calls, ...} sent to the model
+GEN_AI_COMPLETION = "gen_ai.completion"  # the assistant message the model returned
+
 GEN_AI_USAGE_PROMPT_TOKENS = "gen_ai.usage.prompt_tokens"
 GEN_AI_USAGE_COMPLETION_TOKENS = "gen_ai.usage.completion_tokens"
 GEN_AI_USAGE_TOTAL_TOKENS = "gen_ai.usage.total_tokens"
@@ -38,3 +42,7 @@ agentforge_WORKFLOW_AGENT = "agentforge.workflow.agent"
 agentforge_HITL_CHECKPOINT = "agentforge.hitl.checkpoint"
 agentforge_HITL_DECISION = "agentforge.hitl.decision"
 agentforge_HITL_DECIDED_BY = "agentforge.hitl.decided_by"
+
+# Evaluation runs
+agentforge_EVAL_CASE_ID = "agentforge.eval.case_id"
+agentforge_EVAL_TRIAL = "agentforge.eval.trial"

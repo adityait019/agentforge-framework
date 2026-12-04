@@ -1,4 +1,4 @@
-﻿"""Events: everything an agent emits during a run, and what a session stores."""
+"""Events: everything an agent emits during a run, and what a session stores."""
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
@@ -25,6 +25,7 @@ class EventKind(StrEnum):
     ERROR = "error"  # the run failed; not part of the model-visible history
     SUB_AGENT_CALL = "sub_agent_call"  # parent dispatched to a sub-agent (name, input)
     SUB_AGENT_RESULT = "sub_agent_result"  # sub-agent returned (name, output, event count)
+    THINKING = "thinking"  # reasoning/chain-of-thought tokens
 
 
 def _active_trace_id() -> str | None:
@@ -58,4 +59,6 @@ class Event(BaseModel):
 
     @property
     def text(self) -> str:
+        if self.kind == EventKind.THINKING and self.data and "thinking_content" in self.data:
+            return str(self.data["thinking_content"])
         return (self.message.content or "") if self.message else ""

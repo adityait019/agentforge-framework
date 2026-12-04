@@ -20,6 +20,8 @@ class Message(BaseModel):
     tool_calls: list[ToolCall] = Field(default_factory=list)
     tool_call_id: str | None = None  # set on role="tool" messages
     name: str | None = None  # tool name on role="tool" messages
+    thinking_content: str | None = None
+    """Captured reasoning/chain-of-thought tokens. NEVER re-sent to the model."""
 
     @classmethod
     def system(cls, text: str) -> "Message":
@@ -30,8 +32,18 @@ class Message(BaseModel):
         return cls(role="user", content=text)
 
     @classmethod
-    def assistant(cls, text: str | None = None, tool_calls: Sequence[ToolCall] = ()) -> "Message":
-        return cls(role="assistant", content=text, tool_calls=list(tool_calls))
+    def assistant(
+        cls,
+        text: str | None = None,
+        tool_calls: Sequence[ToolCall] = (),
+        thinking_content: str | None = None,
+    ) -> "Message":
+        return cls(
+            role="assistant",
+            content=text,
+            tool_calls=list(tool_calls),
+            thinking_content=thinking_content,
+        )
 
     @classmethod
     def tool_result(cls, call: ToolCall, content: str) -> "Message":

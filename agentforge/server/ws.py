@@ -243,13 +243,10 @@ def _normalize_responses(raw: dict) -> dict:  # type: ignore[type-arg]
 
 def _event_out(event: object) -> dict:  # type: ignore[type-arg]
     from agentforge.events import Event
+    from agentforge.server.models import event_to_out
+
     e: Event = event  # type: ignore[assignment]
-    return {
-        "id": e.id,
-        "kind": e.kind,
-        "author": e.author,
-        "text": e.text,
-        "is_final": e.is_final,
-        "timestamp": e.timestamp.isoformat(),
-        "data": e.data,
-    }
+    out = event_to_out(e).model_dump(mode="json")
+    out["kind"] = e.kind  # unchanged wire shape: the enum itself, as before
+    out["timestamp"] = e.timestamp.isoformat()  # unchanged: "+00:00", not "Z"
+    return out

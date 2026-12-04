@@ -1,4 +1,4 @@
-﻿# Agents
+# Agents
 
 The `Agent` class (inheriting from `BaseAgent`) is the primary engine for creating autonomous, tool-using, multi-turn AI assistants in `agentforge-framework`.
 
@@ -8,7 +8,7 @@ The `Agent` class (inheriting from `BaseAgent`) is the primary engine for creati
 
 An `Agent` coordinates:
 1. **Prompt Management**: Injects static instructions or dynamic context-aware system prompts, skill catalogs, and auto-recalled memories.
-2. **The ReAct Loop**: Invokes the configured LLM, parses requested tool calls, evaluates human-in-the-loop gates, runs tools concurrently via `asyncio.gather`, and repeats until the model produces a final answer or reaches `max_steps`.
+2. **The ReAct Loop**: Invokes the configured LLM, captures internal reasoning / chain-of-thought tokens (emitting `EventKind.THINKING`), parses requested tool calls, evaluates human-in-the-loop gates, runs tools concurrently, and repeats until the model produces a final answer or reaches `max_steps`.
 3. **Task & Job Dispatch**: Detects `@task(is_async=True)` tools and delegates them to the `TaskManager` as background jobs.
 4. **Resumption & Crash Handling**: Recovers interrupted turns, processes resumed human decisions, and reports tool execution outcomes back to the model.
 
@@ -20,7 +20,10 @@ flowchart TD
     FetchMem --> BuildPrompt
     
     BuildPrompt --> ModelCall[Call LLM with message history]
-    ModelCall --> CheckOutput{Output Type}
+    ModelCall --> CheckThinking{Thinking Tokens?}
+    CheckThinking -->|Yes & emit_thinking_events| EmitThinking[Emit THINKING event]
+    CheckThinking -->|No| CheckOutput
+    EmitThinking --> CheckOutput{Output Type}
     
     CheckOutput -->|Final Text| FinalEvent[Emit MESSAGE event is_final=True]
     CheckOutput -->|Tool Calls| GateCheck{Needs Approval?}

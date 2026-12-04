@@ -1,4 +1,4 @@
-﻿"""Configuration and model provider resolution for the Enterprise SDLC Multi-Agent Platform."""
+"""Configuration and model provider resolution for the Enterprise SDLC Multi-Agent Platform."""
 from __future__ import annotations
 
 import os
@@ -403,7 +403,7 @@ class SmartSDLCAgentMockLlm(BaseLlm):
         return f"[{self.agent_role.upper()}] Processed prompt: {prompt[:120]}"
 
 
-def get_sdlc_agent_model(role: str = "general_talk", config: SDLCConfig | None = None) -> BaseLlm | LlmConfig:
+def get_sdlc_agent_model(role: str = "default", config: SDLCConfig | None = None) -> BaseLlm | LlmConfig:
     """Return configured model from agentforge framework or context-aware mock for the given agent role."""
     cfg = config or SDLCConfig()
 
@@ -412,7 +412,57 @@ def get_sdlc_agent_model(role: str = "general_talk", config: SDLCConfig | None =
         getattr(cfg, "provider", "").lower() == "mock"
     )
 
+    role_norm = role.upper()
+    role_variants = [role_norm]
+    if role_norm.endswith("IES"):
+        role_variants.append(role_norm[:-3] + "Y")
+    elif role_norm.endswith("Y"):
+        role_variants.append(role_norm[:-1] + "IES")
+    if role_norm.endswith("S"):
+        role_variants.append(role_norm[:-1])
+    else:
+        role_variants.append(role_norm + "S")
+
+    sdlc_model = None
+    for v in role_variants:
+        sdlc_model = os.getenv(f"SDLC_MODEL_{v}")
+        if sdlc_model:
+            break
+    if not sdlc_model:
+        sdlc_model = os.getenv("SDLC_MODEL")
+
+    reasoning_effort = None
+    for v in role_variants:
+        reasoning_effort = os.getenv(f"SDLC_MODEL_{v}_REASONING_EFFORT")
+        if reasoning_effort:
+            break
+    if not reasoning_effort:
+        reasoning_effort = os.getenv("SDLC_MODEL_REASONING_EFFORT")
+
+    thinking_budget = None
+    for v in role_variants:
+        thinking_budget = os.getenv(f"SDLC_MODEL_{v}_THINKING_BUDGET")
+        if thinking_budget:
+            break
+    if not thinking_budget:
+        thinking_budget = os.getenv("SDLC_MODEL_THINKING_BUDGET")
+    thinking_budget_tokens = int(thinking_budget) if thinking_budget else None
+
     if not force_mock:
+        if sdlc_model:
+            provider = (
+                cfg.provider
+                if (cfg and cfg.provider.lower() not in ("framework", "auto", ""))
+                else "custom_openai"
+            )
+            return LlmConfig(
+                model=sdlc_model,
+                provider=provider,
+                temperature=cfg.temperature if cfg else None,
+                reasoning_effort=reasoning_effort,  # type: ignore[arg-type]
+                thinking_budget_tokens=thinking_budget_tokens,
+            )
+
         # Check custom providers
         if cfg and cfg.provider.lower() not in ("framework", "auto", "azure", "gemini", ""):
             model_name = cfg.model_name or os.getenv("agentforge_MODEL", "gpt-4o-mini")
@@ -420,14 +470,23 @@ def get_sdlc_agent_model(role: str = "general_talk", config: SDLCConfig | None =
                 provider=cfg.provider,
                 model=model_name,
                 temperature=cfg.temperature,
+                reasoning_effort=reasoning_effort,  # type: ignore[arg-type]
+                thinking_budget_tokens=thinking_budget_tokens,
             )
 
         # 1. Native framework loader
         try:
             from agentforge.models.settings import load_llm_config
             llm_cfg = load_llm_config(purpose="chat")
+            updates: dict[str, Any] = {}
             if cfg and cfg.temperature is not None:
-                llm_cfg = llm_cfg.model_copy(update={"temperature": cfg.temperature})
+                updates["temperature"] = cfg.temperature
+            if reasoning_effort is not None:
+                updates["reasoning_effort"] = reasoning_effort
+            if thinking_budget_tokens is not None:
+                updates["thinking_budget_tokens"] = thinking_budget_tokens
+            if updates:
+                llm_cfg = llm_cfg.model_copy(update=updates)
             return llm_cfg
         except Exception:
             pass
@@ -445,6 +504,8 @@ def get_sdlc_agent_model(role: str = "general_talk", config: SDLCConfig | None =
                 api_base=api_base.rstrip("/"),
                 temperature=cfg.temperature if cfg else 0.2,
                 extra={"api_version": api_version},
+                reasoning_effort=reasoning_effort,  # type: ignore[arg-type]
+                thinking_budget_tokens=thinking_budget_tokens,
             )
 
     return SmartSDLCAgentMockLlm(agent_role=role)

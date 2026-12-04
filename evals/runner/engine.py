@@ -112,7 +112,7 @@ class EvaluationEngine:
         target_agent: Any = None,
     ) -> TrialResult:
         """Execute and grade an individual trial of an evaluation case."""
-        trace = await self.runner.run_case(case, target_agent=target_agent)
+        trace = await self.runner.run_case(case, target_agent=target_agent, trial_index=trial_index)
 
         verdicts: list[GraderVerdict] = []
         for grader in self.graders:

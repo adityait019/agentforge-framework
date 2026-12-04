@@ -13,6 +13,13 @@ from evals.runner.recorder import TraceRecorder
 from evals.schemas.case import EvalCase
 from evals.schemas.trace import ExecutionTrace
 from agentforge.runner import Runner
+from agentforge.tracing import (
+    SpanKind,
+    agentforge_EVAL_CASE_ID,
+    agentforge_EVAL_TRIAL,
+    agentforge_SESSION_ID,
+    trace,
+)
 
 
 class CaseExecutionRunner:
@@ -26,6 +33,7 @@ class CaseExecutionRunner:
         case: EvalCase,
         timeout_override_s: float | None = None,
         target_agent: Any = None,
+        trial_index: int | None = None,
     ) -> ExecutionTrace:
         """Execute a case using Runner.run_stream and record all events into a trace."""
         recorder = TraceRecorder(case_id=case.id, session_id=case.input.session_id)
@@ -43,12 +51,24 @@ class CaseExecutionRunner:
             user_id = case.input.user_id
 
             async def _execute() -> None:
-                async for evt in runner.run_stream(
-                    message=case.input.prompt,
-                    session_id=session_id,
-                    user_id=user_id,
-                ):
-                    recorder.record_event(evt)
+                # One span per case run: the agent / llm / tool spans nest under it, and its
+                # trace id is stored on the ExecutionTrace so a result links to its span tree.
+                with trace(
+                    "eval.case",
+                    kind=SpanKind.INTERNAL,
+                    attributes={
+                        agentforge_EVAL_CASE_ID: case.id,
+                        agentforge_EVAL_TRIAL: trial_index if trial_index is not None else 0,
+                        agentforge_SESSION_ID: session_id,
+                    },
+                ) as case_span:
+                    recorder.tracer_trace_id = case_span.trace_id
+                    async for evt in runner.run_stream(
+                        message=case.input.prompt,
+                        session_id=session_id,
+                        user_id=user_id,
+                    ):
+                        recorder.record_event(evt)
 
             await asyncio.wait_for(_execute(), timeout=float(timeout_s))
             return recorder.build_trace(error=None)
