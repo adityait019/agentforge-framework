@@ -210,6 +210,9 @@ async def test_fastapi_endpoints() -> None:
 
 def test_gradio_ui_build() -> None:
     """Verify Gradio application builds cleanly without runtime syntax or layout errors."""
+    gr = pytest.importorskip("gradio")
+    if not hasattr(gr, "themes"):
+        pytest.skip("gradio package with themes is not installed")
     from examples.hybrid_hitl_workflow.ui import build_gradio_ui
     blocks = build_gradio_ui()
     assert blocks is not None

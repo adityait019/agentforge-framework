@@ -40,7 +40,7 @@ class LiteLlmEmbedder(BaseEmbedder):
         embed_fn = self._embed_fn
         if embed_fn is None:
             try:
-                import litellm
+                import litellm  # type: ignore[import-not-found]
                 embed_fn = litellm.aembedding
             except ImportError as exc:
                 raise ConfigurationError(
@@ -54,7 +54,7 @@ class LiteLlmEmbedder(BaseEmbedder):
         if self._api_base:
             kwargs["api_base"] = self._api_base
         try:
-            resp = await self._embed_fn(**kwargs)
+            resp = await embed_fn(**kwargs)
         except Exception as exc:
             raise EmbeddingError(f"{type(exc).__name__} from {self.model_name}: {exc}") from exc
         data = _get(resp, "data")

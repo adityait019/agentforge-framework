@@ -1,7 +1,10 @@
-﻿from agentforge import tool
+﻿import asyncio
 import os
+from pathlib import Path
+
 import httpx
-import aiofiles
+
+from agentforge import tool
 
 
 RAG_API_BASE_URL = os.getenv("RAG_API_BASE_URL", "http://localhost:8000")
@@ -166,9 +169,9 @@ def repo_read_file(path: str) -> dict:
 async def save_into_markdown(crd_content: str, file_path: str) -> dict:
     """Save the generated CRD content into a Markdown file asynchronously."""
     try:
-        os.makedirs(os.path.dirname(os.path.abspath(file_path)), exist_ok=True)
-        async with aiofiles.open(file_path, 'w', encoding='utf-8') as f:
-            await f.write(crd_content)
+        target = Path(file_path).resolve()
+        await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
+        await asyncio.to_thread(target.write_text, crd_content, encoding="utf-8")
         return {
             "status": "ok",
             "tool": "save_into_markdown",

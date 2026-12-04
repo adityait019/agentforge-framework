@@ -261,8 +261,10 @@ class ParallelAgent(BaseAgent):
             asyncio.create_task(_run_child(ctx, agent, user_message, i), name=agent.name)
             for i, agent in enumerate(self._agents)
         ]
+        results: list[tuple[str, list[Event]] | SubAgentError] | SubAgentError
         if self._fail_fast:
-            results = await _gather_fail_fast(tasks)
+            fast_res = await _gather_fail_fast(tasks)
+            results = fast_res if isinstance(fast_res, SubAgentError) else list(fast_res)
         else:
             results = await _gather_best_effort(tasks)
 
@@ -282,7 +284,7 @@ class ParallelAgent(BaseAgent):
                     "sub_agent": agent.name, "step": i, "status": "error",
                 })
             else:
-                output_text, _ = result  # type: ignore[misc]
+                output_text, _ = result
                 outputs.append(output_text)
                 yield _make_emit_event(self.name, EventKind.SUB_AGENT_RESULT, {
                     "sub_agent": agent.name, "step": i, "status": "ok",

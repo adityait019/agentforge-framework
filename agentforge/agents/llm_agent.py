@@ -316,7 +316,7 @@ class Agent(BaseAgent):
             return self._model_spec
         if hasattr(self._model_spec, "config") and isinstance(self._model_spec.config, LlmConfig):
             return self._model_spec.config
-        if hasattr(self._llm, "config") and isinstance(self._llm.config, LlmConfig):
+        if self._llm is not None and hasattr(self._llm, "config") and isinstance(self._llm.config, LlmConfig):
             return self._llm.config
         return None
 

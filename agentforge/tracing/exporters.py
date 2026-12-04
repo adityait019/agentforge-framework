@@ -78,6 +78,7 @@ class JsonSpanExporter(BaseSpanExporter):
     """Writes JSON Lines representations of completed spans to a file or stream."""
 
     def __init__(self, filepath_or_stream: Any = None) -> None:
+        self.file: Any
         if filepath_or_stream is None:
             self.file = io.StringIO()
             self._owns_file = False
@@ -114,7 +115,7 @@ class OpenTelemetryBridge(BaseSpanExporter):
 
         if self._otel_tracer is None:
             try:
-                from opentelemetry import trace  # type: ignore[import-untyped]
+                from opentelemetry import trace
                 self._otel_tracer = trace.get_tracer("agentforge")
                 self._available = True
             except ImportError:

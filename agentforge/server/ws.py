@@ -20,6 +20,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from fastapi import WebSocket, WebSocketDisconnect
 
@@ -163,18 +165,15 @@ async def ws_handler(
 async def _do_run(
     *,
     websocket: WebSocket,
-    send: object,
-    send_error: object,
+    send: Callable[[dict[str, Any]], Awaitable[None]],
+    send_error: Callable[[str, str | None], Awaitable[None]],
     runner: Runner,
     principal: Principal,
     message: str,
     session_id: str | None,
-    on_done: object,
+    on_done: Callable[[], None],
 ) -> None:
     """Stream a run over the WebSocket, then send done."""
-    _send = send  # type: ignore[assignment]
-    _send_error = send_error  # type: ignore[assignment]
-    _on_done = on_done  # type: ignore[assignment]
     effective_session_id: str | None = session_id
     try:
         from agentforge._ids import new_id as _new_id
@@ -182,50 +181,48 @@ async def _do_run(
         async for event in runner.run_stream(
             message, user_id=principal.user_id, session_id=effective_session_id
         ):
-            await _send({  # type: ignore[misc]
+            await send({
                 "type": "event",
                 "session_id": effective_session_id,
                 "event": _event_out(event),
             })
-        await _send({"type": "done", "session_id": effective_session_id})  # type: ignore[misc]
+        await send({"type": "done", "session_id": effective_session_id})
     except Exception as exc:
         error_id = new_id("err_")
         log.exception("ws run error (%s)", error_id)
-        await _send_error(str(exc), error_id)  # type: ignore[misc]
+        await send_error(str(exc), error_id)
     finally:
-        _on_done()  # type: ignore[misc]
+        on_done()
 
 
 async def _do_resume(
     *,
-    send: object,
-    send_error: object,
+    send: Callable[[dict[str, Any]], Awaitable[None]],
+    send_error: Callable[[str, str | None], Awaitable[None]],
     runner: Runner,
     principal: Principal,
     session_id: str,
-    raw_responses: dict,  # type: ignore[type-arg]
+    raw_responses: dict[str, Any],
 ) -> None:
-    _send = send  # type: ignore[assignment]
-    _send_error = send_error  # type: ignore[assignment]
     try:
         normalized = _normalize_responses(raw_responses)
         async for event in runner.resume_stream(
             normalized, session_id=session_id, user_id=principal.user_id
         ):
-            await _send({  # type: ignore[misc]
+            await send({
                 "type": "event",
                 "session_id": session_id,
                 "event": _event_out(event),
             })
-        await _send({"type": "done", "session_id": session_id})  # type: ignore[misc]
+        await send({"type": "done", "session_id": session_id})
     except Exception as exc:
         error_id = new_id("err_")
         log.exception("ws resume error (%s)", error_id)
-        await _send_error(str(exc), error_id)  # type: ignore[misc]
+        await send_error(str(exc), error_id)
 
 
-def _normalize_responses(raw: dict) -> dict:  # type: ignore[type-arg]
-    out = {}
+def _normalize_responses(raw: dict[str, Any]) -> dict[str, ApprovalDecision | InputResponse | Any]:
+    out: dict[str, ApprovalDecision | InputResponse | Any] = {}
     for k, v in raw.items():
         if isinstance(v, bool):
             out[k] = ApprovalDecision(approved=v)
