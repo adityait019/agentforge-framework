@@ -26,28 +26,20 @@ from agentforge.runner import Runner
 from agentforge.server.auth import Principal
 from agentforge.server.models import (
     CreateSessionRequest,
-    EventOut,
     EventsOut,
     MessageRequest,
     PendingListOut,
     PendingRequestOut,
     SessionListOut,
     SessionOut,
+    event_to_out,
 )
 
 log = logging.getLogger("agentforge.server")
 
 
 def _event_out(e: Event) -> dict[str, Any]:
-    return EventOut(
-        id=e.id,
-        kind=str(e.kind),
-        author=e.author,
-        text=e.text,
-        is_final=e.is_final,
-        timestamp=e.timestamp,
-        data=e.data,
-    ).model_dump(mode="json")
+    return event_to_out(e).model_dump(mode="json")
 
 
 def _session_out(session: Any) -> SessionOut:

@@ -6,6 +6,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
+from agentforge.audit import redact
+from agentforge.events import Event
 
 # ---- shared ---------------------------------------------------------------------------------
 
@@ -54,6 +56,18 @@ class MessageRequest(BaseModel):
 # ---- events ---------------------------------------------------------------------------------
 
 
+class ToolCallOut(BaseModel):
+    id: str
+    name: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+
+
+class UsageOut(BaseModel):
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+
+
 class EventOut(BaseModel):
     id: str
     kind: str
@@ -62,6 +76,44 @@ class EventOut(BaseModel):
     is_final: bool
     timestamp: datetime
     data: dict[str, Any] | None = None
+    # Added for the dev UI / trace viewer. All optional, so existing clients are unaffected.
+    trace_id: str | None = None  # joins this event to its spans (GET traces by id)
+    span_id: str | None = None
+    error: str | None = None
+    usage: UsageOut | None = None  # tokens of the model call that produced this event
+    role: str | None = None  # "user" | "assistant" | "tool" | "system" for message events
+    tool_calls: list[ToolCallOut] = Field(default_factory=list)  # on TOOL_CALL events
+    tool_call_id: str | None = None  # on TOOL_RESULT events: which call this answers
+    tool_name: str | None = None
+
+
+def event_to_out(e: Event) -> EventOut:
+    """The one place an ``Event`` becomes its API shape (REST, SSE and WebSocket share it).
+
+    Tool-call arguments are passed through ``redact()`` (``password``, ``api_key`` ... become
+    ``[REDACTED]``), the same treatment the audit log and span attributes get.
+    """
+    msg = e.message
+    return EventOut(
+        id=e.id,
+        kind=str(e.kind),
+        author=e.author,
+        text=e.text,
+        is_final=e.is_final,
+        timestamp=e.timestamp,
+        data=e.data,
+        trace_id=e.trace_id,
+        span_id=e.span_id,
+        error=e.error,
+        usage=UsageOut(**e.usage.model_dump()) if e.usage else None,
+        role=msg.role if msg else None,
+        tool_calls=[
+            ToolCallOut(id=c.id, name=c.name, arguments=redact(c.arguments))
+            for c in (msg.tool_calls if msg else [])
+        ],
+        tool_call_id=msg.tool_call_id if msg else None,
+        tool_name=msg.name if msg else None,
+    )
 
 
 class EventsOut(BaseModel):

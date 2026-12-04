@@ -47,9 +47,12 @@ from agentforge.tasks import (
 from agentforge.tools import BaseTool, FunctionTool, ToolContext, ToolLike
 from agentforge.tools.function_tool import serialize_result
 from agentforge.tracing import (
+    GEN_AI_COMPLETION,
+    GEN_AI_PROMPT,
     GEN_AI_REQUEST_MODEL,
     GEN_AI_SYSTEM,
     GEN_AI_USAGE_COMPLETION_TOKENS,
+    GEN_AI_USAGE_COST_USD,
     GEN_AI_USAGE_PROMPT_TOKENS,
     GEN_AI_USAGE_TOTAL_TOKENS,
     SpanKind,
@@ -58,7 +61,12 @@ from agentforge.tracing import (
     agentforge_TOOL_ARGUMENTS,
     agentforge_TOOL_CALL_ID,
     agentforge_TOOL_NAME,
+    agentforge_TOOL_RESULT,
     agentforge_TURN_STEP,
+    capture_messages,
+    clip,
+    content_capture_enabled,
+    estimate_cost_usd,
     trace,
 )
 
@@ -352,6 +360,9 @@ class Agent(BaseAgent):
                     request = LlmRequest(
                         messages=await self._build_messages(ctx, recalled), tools=specs
                     )
+                    capture = content_capture_enabled()
+                    if capture:  # recorded before the call so a failing call still shows its prompt
+                        llm_span.set_attribute(GEN_AI_PROMPT, capture_messages(request.messages))
                     response = await self.llm.generate(request)
                     if response.usage:
                         llm_span.set_attributes({
@@ -359,6 +370,13 @@ class Agent(BaseAgent):
                             GEN_AI_USAGE_COMPLETION_TOKENS: response.usage.completion_tokens,
                             GEN_AI_USAGE_TOTAL_TOKENS: response.usage.total_tokens,
                         })
+                        cost = estimate_cost_usd(
+                            str(model_id), response.usage.prompt_tokens, response.usage.completion_tokens
+                        )
+                        if cost is not None:  # only with a registered price; never a guess
+                            llm_span.set_attribute(GEN_AI_USAGE_COST_USD, cost)
+                    if capture:
+                        llm_span.set_attribute(GEN_AI_COMPLETION, capture_messages([response.message])[0])
                 except Exception as exc:
                     log.exception("agent %s: model call failed", self.name)
                     yield self._error(f"{type(exc).__name__}: {exc}")
@@ -585,6 +603,8 @@ class Agent(BaseAgent):
                         content = serialize_result(await tool.run(auth.arguments, tool_ctx))
 
                 tool_span.set_attribute("agentforge.tool.status", "ok")
+                if content_capture_enabled():
+                    tool_span.set_attribute(agentforge_TOOL_RESULT, clip(content))
                 log.info("Tool '%s' executed successfully in %.2fms", tool.name, tool_span.duration_ms)
                 return self._result(call, auth.note + content, None, data)
             except ValidationError as exc:
