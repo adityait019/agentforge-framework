@@ -5,9 +5,9 @@ name: CI
 # -------------------------------------------------------------------------------------------------
 on:
   push:
-    branches: ["main"]
+    branches: ["master", "main"]
   pull_request:
-    branches: ["main"]
+    branches: ["master", "main"]
   # workflow_dispatch allows you to manually trigger this workflow with a button in GitHub UI
   workflow_dispatch:
 
@@ -28,15 +28,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: "Checkout repository code"
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: "Install uv"
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
       - name: "Set up Python 3.12"
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -58,15 +58,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: "Checkout repository code"
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: "Install uv"
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
       - name: "Set up Python 3.12"
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -90,15 +90,15 @@ jobs:
 
     steps:
       - name: "Checkout repository code"
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: "Install uv"
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
       - name: "Set up Python ${{ matrix.python-version }}"
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -117,10 +117,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: "Checkout repository code"
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: "Install uv"
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
 
       - name: "Build sdist and wheel"
         run: uv build

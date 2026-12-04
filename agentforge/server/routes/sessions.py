@@ -142,7 +142,7 @@ def make_sessions_router(
         session = await runner.session_service.get_session(
             app_name=runner.app_name, user_id=principal.user_id, session_id=session_id
         )
-        _404_if_not_owner(session, principal.user_id)
+        session = _404_if_not_owner(session, principal.user_id)
         page = session.events[offset: offset + limit]
         next_offset = (offset + limit) if (offset + limit) < len(session.events) else None
         return EventsOut(events=[_event_out(e) for e in page], next_offset=next_offset)
@@ -157,7 +157,7 @@ def make_sessions_router(
         session = await runner.session_service.get_session(
             app_name=runner.app_name, user_id=principal.user_id, session_id=session_id
         )
-        _404_if_not_owner(session, principal.user_id)
+        session = _404_if_not_owner(session, principal.user_id)
         pending = find_pending(session.events)
         return PendingListOut(pending=[
             PendingRequestOut(id=p.id, kind=p.kind, tool=p.tool, summary=p.summary, data=p.data)
@@ -226,7 +226,7 @@ async def _sse_stream(
             yield f"event: stream_error\ndata: {err_data}\n\n"
 
     # interleave keepalive comments
-    keepalive_task: asyncio.Task | None = None
+    keepalive_task: asyncio.Task[Any] | None = None
 
     async def keepalive_gen() -> Any:
         nonlocal keepalive_task

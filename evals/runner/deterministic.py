@@ -7,6 +7,7 @@ capturing full execution traces via TraceRecorder without requiring live API key
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 
 from evals.adapters.agent_adapter import build_target_agent
 from evals.runner.recorder import TraceRecorder
