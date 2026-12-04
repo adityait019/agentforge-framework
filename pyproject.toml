@@ -29,7 +29,7 @@ dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff", "mypy", "asyncpg>=0.29", "re
 server = [
     "fastapi>=0.161.1",
     "uvicorn[standard]>=0.30",
-    "websockets>=17.3",
+    "websockets>=17.4",
 ]
 
 [tool.hatch.build.targets.wheel]
