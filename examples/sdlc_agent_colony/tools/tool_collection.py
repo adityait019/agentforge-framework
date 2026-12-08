@@ -6,9 +6,9 @@ import httpx
 
 from agentforge import tool
 
-
 RAG_API_BASE_URL = os.getenv("RAG_API_BASE_URL", "http://localhost:8000")
 RAG_APPLICATION_NAME = os.getenv("SIA_RAG_APPLICATION", "digital_withdrawal")
+
 
 @tool
 def knowledge_search(query: str, top_k: int = 5) -> dict:
@@ -20,16 +20,16 @@ def knowledge_search(query: str, top_k: int = 5) -> dict:
     """
     if not query or not query.strip():
         return {"status": "invalid_input", "tool": "knowledge_search", "query": query, "results": []}
-    
+
     top_k = max(1, min(int(top_k), 10))
     url = f"{RAG_API_BASE_URL}/applications/{RAG_APPLICATION_NAME}/retrieve"
-    
+
     payload = {
         "agent_id": "SDLC-01",
         "direct_input": query.strip(),
         "retrieval_focus": query.strip(),
         "run_id": "sia_runtime_run",
-        "stage_execution_id": "sia_stage_01"
+        "stage_execution_id": "sia_stage_01",
     }
 
     try:
@@ -40,7 +40,7 @@ def knowledge_search(query: str, top_k: int = 5) -> dict:
                 "tool": "knowledge_search",
                 "query": query,
                 "results": [],
-                "message": "Strict evidence policy enforced: no permitted evidence matched this query."
+                "message": "Strict evidence policy enforced: no permitted evidence matched this query.",
             }
         response.raise_for_status()
         data = response.json()
@@ -52,7 +52,9 @@ def knowledge_search(query: str, top_k: int = 5) -> dict:
             "query": query,
             "result_count": len(results),
             "results": results,
-            "message": None if results else "No permitted evidence matched this query in the application RAG.",
+            "message": None
+            if results
+            else "No permitted evidence matched this query in the application RAG.",
         }
     except Exception as exc:
         return {
@@ -74,29 +76,28 @@ def knowledge_get_section(doc_id: str, section_id: str) -> dict:
     """
     if not doc_id.strip() or not section_id.strip():
         return {"status": "invalid_input", "tool": "knowledge_get_section", "content": None}
-    
+
     url = f"{RAG_API_BASE_URL}/applications/{RAG_APPLICATION_NAME}/query"
     query_text = f"Document {doc_id}; section {section_id}"
-    
-    payload = {
-        "agent_id": "SDLC-01",
-        "query": query_text,
-        "top_k": 10
-    }
+
+    payload = {"agent_id": "SDLC-01", "query": query_text, "top_k": 10}
 
     try:
         response = httpx.post(url, json=payload, timeout=30.0)
         response.raise_for_status()
         results = response.json().get("results", [])
-        
-        document_results = [item for item in results if item.get("document_id", "").casefold() == doc_id.casefold()]
+
+        document_results = [
+            item for item in results if item.get("document_id", "").casefold() == doc_id.casefold()
+        ]
         needle = section_id.casefold()
         exact = [
-            item for item in document_results
+            item
+            for item in document_results
             if needle in str(item.get("section", "")).casefold()
             or needle in str(item.get("heading_path", "")).casefold()
         ]
-        
+
         return {
             "status": "ok" if exact else "section_not_verified",
             "tool": "knowledge_get_section",
@@ -169,7 +170,7 @@ def repo_read_file(path: str) -> dict:
 async def save_into_markdown(crd_content: str, file_path: str) -> dict:
     """Save the generated CRD content into a Markdown file asynchronously."""
     try:
-        target = Path(file_path).resolve()
+        target = await asyncio.to_thread(Path(file_path).resolve)
         await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
         await asyncio.to_thread(target.write_text, crd_content, encoding="utf-8")
         return {

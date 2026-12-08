@@ -1,12 +1,11 @@
-﻿"""FastAPI Backend Server managing asynchronous SDLC multi-agent workflows."""
+"""FastAPI Backend Server managing asynchronous SDLC multi-agent workflows."""
+
 from __future__ import annotations
 
 import asyncio
-import os
 import sys
 import uuid
-from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -15,24 +14,20 @@ _repo_root = Path(__file__).resolve().parent.parent.parent
 if str(_repo_root) not in sys.path:
     sys.path.insert(0, str(_repo_root))
 
-from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile
+from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from agentforge.hitl import ApprovalBroker, ApprovalDecision
+from agentforge.hitl import ApprovalBroker
 from examples.sdlc_agent.agents.hitl_approval_agent import (
     HITLApprovalAgent,
-    HITLDecisionAction,
 )
 from examples.sdlc_agent.configs.settings import HITLMode, IntakeMode, SDLCConfig
-from examples.sdlc_agent.tools.artifact_exporter import ArtifactExporter
-from examples.sdlc_agent.tools.rag_client import RAGClient
 from examples.sdlc_agent.workflows.orchestrator import SDLCOrchestrator
 from examples.sdlc_agent.workflows.state import (
     OverallWorkflowStatus,
     SDLCWorkflowState,
-    StageStatus,
 )
 
 
@@ -44,7 +39,9 @@ class StartSDLCRequest(BaseModel):
 
 
 class HITLDecisionPayload(BaseModel):
-    action: str = Field(..., description="'approve', 'approve_with_edits', 'request_regeneration', or 'reject'")
+    action: str = Field(
+        ..., description="'approve', 'approve_with_edits', 'request_regeneration', or 'reject'"
+    )
     feedback: str = Field("", description="Revision guidance or edit rationale")
     final_content: str = Field("", description="Edited deliverable content if action is 'approve_with_edits'")
 
@@ -57,6 +54,7 @@ class DirectChatRequest(BaseModel):
 @dataclass
 class SessionHandle:
     """In-memory tracking of an active SDLC session."""
+
     session_id: str
     state: SDLCWorkflowState
     broker: ApprovalBroker
@@ -168,7 +166,7 @@ async def get_session_state(session_id: str) -> dict[str, Any]:
     handle = execution_manager.get_session(session_id)
     if not handle:
         raise HTTPException(status_code=404, detail="Session not found")
-    
+
     st = handle.state
     # Check pending HITL checkpoint in broker
     pending_request = None

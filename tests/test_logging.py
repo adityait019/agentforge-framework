@@ -1,10 +1,10 @@
-﻿"""Tests for agentforge structured and contextual logging subsystem."""
+"""Tests for agentforge structured and contextual logging subsystem."""
+
 from __future__ import annotations
 
 import io
 import json
 import logging
-import pytest
 
 from agentforge.logging import (
     ConsoleFormatter,
@@ -60,8 +60,8 @@ def test_context_filter_injects_into_record() -> None:
     filt = ContextFilter()
     filt.filter(record)
 
-    assert getattr(record, "session_id") == "s_999"
-    assert getattr(record, "trace_id") == "trc_777"
+    assert record.session_id == "s_999"
+    assert record.trace_id == "trc_777"
     clear_log_context()
 
 
@@ -123,7 +123,9 @@ def test_console_formatter_output() -> None:
 
 def test_configure_logging_integration() -> None:
     stream = io.StringIO()
-    logger = configure_logging(level="INFO", json_format=True, stream=stream, logger_name="agentforge.integration")
+    logger = configure_logging(
+        level="INFO", json_format=True, stream=stream, logger_name="agentforge.integration"
+    )
 
     with log_context(session_id="ses_test_stream", agent_name="TestStream"):
         logger.info("Executing integration test message")

@@ -1,5 +1,6 @@
 """Cloud embeddings through LiteLLM: OpenAI, Azure OpenAI, Cohere, Voyage, Bedrock, Vertex, Mistral,
 and Hugging Face inference endpoints, all behind one interface."""
+
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -41,13 +42,17 @@ class LiteLlmEmbedder(BaseEmbedder):
         if embed_fn is None:
             try:
                 import litellm  # type: ignore[import-not-found]
+
                 embed_fn = litellm.aembedding
             except ImportError as exc:
                 raise ConfigurationError(
                     "The 'litellm' package is required: pip install 'agentforge[litellm]'"
                 ) from exc
         kwargs: dict[str, Any] = {
-            "model": self.model_name, "input": texts, "timeout": self._timeout, **self._extra,
+            "model": self.model_name,
+            "input": texts,
+            "timeout": self._timeout,
+            **self._extra,
         }
         if self._api_key:
             kwargs["api_key"] = self._api_key

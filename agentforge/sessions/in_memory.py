@@ -1,4 +1,4 @@
-﻿from datetime import UTC, datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from agentforge._ids import new_id
@@ -39,9 +39,7 @@ class InMemorySessionService(BaseSessionService):
     async def delete_session(self, *, app_name: str, user_id: str, session_id: str) -> None:
         self._sessions.pop((app_name, user_id, session_id), None)
 
-    async def list_sessions(
-        self, *, app_name: str, user_id: str, limit: int = 50
-    ) -> list[SessionSummary]:
+    async def list_sessions(self, *, app_name: str, user_id: str, limit: int = 50) -> list[SessionSummary]:
         mine = [s for (a, u, _), s in self._sessions.items() if a == app_name and u == user_id]
         mine.sort(key=lambda s: s.updated_at, reverse=True)
         return [

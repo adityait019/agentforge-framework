@@ -1,4 +1,4 @@
-﻿"""Domino's order assistant: every agentforge feature, on your Azure OpenAI deployment.
+"""Domino's order assistant: every agentforge feature, on your Azure OpenAI deployment.
 
     python examples/dominos_assistant.py                 # approvals/questions are asked inline (default)
     python examples/dominos_assistant.py --mode pause    # runs PAUSE, then you answer and they resume
@@ -34,6 +34,7 @@ Things to try (type these at the prompt):
     run the sales report for 2026-10-15     long task: runs in the background, keep chatting
     /jobs  /skills  /state  /card  /pending  /sessions  /memory  /forget  /audit  /verbose  /help  /quit
 """
+
 import argparse
 import asyncio
 import json
@@ -43,7 +44,9 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
 from dotenv import load_dotenv
+
 from agentforge import (
     Agent,
     AgentIdentity,
@@ -64,21 +67,20 @@ from agentforge import (
     InputResponse,
     JobStore,
     LlmConfig,
-    LlmSettings,
+    PrimarySpecialization,
     Runner,
-    agentforgeError,
     Specialization,
     TaskManager,
     ToolContext,
-    PrimarySpecialization,
+    agentforgeError,
     check_config,
     pause_for_human,
     task,
     tool,
 )
-from agentforge.spec.schema import ReleaseStatus
 from agentforge.sessions import InMemorySessionService
 from agentforge.spec import Config, Ownership, SemanticVersioning
+from agentforge.spec.schema import ReleaseStatus
 
 load_dotenv(override=True)
 APP_NAME = "dominos"
@@ -94,12 +96,24 @@ SKILLS_DIR = Path(__file__).resolve().parent / "skills"  # refund-policy/, reply
 
 def fresh_orders() -> dict[str, dict[str, Any]]:
     return {
-        "A-100": {"status": "shipped", "eta_days": 2, "total": 649.0,
-                  "items": ["Margherita (M)", "Garlic Bread"]},
-        "A-101": {"status": "delivered", "eta_days": 0, "total": 1249.0,
-                  "items": ["Peppy Paneer (L)", "Choco Lava Cake", "Coke 750ml"]},
-        "A-102": {"status": "preparing", "eta_days": 1, "total": 899.0,
-                  "items": ["Farmhouse (L)", "Pepsi 750ml"]},
+        "A-100": {
+            "status": "shipped",
+            "eta_days": 2,
+            "total": 649.0,
+            "items": ["Margherita (M)", "Garlic Bread"],
+        },
+        "A-101": {
+            "status": "delivered",
+            "eta_days": 0,
+            "total": 1249.0,
+            "items": ["Peppy Paneer (L)", "Choco Lava Cake", "Coke 750ml"],
+        },
+        "A-102": {
+            "status": "preparing",
+            "eta_days": 1,
+            "total": 899.0,
+            "items": ["Farmhouse (L)", "Pepsi 750ml"],
+        },
     }
 
 
@@ -283,13 +297,20 @@ class Storage:
 
 EMBEDDERS: dict[str, dict[str, Any]] = {
     # local, no account: needs `ollama pull nomic-embed-text`. These models want prefixes.
-    "ollama": {"provider": "ollama", "model": "mxbai-embed-large:latest",
-               "query_prefix": "search_query: ", "document_prefix": "search_document: "},
+    "ollama": {
+        "provider": "ollama",
+        "model": "mxbai-embed-large:latest",
+        "query_prefix": "search_query: ",
+        "document_prefix": "search_document: ",
+    },
     # local, no account: downloads the model from Hugging Face on first use
     "huggingface": {"provider": "sentence-transformers", "model": "BAAI/bge-small-en-v1.5"},
     # cloud: any LiteLLM embedding model; the key is read from the env var NAMED by EMBEDDING_API_KEY_ENV
-    "litellm": {"provider": "litellm", "model": "openai/text-embedding-3-small",
-                "api_key_env": "OPENAI_API_KEY"},
+    "litellm": {
+        "provider": "litellm",
+        "model": "openai/text-embedding-3-small",
+        "api_key_env": "OPENAI_API_KEY",
+    },
     # offline and NOT semantic (word overlap only): for trying things out without any model
     "hash": {"provider": "hash", "model": "hash", "dimensions": 256},
 }
@@ -324,8 +345,9 @@ async def open_storage(
     min_score = 0.2 if embedder == "hash" else 0.35
 
     if kind == "memory":
-        return Storage(InMemorySessionService(), memory=InMemoryMemory(embed) if embed else None,
-                       min_score=min_score)
+        return Storage(
+            InMemorySessionService(), memory=InMemoryMemory(embed) if embed else None, min_score=min_score
+        )
 
     if kind == "redis":
         from agentforge.storage.redis_sessions import RedisSessionService
@@ -335,8 +357,12 @@ async def open_storage(
             url, prefix=env.get("REDIS_PREFIX", "agentforge"), ttl_sec=7 * 86400
         )
         note = " + in-process memory (NOT persistent: memory needs --storage postgres)" if embed else ""
-        storage = Storage(svc, description=f"Redis sessions at {url}, 7-day expiry{note}",
-                          memory=InMemoryMemory(embed) if embed else None, min_score=min_score)
+        storage = Storage(
+            svc,
+            description=f"Redis sessions at {url}, 7-day expiry{note}",
+            memory=InMemoryMemory(embed) if embed else None,
+            min_score=min_score,
+        )
         storage.closers.append(svc.close)
         return storage
 
@@ -351,7 +377,9 @@ async def open_storage(
 
         dsn = env.get("DATABASE_URL")
         if not dsn:
-            raise ConfigurationError("set DATABASE_URL, e.g. postgresql://agentforge:agentforge@localhost:5432/agentforge")
+            raise ConfigurationError(
+                "set DATABASE_URL, e.g. postgresql://agentforge:agentforge@localhost:5432/agentforge"
+            )
         db = await PostgresDatabase.connect(dsn)
         try:
             await db.migrate(embedding_dimensions=await embed.dimensions() if embed else None)
@@ -360,8 +388,11 @@ async def open_storage(
             await db.close()
             raise
         storage = Storage(
-            PostgresSessionService(db), audit=PostgresAuditLog(db), job_store=PostgresJobStore(db),
-            memory=memory, min_score=min_score,
+            PostgresSessionService(db),
+            audit=PostgresAuditLog(db),
+            job_store=PostgresJobStore(db),
+            memory=memory,
+            min_score=min_score,
             description="Postgres: sessions, audit log, background jobs"
             + (" and pgvector memory" if memory else ""),
         )
@@ -412,8 +443,13 @@ def build_bot(mode: str = "wait", llm: Any = None, *, storage: Storage | None = 
         max_steps=8,
         tool_timeout_sec=30,
     )
-    runner = Runner(agent, app_name=APP_NAME, session_service=storage.sessions,
-                    audit_log=storage.audit, validate_config=True)
+    runner = Runner(
+        agent,
+        app_name=APP_NAME,
+        session_service=storage.sessions,
+        audit_log=storage.audit,
+        validate_config=True,
+    )
     return Bot(agent, runner, storage.sessions, mode, approvals, questions, storage)
 
 
@@ -528,7 +564,7 @@ async def prompt_approval(req: ApprovalRequest) -> ApprovalDecision:
             reason = (await ask("  | reason for declining (optional): ")).strip() or None
             return ApprovalDecision(approved=False, reason=reason, decided_by="console")
         if answer in ("e", "edit"):
-            raw = (await ask("  | JSON with only the fields to change, e.g. {\"amount\": 300}: ")).strip()
+            raw = (await ask('  | JSON with only the fields to change, e.g. {"amount": 300}: ')).strip()
             try:
                 changes = json.loads(raw)
                 if not isinstance(changes, dict):
@@ -569,7 +605,10 @@ async def consume(stream: Any, bot: Bot, *, verbose: bool) -> bool:
             req = ApprovalRequest.model_validate(event.data)
             d = await prompt_approval(req)
             bot.approvals.resolve(
-                req.id, d.approved, reason=d.reason, decided_by=d.decided_by,
+                req.id,
+                d.approved,
+                reason=d.reason,
+                decided_by=d.decided_by,
                 edited_arguments=d.edited_arguments,
             )
         elif event.kind is EventKind.INPUT_REQUEST and bot.questions is not None:
@@ -699,9 +738,15 @@ async def run_command(command: str, bot: Bot, user: str, session: str, verbose: 
             bot.agent.write_agent_card(path)
             print(f"  wrote {path} and {path.parent / 'schemas'}")
             for t in bot.agent.agent_card()["tasks"]["task"]:
-                flags = [f for f, on in (("background", t["is_async"]),
-                                         ("needs approval", t.get("requires_human_approval")),
-                                         ("retry-safe", t.get("idempotent"))) if on]
+                flags = [
+                    f
+                    for f, on in (
+                        ("background", t["is_async"]),
+                        ("needs approval", t.get("requires_human_approval")),
+                        ("retry-safe", t.get("idempotent")),
+                    )
+                    if on
+                ]
                 print(f"    - {t['name']:<22} {', '.join(flags) or 'plain'}")
             for k in bot.agent.agent_card().get("skills", []):
                 print(f"    - skill {k['name']:<15} digest {k['digest'][:12]}...")
@@ -756,7 +801,8 @@ async def chat(args: argparse.Namespace) -> int:
         return 1
     try:
         storage = await open_storage(
-            getattr(args, "storage", "memory"), embedder=getattr(args, "embedder", None),
+            getattr(args, "storage", "memory"),
+            embedder=getattr(args, "embedder", None),
             embedding_model=getattr(args, "embedding_model", None),
         )
     except (agentforgeError, OSError) as exc:
@@ -778,10 +824,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__ or "".split("\n")[0])
     parser.add_argument("--mode", choices=["wait", "pause"], default="wait")
     parser.add_argument("--verbose", action="store_true", help="print every event in full")
-    parser.add_argument("--storage", choices=["memory", "redis", "postgres"],
-                        default=os.environ.get("agentforge_STORAGE", "memory"))
-    parser.add_argument("--embedder", choices=sorted(EMBEDDERS), default=os.environ.get("agentforge_EMBEDDER"),
-                        help="turns on long-term memory with this embedding model")
+    parser.add_argument(
+        "--storage",
+        choices=["memory", "redis", "postgres"],
+        default=os.environ.get("agentforge_STORAGE", "memory"),
+    )
+    parser.add_argument(
+        "--embedder",
+        choices=sorted(EMBEDDERS),
+        default=os.environ.get("agentforge_EMBEDDER"),
+        help="turns on long-term memory with this embedding model",
+    )
     parser.add_argument("--embedding-model", help="override the embedder's default model")
     parser.add_argument("--user", default="customer-1")
     parser.add_argument("--session", default="abc_12345")

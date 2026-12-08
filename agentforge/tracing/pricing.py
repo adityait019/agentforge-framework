@@ -9,6 +9,7 @@ is worse than none. Register the prices you pay and LLM spans get ``gen_ai.usage
 Matching is by the longest registered prefix of the model id, case-insensitively, so
 ``"gpt-4o"`` also prices ``"gpt-4o-2024-08-06"`` unless a longer prefix is registered.
 """
+
 from __future__ import annotations
 
 import json

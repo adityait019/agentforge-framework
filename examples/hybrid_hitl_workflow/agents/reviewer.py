@@ -1,4 +1,5 @@
-﻿"""ReviewerAgent: audits drafts for tone, clarity, fact consistency, and structure."""
+"""ReviewerAgent: audits drafts for tone, clarity, fact consistency, and structure."""
+
 from __future__ import annotations
 
 from agentforge import (
@@ -10,7 +11,6 @@ from agentforge import (
     Specialization,
 )
 from examples.hybrid_hitl_workflow.configs.settings import WorkflowConfig, get_agent_model
-
 
 REVIEWER_INSTRUCTION = (
     "You are the Senior Editorial and Technical Auditor. "

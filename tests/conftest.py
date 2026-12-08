@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 
 from tests.backends import close_redis, open_postgres, open_redis
 

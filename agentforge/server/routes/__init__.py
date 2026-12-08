@@ -1,1 +1,1 @@
-﻿"""Route packages for agentforge server."""
+"""Route packages for agentforge server."""

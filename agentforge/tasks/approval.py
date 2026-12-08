@@ -1,4 +1,5 @@
-﻿"""Moved to agentforge.hitl. Kept so Phase 4 imports keep working."""
+"""Moved to agentforge.hitl. Kept so Phase 4 imports keep working."""
+
 from agentforge.hitl import (  # noqa: F401
     ApprovalBroker,
     ApprovalDecision,

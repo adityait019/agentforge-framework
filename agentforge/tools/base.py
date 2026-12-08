@@ -1,4 +1,5 @@
-﻿"""Tool interface and the per-call context handed to tools."""
+"""Tool interface and the per-call context handed to tools."""
+
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field

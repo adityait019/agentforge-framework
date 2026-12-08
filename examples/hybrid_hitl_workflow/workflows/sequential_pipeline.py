@@ -1,4 +1,5 @@
-﻿"""Sequential workflow: Planner -> Research -> Writer -> Reviewer with HITL checkpoints."""
+"""Sequential workflow: Planner -> Research -> Writer -> Reviewer with HITL checkpoints."""
+
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -50,11 +51,15 @@ class SequentialHITLPipeline(BaseAgent):
         accumulated_context: list[str] = []
 
         for step_idx, (agent_name, agent) in enumerate(stages):
-            yield _make_emit_event(self.name, EventKind.SUB_AGENT_CALL, {
-                "sub_agent": agent_name,
-                "step": step_idx,
-                "input": current_input[:200],
-            })
+            yield _make_emit_event(
+                self.name,
+                EventKind.SUB_AGENT_CALL,
+                {
+                    "sub_agent": agent_name,
+                    "step": step_idx,
+                    "input": current_input[:200],
+                },
+            )
 
             # Run agent through HITL approval and modification loop
             approved_output, decision = await self.approval.run_with_hitl_loop(
@@ -66,12 +71,16 @@ class SequentialHITLPipeline(BaseAgent):
 
             accumulated_context.append(f"### Output from {agent_name}:\n{approved_output}")
 
-            yield _make_emit_event(self.name, EventKind.SUB_AGENT_RESULT, {
-                "sub_agent": agent_name,
-                "step": step_idx,
-                "status": "approved",
-                "recommended_next": decision.suggested_next_agent,
-            })
+            yield _make_emit_event(
+                self.name,
+                EventKind.SUB_AGENT_RESULT,
+                {
+                    "sub_agent": agent_name,
+                    "step": step_idx,
+                    "status": "approved",
+                    "recommended_next": decision.suggested_next_agent,
+                },
+            )
 
             # Prepare input for the next stage in the sequence
             if agent_name == "PlannerAgent":

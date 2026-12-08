@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import os
 import textwrap
 
@@ -67,14 +67,20 @@ def skills_dir(tmp_path):
 def test_parse_basic_quoted_and_comments():
     meta, body = parse_skill_md(
         '---\nname: x\n# a comment\ndescription: "Has: a colon and a \\"quote\\""\nlicense: MIT  # trailing\n'
-        "note: 'it''s fine'\n---\n\nBody text\n")
-    assert meta == {"name": "x", "description": 'Has: a colon and a "quote"', "license": "MIT",
-                    "note": "it's fine"}
+        "note: 'it''s fine'\n---\n\nBody text\n"
+    )
+    assert meta == {
+        "name": "x",
+        "description": 'Has: a colon and a "quote"',
+        "license": "MIT",
+        "note": "it's fine",
+    }
     assert body == "Body text"
 
 
 def test_parse_block_scalars_and_multiline():
-    meta, _ = parse_skill_md(textwrap.dedent("""\
+    meta, _ = parse_skill_md(
+        textwrap.dedent("""\
         ---
         name: x
         description: >
@@ -90,7 +96,8 @@ def test_parse_block_scalars_and_multiline():
           b: 2
         ---
         body
-        """))
+        """)
+    )
     assert meta["description"] == "Folded text that spans lines."
     assert meta["notes"] == "line one\nline two"
     assert meta["plain"] == "starts here and continues"
@@ -102,14 +109,17 @@ def test_parse_handles_bom_and_windows_line_endings():
     assert meta["name"] == "x" and body == "Body"
 
 
-@pytest.mark.parametrize("text, msg", [
-    ("name: x\n", "must start with"),
-    ("", "must start with"),
-    ("---\nname: x\n", "not closed"),
-    ("---\nname: x\nname: y\n---\n", "appears twice"),
-    ("---\nnot a pair\n---\n", "not 'key: value'"),
-    ("---\n  indented: x\n---\n", "indentation"),
-])
+@pytest.mark.parametrize(
+    "text, msg",
+    [
+        ("name: x\n", "must start with"),
+        ("", "must start with"),
+        ("---\nname: x\n", "not closed"),
+        ("---\nname: x\nname: y\n---\n", "appears twice"),
+        ("---\nnot a pair\n---\n", "not 'key: value'"),
+        ("---\n  indented: x\n---\n", "indentation"),
+    ],
+)
 def test_parse_errors(text, msg):
     with pytest.raises(SkillError, match=msg):
         parse_skill_md(text)
@@ -126,14 +136,17 @@ def test_valid_skill_loads(tmp_path):
     assert s.metadata == {"version": "1.2.0"}
 
 
-@pytest.mark.parametrize("md, msg", [
-    ("---\ndescription: d\n---\nx", "needs a 'name'"),
-    ("---\nname: refund-policy\n---\nx", "needs a 'description'"),
-    ("---\nname: Refund_Policy\ndescription: d\n---\nx", "lowercase"),
-    ("---\nname: -bad\ndescription: d\n---\nx", "lowercase"),
-    ("---\nname: other-name\ndescription: d\n---\nx", "must match the folder name"),
-    (f"---\nname: refund-policy\ndescription: {'x' * 1025}\n---\nx", "1025 characters"),
-])
+@pytest.mark.parametrize(
+    "md, msg",
+    [
+        ("---\ndescription: d\n---\nx", "needs a 'name'"),
+        ("---\nname: refund-policy\n---\nx", "needs a 'description'"),
+        ("---\nname: Refund_Policy\ndescription: d\n---\nx", "lowercase"),
+        ("---\nname: -bad\ndescription: d\n---\nx", "lowercase"),
+        ("---\nname: other-name\ndescription: d\n---\nx", "must match the folder name"),
+        (f"---\nname: refund-policy\ndescription: {'x' * 1025}\n---\nx", "1025 characters"),
+    ],
+)
 def test_invalid_skills_fail_at_load_with_the_file_named(tmp_path, md, msg):
     folder = make_skill(tmp_path, md=md)
     with pytest.raises(SkillError, match=msg) as ei:
@@ -170,7 +183,9 @@ def test_load_skills_from_folder_single_skill_list_and_objects(skills_dir):
     assert load_skills(skills_dir).names == ["refund-policy", "tone-guide"]
     assert load_skills(skills_dir / "refund-policy").names == ["refund-policy"]  # the path IS a skill
     assert load_skills([skills_dir / "refund-policy", skills_dir / "tone-guide"]).names == [
-        "refund-policy", "tone-guide"]
+        "refund-policy",
+        "tone-guide",
+    ]
     one = Skill.from_dir(skills_dir / "tone-guide")
     assert load_skills(one).names == ["tone-guide"] and load_skills(str(skills_dir)).names
     s = load_skills(skills_dir)
@@ -269,10 +284,18 @@ def test_read_file_ok_including_windows_separators(skill):
     assert skill.read_file("SKILL.md").text.startswith("---")
 
 
-@pytest.mark.parametrize("bad", [
-    "../secret.txt", "references/../../secret.txt", "..\\secret.txt", "/etc/passwd",
-    "C:\\Windows\\win.ini", "C:/Windows/win.ini", "references/../..",
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "../secret.txt",
+        "references/../../secret.txt",
+        "..\\secret.txt",
+        "/etc/passwd",
+        "C:\\Windows\\win.ini",
+        "C:/Windows/win.ini",
+        "references/../..",
+    ],
+)
 def test_traversal_and_absolute_paths_are_refused(skill, bad):
     with pytest.raises(SkillError, match="relative|leaves"):
         skill.read_file(bad)
@@ -394,12 +417,21 @@ async def test_loading_a_skill_end_to_end_with_the_audit_event(skills_dir):
     )
     result = await agent.run("I want my money back")
     assert [e.kind for e in result.events] == [
-        EventKind.TOOL_CALL, EventKind.SKILL_LOADED, EventKind.TOOL_RESULT, EventKind.MESSAGE]
+        EventKind.TOOL_CALL,
+        EventKind.SKILL_LOADED,
+        EventKind.TOOL_RESULT,
+        EventKind.MESSAGE,
+    ]
     ev = result.events[1]
     skill = agent.skills.get("refund-policy")
     assert ev.author == "eva" and ev.message is None
-    assert ev.data == {"skill": "refund-policy", "version": "1.2.0", "sha256": skill.load().sha256,
-                       "digest": skill.digest, "bytes": len(REFUND_MD.encode())}
+    assert ev.data == {
+        "skill": "refund-policy",
+        "version": "1.2.0",
+        "sha256": skill.load().sha256,
+        "digest": skill.digest,
+        "bytes": len(REFUND_MD.encode()),
+    }
     # the model received the instructions, and a list of files to read next
     told = tool_texts(llm, 1)[0]
     assert "# Skill: refund-policy (version 1.2.0)" in told and "Look the order up first." in told
@@ -409,8 +441,9 @@ async def test_loading_a_skill_end_to_end_with_the_audit_event(skills_dir):
 
 
 async def test_reading_a_reference_file_is_audited_too(skills_dir):
-    agent, llm = agent_with(skills_dir, [
-        tool_call("read_skill_file", skill="refund-policy", path="references/matrix.md"), "ok"])
+    agent, llm = agent_with(
+        skills_dir, [tool_call("read_skill_file", skill="refund-policy", path="references/matrix.md"), "ok"]
+    )
     result = await agent.run("go")
     ev = next(e for e in result.events if e.kind is EventKind.SKILL_FILE_READ)
     assert ev.data["skill"] == "refund-policy" and ev.data["path"] == "references/matrix.md"
@@ -419,8 +452,10 @@ async def test_reading_a_reference_file_is_audited_too(skills_dir):
 
 
 async def test_two_skills_loaded_in_parallel_emit_two_events(skills_dir):
-    agent, _ = agent_with(skills_dir, [
-        tool_calls(("load_skill", {"name": "refund-policy"}), ("load_skill", {"name": "tone-guide"})), "ok"])
+    agent, _ = agent_with(
+        skills_dir,
+        [tool_calls(("load_skill", {"name": "refund-policy"}), ("load_skill", {"name": "tone-guide"})), "ok"],
+    )
     result = await agent.run("go")
     loaded = [e.data["skill"] for e in result.events if e.kind is EventKind.SKILL_LOADED]
     assert sorted(loaded) == ["refund-policy", "tone-guide"]
@@ -430,17 +465,22 @@ async def test_events_are_stored_in_the_session_history(skills_dir):
     agent, _ = agent_with(skills_dir, [tool_call("load_skill", name="tone-guide"), "ok"])
     r = await agent.run("go")
     session = await agent._default_runner().session_service.get_session(
-        app_name="agentforge", user_id="default", session_id=r.session_id)
+        app_name="agentforge", user_id="default", session_id=r.session_id
+    )
     assert EventKind.SKILL_LOADED in [e.kind for e in session.events]
     assert all(m.role in ("user", "assistant", "tool") for m in session.history())
 
 
 async def test_bad_requests_become_errors_the_model_can_read(skills_dir, tmp_path):
-    agent, llm = agent_with(skills_dir, [
-        tool_call("load_skill", name="nope"),
-        tool_call("read_skill_file", skill="refund-policy", path="../../etc/passwd"),
-        tool_call("read_skill_file", skill="refund-policy", path="/etc/passwd"),
-        "I could not."])
+    agent, llm = agent_with(
+        skills_dir,
+        [
+            tool_call("load_skill", name="nope"),
+            tool_call("read_skill_file", skill="refund-policy", path="../../etc/passwd"),
+            tool_call("read_skill_file", skill="refund-policy", path="/etc/passwd"),
+            "I could not.",
+        ],
+    )
     result = await agent.run("go")
     errors = [e.error for e in result.events if e.kind is EventKind.TOOL_RESULT]
     assert "Available skills: refund-policy, tone-guide" in errors[0]
@@ -458,6 +498,7 @@ async def test_skill_edited_after_startup_is_audited_with_the_served_hash(skills
     result = await agent.run("go")
     ev = next(e for e in result.events if e.kind is EventKind.SKILL_LOADED)
     import hashlib
+
     assert ev.data["sha256"] == hashlib.sha256(md.read_bytes()).hexdigest()  # what was really served
     assert ev.data["digest"] == startup_digest  # ...next to the version the agent started with
 
@@ -499,9 +540,15 @@ async def test_emit_from_async_tools_keeps_order_with_the_result():
 
 def spec(**kw):
     return AgentSpec(
-        identity=AgentIdentity(agent_id="org.acme.support.eva_assistant.v1", name="Eva Assistant Agent",
-                               description="Helps.", agent_type="Support"),
-        specialization=Specialization(primary="code_review"), **kw)
+        identity=AgentIdentity(
+            agent_id="org.acme.support.eva_assistant.v1",
+            name="Eva Assistant Agent",
+            description="Helps.",
+            agent_type="Support",
+        ),
+        specialization=Specialization(primary="code_review"),
+        **kw,
+    )
 
 
 def test_card_lists_skills_with_digests(skills_dir, tmp_path):

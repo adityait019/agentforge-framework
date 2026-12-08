@@ -1,37 +1,41 @@
 """Configuration and model provider resolution for the Enterprise SDLC Multi-Agent Platform."""
+
 from __future__ import annotations
 
 import os
-import json
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
+
 from agentforge.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
 from agentforge.models.config import LlmConfig
 
 load_dotenv(override=True)
 
 
-class HITLMode(str, Enum):
+class HITLMode(StrEnum):
     """Execution mode for Human-In-The-Loop checkpoints."""
-    CONSOLE = "console"      # Prompts the operator directly in terminal
-    SCRIPTED = "scripted"    # Uses deterministic pre-programmed responses (ideal for testing/CI)
-    BROKER = "broker"        # Uses async ApprovalBroker for external approval UI integration
-    AUTO_APPROVE = "auto"    # Automatically approves checkpoints
+
+    CONSOLE = "console"  # Prompts the operator directly in terminal
+    SCRIPTED = "scripted"  # Uses deterministic pre-programmed responses (ideal for testing/CI)
+    BROKER = "broker"  # Uses async ApprovalBroker for external approval UI integration
+    AUTO_APPROVE = "auto"  # Automatically approves checkpoints
 
 
-class IntakeMode(str, Enum):
+class IntakeMode(StrEnum):
     """Supported intake modes for SDLC initiation."""
-    MOM_UPLOAD = "mom_upload"          # Mode A: User uploads MoM / spec document
-    RAG_DISCOVERY = "rag_discovery"    # Mode B: Autonomous knowledge base exploration
+
+    MOM_UPLOAD = "mom_upload"  # Mode A: User uploads MoM / spec document
+    RAG_DISCOVERY = "rag_discovery"  # Mode B: Autonomous knowledge base exploration
 
 
 @dataclass
 class SDLCConfig:
     """Configuration options for SDLC multi-agent workflows."""
+
     rag_base_url: str = "http://127.0.0.1:8080"
     rag_application_name: str = "digital_withdrawal"
     use_mock_rag: bool = True  # Defaults to True when live server is offline
@@ -43,9 +47,7 @@ class SDLCConfig:
     arch_threshold: int = 90
     max_eval_retries: int = 3
     temperature: float = 0.2
-    artifacts_dir: Path = field(
-        default_factory=lambda: Path(__file__).resolve().parent.parent / "artifacts"
-    )
+    artifacts_dir: Path = field(default_factory=lambda: Path(__file__).resolve().parent.parent / "artifacts")
     scripted_decisions: list[dict[str, Any]] = field(default_factory=list)
 
     @classmethod
@@ -73,7 +75,7 @@ class SDLCConfig:
 
 class SmartSDLCAgentMockLlm(BaseLlm):
     """Context-aware Mock LLM generating enterprise-grade SDLC deliverables offline.
-    
+
     Ensures that the entire platform runs seamlessly offline without external API keys,
     producing publication-ready CRD, INVEST user stories with Given-When-Then BDD,
     and Solution Architecture documents with renderable Mermaid diagrams.
@@ -112,8 +114,20 @@ class SmartSDLCAgentMockLlm(BaseLlm):
         # 1. Router Agent
         if self.agent_role == "router":
             casual_words = ["hi", "hello", "hey", "who are you", "what can you do", "help", "explain sdlc"]
-            sdlc_triggers = ["crd", "user story", "architecture", "sdd", "withdrawal", "mom", "meeting", "pipeline", "design", "requirement", "jira"]
-            
+            sdlc_triggers = [
+                "crd",
+                "user story",
+                "architecture",
+                "sdd",
+                "withdrawal",
+                "mom",
+                "meeting",
+                "pipeline",
+                "design",
+                "requirement",
+                "jira",
+            ]
+
             # Check target intent
             if any(w in prompt_lower for w in sdlc_triggers) or "direct_input" in prompt_lower:
                 return (
@@ -477,6 +491,7 @@ def get_sdlc_agent_model(role: str = "default", config: SDLCConfig | None = None
         # 1. Native framework loader
         try:
             from agentforge.models.settings import load_llm_config
+
             llm_cfg = load_llm_config(purpose="chat")
             updates: dict[str, Any] = {}
             if cfg and cfg.temperature is not None:
@@ -496,7 +511,9 @@ def get_sdlc_agent_model(role: str = "default", config: SDLCConfig | None = None
         api_base = os.getenv("AZURE_API_BASE") or os.getenv("AZURE_OPENAI_ENDPOINT")
         if deployment and api_base:
             api_key_env = "AZURE_API_KEY" if os.getenv("AZURE_API_KEY") else "AZURE_OPENAI_API_KEY"
-            api_version = os.getenv("AZURE_API_VERSION") or os.getenv("AZURE_OPENAI_API_VERSION", "2024-08-01-preview")
+            api_version = os.getenv("AZURE_API_VERSION") or os.getenv(
+                "AZURE_OPENAI_API_VERSION", "2024-08-01-preview"
+            )
             return LlmConfig(
                 provider="custom_azure",
                 model=f"azure/{deployment}" if not deployment.startswith("azure/") else deployment,

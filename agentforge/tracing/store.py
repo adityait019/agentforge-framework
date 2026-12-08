@@ -21,6 +21,7 @@ Design notes
 * Only a file path is supported (no ``:memory:``), because reader and writer use separate
   connections.
 """
+
 from __future__ import annotations
 
 import atexit

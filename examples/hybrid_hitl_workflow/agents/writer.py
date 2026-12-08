@@ -1,4 +1,5 @@
-﻿"""WriterAgent: drafts executive briefs, articles, and reports based on research findings."""
+"""WriterAgent: drafts executive briefs, articles, and reports based on research findings."""
+
 from __future__ import annotations
 
 from agentforge import (
@@ -10,7 +11,6 @@ from agentforge import (
     Specialization,
 )
 from examples.hybrid_hitl_workflow.configs.settings import WorkflowConfig, get_agent_model
-
 
 WRITER_INSTRUCTION = (
     "You are the Executive Content Author and Synthesis Specialist. "

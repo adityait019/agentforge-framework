@@ -1,4 +1,4 @@
-﻿import json
+import json
 
 import pytest
 from pydantic import ValidationError
@@ -40,8 +40,11 @@ def identity(**over):
 
 def full_task(**over):
     base = dict(
-        name="generate_unit_tests", description="Generates tests.", is_async=True,
-        input_schema="./in.json", output_schema="./out.json",
+        name="generate_unit_tests",
+        description="Generates tests.",
+        is_async=True,
+        input_schema="./in.json",
+        output_schema="./out.json",
     )
     return Task(**{**base, **over})
 
@@ -213,8 +216,12 @@ def test_backend_original_field_names_kept():
 
 
 def test_deployment_validation():
-    ok = dict(live_url="http://a.sel.internal:8080", health_check_path="/health",
-              readiness_check_path="/ready", port=8000)
+    ok = dict(
+        live_url="http://a.sel.internal:8080",
+        health_check_path="/health",
+        readiness_check_path="/ready",
+        port=8000,
+    )
     assert DeploymentConfiguration(**ok).websocket_port is None
     for bad in [dict(port=0), dict(port=70000), dict(health_check_path="health"), dict(live_url="ftp://x")]:
         with pytest.raises(ValidationError):
@@ -278,27 +285,71 @@ def test_card_in_original_shape_loads():
     original_style = {
         "identity": {**IDENTITY, "short_name": "CodeX"},
         "specialization": {"primary": "code_review", "domain_specific": ["banking_transaction_validation"]},
-        "tasks": {"task": [{
-            "name": "review_code", "description": "Reviews code.", "is_async": False,
-            "input_schema": "./i.json", "output_schema": "./o.json",
-            "estimated_duration_sec": 30, "requires_human_approval": True, "idempotent": True,
-        }]},
-        "runtime": {"language": "Java", "language_version": "17", "frameworks": ["springboot"],
-                    "os_type": "Linux", "architecture": "amd64"},
-        "config": {"env_vars": ["DATABASE_URL"], "external_config": ["./agent_card.json"],
-                   "secrets": ["OPENAI_API_KEY"]},
-        "ownership": {"org": "ABCD Labs", "sub_org": "development", "creator": "Aditya Kumar",
-                      "license": "Apache-2.0", "repository": "https://github.com/abcd/testing-agent"},
-        "maintainers": {"maintainers": [{"name": "Sayak Karui", "contact": "sayak@abcd.com",
-                                         "role": "contributor", "availability": "UTC-5 (EST)"}]},
+        "tasks": {
+            "task": [
+                {
+                    "name": "review_code",
+                    "description": "Reviews code.",
+                    "is_async": False,
+                    "input_schema": "./i.json",
+                    "output_schema": "./o.json",
+                    "estimated_duration_sec": 30,
+                    "requires_human_approval": True,
+                    "idempotent": True,
+                }
+            ]
+        },
+        "runtime": {
+            "language": "Java",
+            "language_version": "17",
+            "frameworks": ["springboot"],
+            "os_type": "Linux",
+            "architecture": "amd64",
+        },
+        "config": {
+            "env_vars": ["DATABASE_URL"],
+            "external_config": ["./agent_card.json"],
+            "secrets": ["OPENAI_API_KEY"],
+        },
+        "ownership": {
+            "org": "ABCD Labs",
+            "sub_org": "development",
+            "creator": "Aditya Kumar",
+            "license": "Apache-2.0",
+            "repository": "https://github.com/abcd/testing-agent",
+        },
+        "maintainers": {
+            "maintainers": [
+                {
+                    "name": "Sayak Karui",
+                    "contact": "sayak@abcd.com",
+                    "role": "contributor",
+                    "availability": "UTC-5 (EST)",
+                }
+            ]
+        },
         "versioning": {"version": "2.3.1", "release_date": "01-01-2025", "status": "stable"},
-        "backend": {"redis_required": True, "postgre_required": True, "vector_store": "pgvector",
-                    "vector_dimensions": 512, "redis_modules": ["RedisJSON"]},
-        "docker": {"image": "ghcr.io/acme/junit-generator:2.3.1", "dockerfile": "./Dockerfile",
-                   "compose_file": "./docker-compose.yml", "base_image": "eclipse-temurin:17-jre-alpine",
-                   "size_mb": 245},
-        "deployment": {"live_url": "http://junit-generator.sel.internal:8080", "health_check_path": "/health",
-                       "readiness_check_path": "/ready", "port": 8000, "websocket_port": 8001},
+        "backend": {
+            "redis_required": True,
+            "postgre_required": True,
+            "vector_store": "pgvector",
+            "vector_dimensions": 512,
+            "redis_modules": ["RedisJSON"],
+        },
+        "docker": {
+            "image": "ghcr.io/acme/junit-generator:2.3.1",
+            "dockerfile": "./Dockerfile",
+            "compose_file": "./docker-compose.yml",
+            "base_image": "eclipse-temurin:17-jre-alpine",
+            "size_mb": 245,
+        },
+        "deployment": {
+            "live_url": "http://junit-generator.sel.internal:8080",
+            "health_check_path": "/health",
+            "readiness_check_path": "/ready",
+            "port": 8000,
+            "websocket_port": 8001,
+        },
         "capabilities": {"languages": ["Java"], "frameworks": ["springboot"], "platforms": ["JVM"]},
     }
     spec = AgentSpec.model_validate(original_style)

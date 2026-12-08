@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 
 import pytest
 
@@ -46,7 +46,9 @@ async def test_tool_call_loop():
     result = await agent.run("2+3?")
     assert result.text == "The sum is 5."
     assert [e.kind for e in result.events] == [
-        EventKind.TOOL_CALL, EventKind.TOOL_RESULT, EventKind.MESSAGE,
+        EventKind.TOOL_CALL,
+        EventKind.TOOL_RESULT,
+        EventKind.MESSAGE,
     ]
     # second model call saw: system, user, assistant(tool_calls), tool result
     roles = [m.role for m in llm.requests[1].messages]
@@ -160,9 +162,7 @@ async def test_tool_state_persists_across_turns():
         ctx.state["n"] = ctx.state.get("n", 0) + 1
         return ctx.state["n"]
 
-    agent, llm = make_agent(
-        [tool_call("count"), "ok", tool_call("count"), "ok2"], tools=[count]
-    )
+    agent, llm = make_agent([tool_call("count"), "ok", tool_call("count"), "ok2"], tools=[count])
     r1 = await agent.run("a")
     await agent.run("b", session_id=r1.session_id)
     last_tool_msg = [m for m in llm.requests[3].messages if m.role == "tool"][-1]

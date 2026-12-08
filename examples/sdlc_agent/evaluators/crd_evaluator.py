@@ -1,4 +1,5 @@
-﻿"""CRD Evaluator: Quality gate for SDLC-01 Change Request Documents."""
+"""CRD Evaluator: Quality gate for SDLC-01 Change Request Documents."""
+
 from __future__ import annotations
 
 import json
@@ -6,13 +7,14 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from agentforge import Agent, AgentIdentity, AgentSpec, Capabilities, PrimarySpecialization, Specialization
+from agentforge import Agent
 from examples.sdlc_agent.configs.settings import SDLCConfig, get_sdlc_agent_model
 
 
 @dataclass
 class EvaluationResult:
     """Result from an automated quality gate evaluation."""
+
     score: int
     passed: bool
     summary: str
@@ -92,6 +94,7 @@ class CRDEvaluator:
 
         try:
             from agentforge.runner import Runner
+
             runner = Runner(self.agent, validate_config=False)
             res = await runner.run(eval_prompt)
             match = re.search(r"\{.*\}", res.text, re.DOTALL)
@@ -118,7 +121,8 @@ class CRDEvaluator:
         passed = avg_score >= self.config.crd_threshold
         summary = (
             "CRD complies with template requirements and grounds assumptions."
-            if passed else "CRD requires refinement on highlighted defects."
+            if passed
+            else "CRD requires refinement on highlighted defects."
         )
         return EvaluationResult(
             score=avg_score,

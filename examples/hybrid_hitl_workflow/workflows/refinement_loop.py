@@ -1,4 +1,5 @@
-﻿"""Loop workflow: iterative content refinement with Human-In-The-Loop feedback loops."""
+"""Loop workflow: iterative content refinement with Human-In-The-Loop feedback loops."""
+
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -8,7 +9,7 @@ from agentforge.agents.context import InvocationContext
 from agentforge.agents.workflow import LoopAgent, _last_user_message, _make_emit_event
 from agentforge.events import Event, EventKind
 from agentforge.models.base import Message
-from examples.hybrid_hitl_workflow.agents.approval import ApprovalAction, ApprovalAgent
+from examples.hybrid_hitl_workflow.agents.approval import ApprovalAgent
 from examples.hybrid_hitl_workflow.agents.writer import create_writer_agent
 from examples.hybrid_hitl_workflow.configs.settings import WorkflowConfig
 
@@ -31,11 +32,15 @@ class RefinementLoopHITLWorkflow(BaseAgent):
     async def run_async(self, ctx: InvocationContext) -> AsyncIterator[Event]:
         initial_input = _last_user_message(ctx)
 
-        yield _make_emit_event(self.name, EventKind.SUB_AGENT_CALL, {
-            "sub_agent": self.writer.name,
-            "step": "initial_draft",
-            "input": initial_input[:200],
-        })
+        yield _make_emit_event(
+            self.name,
+            EventKind.SUB_AGENT_CALL,
+            {
+                "sub_agent": self.writer.name,
+                "step": "initial_draft",
+                "input": initial_input[:200],
+            },
+        )
 
         # Run with HITL loop handler
         approved_draft, decision = await self.approval.run_with_hitl_loop(
@@ -45,12 +50,16 @@ class RefinementLoopHITLWorkflow(BaseAgent):
             step_label="WriterAgent",
         )
 
-        yield _make_emit_event(self.name, EventKind.SUB_AGENT_RESULT, {
-            "sub_agent": self.writer.name,
-            "step": "draft_refinement_complete",
-            "status": "approved",
-            "next_agent": decision.suggested_next_agent,
-        })
+        yield _make_emit_event(
+            self.name,
+            EventKind.SUB_AGENT_RESULT,
+            {
+                "sub_agent": self.writer.name,
+                "step": "draft_refinement_complete",
+                "status": "approved",
+                "next_agent": decision.suggested_next_agent,
+            },
+        )
 
         yield Event(
             author=self.name,

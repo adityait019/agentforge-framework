@@ -1,7 +1,9 @@
 """Base grader interface for evaluation assertions and score scoring."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+
 from evals.schemas.case import EvalCase
 from evals.schemas.result import GraderVerdict
 from evals.schemas.trace import ExecutionTrace

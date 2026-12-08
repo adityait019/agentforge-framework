@@ -1,8 +1,9 @@
-﻿"""Native SEL Tasks for RAG querying and knowledge retrieval.
+"""Native SEL Tasks for RAG querying and knowledge retrieval.
 
 Wraps RAGClient into @task primitives with automatic retries, exponential backoff,
 timeout enforcement, and OpenAPI schema generation.
 """
+
 from __future__ import annotations
 
 import logging

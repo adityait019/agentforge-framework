@@ -1,4 +1,5 @@
-﻿"""The Domino's assistant on real Postgres / Redis: quit the program, start it again, carry on."""
+"""The Domino's assistant on real Postgres / Redis: quit the program, start it again, carry on."""
+
 import argparse
 import uuid
 
@@ -39,20 +40,33 @@ async def sitting(dom, kind, mode, replies, typed, monkeypatch, capsys, embedder
 async def test_quit_mid_approval_restart_and_approve(pg, monkeypatch, capsys):
     dom = pg  # noqa: F811
     # sitting 1: ask for a large refund; the run pauses; the person walks away (Ctrl-D)
-    _, llm1, out1 = await sitting(dom, "postgres", "pause",
-                                  [tool_call("refund_order", order_id="A-101", amount=900.0)],
-                                  ["refund Rs 900 on A-101"], monkeypatch, capsys)
+    _, llm1, out1 = await sitting(
+        dom,
+        "postgres",
+        "pause",
+        [tool_call("refund_order", order_id="A-101", amount=900.0)],
+        ["refund Rs 900 on A-101"],
+        monkeypatch,
+        capsys,
+    )
     assert "[paused]" in out1 and "input closed" in out1
     assert dom.REFUNDS == []  # nothing happened while waiting
 
     # sitting 2: a NEW process: new connections, new agent. The question is still there.
-    _, llm2, out2 = await sitting(dom, "postgres", "pause",
-                                  ["Refunded Rs 300 as the manager approved.", "Hello! Anything else?"],
-                                  ["hello", "e", '{"amount": 300}', "/audit", "/sessions", "/quit"],
-                                  monkeypatch, capsys)
+    _, llm2, out2 = await sitting(
+        dom,
+        "postgres",
+        "pause",
+        ["Refunded Rs 300 as the manager approved.", "Hello! Anything else?"],
+        ["hello", "e", '{"amount": 300}', "/audit", "/sessions", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert f"Continuing session {SESSION!r}" in out2 and "[waiting] 1 request(s)" in out2
     assert "Approve refund_order" in out2
-    assert out2.index("APPROVAL NEEDED") < out2.index("Refunded Rs 300")  # asked right after the first message
+    assert out2.index("APPROVAL NEEDED") < out2.index(
+        "Refunded Rs 300"
+    )  # asked right after the first message
     assert dom.REFUNDS == [{"order_id": "A-101", "amount": 300}]  # ran ONCE, with the manager's edit
     assert "Hello! Anything else?" in out2  # and the new message was answered afterwards
 
@@ -66,14 +80,25 @@ async def test_quit_mid_approval_restart_and_approve(pg, monkeypatch, capsys):
 
 async def test_the_decision_is_in_the_database_with_the_humans_name(pg, monkeypatch, capsys):
     dom = pg  # noqa: F811
-    await sitting(dom, "postgres", "wait", [tool_call("refund_order", order_id="A-101", amount=900.0), "Done."],
-                  ["refund 900", "y", "/quit"], monkeypatch, capsys)
+    await sitting(
+        dom,
+        "postgres",
+        "wait",
+        [tool_call("refund_order", order_id="A-101", amount=900.0), "Done."],
+        ["refund 900", "y", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     from agentforge.storage.postgres import PostgresAuditLog, PostgresDatabase
 
     db = await PostgresDatabase.connect(PG_DSN, max_size=2)
     try:
         rows = await PostgresAuditLog(db).query(session_id=SESSION, kinds=["approval_decision"])
-        assert len(rows) == 1 and rows[0].summary["approved"] is True and rows[0].summary["decided_by"] == "console"
+        assert (
+            len(rows) == 1
+            and rows[0].summary["approved"] is True
+            and rows[0].summary["decided_by"] == "console"
+        )
     finally:
         await db.close()
 
@@ -81,19 +106,29 @@ async def test_the_decision_is_in_the_database_with_the_humans_name(pg, monkeypa
 async def test_a_crash_after_approval_is_recovered_without_repeating_the_refund(pg, monkeypatch, capsys):
     dom = pg  # noqa: F811
     storage = await dom.open_storage("postgres", embedder="hash")
-    bot = dom.build_bot("pause", llm=MockLlm([tool_call("refund_order", order_id="A-101", amount=900.0)]),
-                        storage=storage)
+    bot = dom.build_bot(
+        "pause", llm=MockLlm([tool_call("refund_order", order_id="A-101", amount=900.0)]), storage=storage
+    )
     keyboard(monkeypatch, ["refund 900"])
     await dom.chat_loop(bot, user=USER, session=SESSION)
     capsys.readouterr()
     # the approval was saved, then the process died before the refund finished
     session = await bot.sessions.get_session(app_name=dom.APP_NAME, user_id=USER, session_id=SESSION)
     (req,) = await bot.runner.pending(user_id=USER, session_id=SESSION)
-    await bot.runner._record(session, decision_event("Eva", req.id, req.tool, ApprovalDecision(approved=True)))
+    await bot.runner._record(
+        session, decision_event("Eva", req.id, req.tool, ApprovalDecision(approved=True))
+    )
     await storage.close()
 
-    _, llm, out = await sitting(dom, "postgres", "pause", ["Let me check that refund before doing anything."],
-                                ["did my refund go through?", "/quit"], monkeypatch, capsys)
+    _, llm, out = await sitting(
+        dom,
+        "postgres",
+        "pause",
+        ["Let me check that refund before doing anything."],
+        ["did my refund go through?", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert "[recover]  the last turn was cut off by a restart" in out
     assert dom.REFUNDS == []  # NOT repeated
     told = [m.content for m in llm.requests[0].messages if m.role == "tool"][0]
@@ -106,14 +141,25 @@ async def test_a_crash_after_approval_is_recovered_without_repeating_the_refund(
 async def test_eva_remembers_across_restarts_and_can_forget(pg, monkeypatch, capsys):
     dom = pg  # noqa: F811
     _, _, out1 = await sitting(
-        dom, "postgres", "wait",
+        dom,
+        "postgres",
+        "wait",
         [tool_call("save_memory", text="Prefers thin crust and no onions"), "Noted!"],
-        ["I like thin crust and no onions", "/memory", "/quit"], monkeypatch, capsys)
+        ["I like thin crust and no onions", "/memory", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert "[memory]   saved a note about you" in out1 and "Prefers thin crust and no onions" in out1
 
     _, llm2, out2 = await sitting(
-        dom, "postgres", "wait", ["You usually go for thin crust."],
-        ["do I like thin crust?", "/forget", "/memory", "/quit"], monkeypatch, capsys)
+        dom,
+        "postgres",
+        "wait",
+        ["You usually go for thin crust."],
+        ["do I like thin crust?", "/forget", "/memory", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     system = llm2.requests[0].messages[0].content
     assert "## Relevant memories" in system and "- Prefers thin crust and no onions" in system
     assert "[memory]   recalled 1 note(s) (auto)" in out2
@@ -122,8 +168,15 @@ async def test_eva_remembers_across_restarts_and_can_forget(pg, monkeypatch, cap
 
 async def test_memory_is_per_customer(pg, monkeypatch, capsys):
     dom = pg  # noqa: F811
-    await sitting(dom, "postgres", "wait", [tool_call("save_memory", text="Amy lives near Baner"), "ok"],
-                  ["remember where I live", "/quit"], monkeypatch, capsys)
+    await sitting(
+        dom,
+        "postgres",
+        "wait",
+        [tool_call("save_memory", text="Amy lives near Baner"), "ok"],
+        ["remember where I live", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     storage = await dom.open_storage("postgres", embedder="hash")
     bot = dom.build_bot("wait", llm=MockLlm(["I do not know."]), storage=storage)
     keyboard(monkeypatch, ["where do I live near Baner?", "/memory", "/quit"])
@@ -156,13 +209,32 @@ async def test_redis_keeps_the_conversation_across_restarts(dom, monkeypatch, ca
     monkeypatch.setenv("REDIS_PREFIX", prefix)
     cleaner = await open_redis(prefix=prefix)
     try:
-        _, _, out1 = await sitting(dom, "redis", "wait", ["Hello, I am Eva."], ["hi, my name is Priya", "/quit"],
-                                   monkeypatch, capsys, embedder=None)
+        _, _, out1 = await sitting(
+            dom,
+            "redis",
+            "wait",
+            ["Hello, I am Eva."],
+            ["hi, my name is Priya", "/quit"],
+            monkeypatch,
+            capsys,
+            embedder=None,
+        )
         assert "Redis sessions at" in out1
-        _, llm2, out2 = await sitting(dom, "redis", "wait", ["Hi again, Priya."], ["do you remember me?", "/quit"],
-                                      monkeypatch, capsys, embedder=None)
+        _, llm2, out2 = await sitting(
+            dom,
+            "redis",
+            "wait",
+            ["Hi again, Priya."],
+            ["do you remember me?", "/quit"],
+            monkeypatch,
+            capsys,
+            embedder=None,
+        )
         sent = [m.content for m in llm2.requests[0].messages if m.role == "user"]
-        assert sent == ["hi, my name is Priya", "do you remember me?"]  # the earlier turn came back from Redis
+        assert sent == [
+            "hi, my name is Priya",
+            "do you remember me?",
+        ]  # the earlier turn came back from Redis
         assert "Continuing session" in out2
     finally:
         await close_redis(cleaner)
@@ -181,7 +253,9 @@ async def test_storage_choices_fail_with_actionable_messages(dom, monkeypatch): 
 
 async def test_an_unreachable_database_is_a_clean_message_with_a_hint(dom, monkeypatch, capsys):  # noqa: F811
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@127.0.0.1:1/none")
-    args = argparse.Namespace(mode="wait", verbose=False, user=USER, session=SESSION, storage="postgres", embedder=None)
+    args = argparse.Namespace(
+        mode="wait", verbose=False, user=USER, session=SESSION, storage="postgres", embedder=None
+    )
     assert await dom.chat(args) == 1
     out = capsys.readouterr().out
     assert "Cannot start" in out and "docker compose up -d" in out and "Traceback" not in out
@@ -199,8 +273,9 @@ async def test_an_unreachable_embedder_is_a_clean_message(dom, monkeypatch, caps
     monkeypatch.setenv("DATABASE_URL", PG_DSN)
     with pytest.raises(EmbeddingError, match="Is it running"):
         await dom.open_storage("postgres", embedder="ollama")
-    args = argparse.Namespace(mode="wait", verbose=False, user=USER, session=SESSION, storage="postgres",
-                              embedder="ollama")
+    args = argparse.Namespace(
+        mode="wait", verbose=False, user=USER, session=SESSION, storage="postgres", embedder="ollama"
+    )
     assert await dom.chat(args) == 1
     out = capsys.readouterr().out
     assert "Cannot start" in out and "Ollama" in out and "Traceback" not in out
@@ -209,11 +284,27 @@ async def test_an_unreachable_embedder_is_a_clean_message(dom, monkeypatch, caps
 def test_embedder_choices_carry_the_right_defaults(dom):  # noqa: F811
     c = dom.embedding_config("ollama", environ={})
     assert (c.provider, c.model, c.query_prefix, c.document_prefix) == (
-        "ollama", "mxbai-embed-large:latest", "search_query: ", "search_document: ")
-    other = dom.embedding_config("ollama", "mxbai-embed-large", environ={"OLLAMA_BASE_URL": "http://gpu-box:11434"})
-    assert other.model == "mxbai-embed-large" and other.query_prefix == "" and other.api_base == "http://gpu-box:11434"
+        "ollama",
+        "mxbai-embed-large:latest",
+        "search_query: ",
+        "search_document: ",
+    )
+    other = dom.embedding_config(
+        "ollama", "mxbai-embed-large", environ={"OLLAMA_BASE_URL": "http://gpu-box:11434"}
+    )
+    assert (
+        other.model == "mxbai-embed-large"
+        and other.query_prefix == ""
+        and other.api_base == "http://gpu-box:11434"
+    )
     hf = dom.embedding_config("huggingface", environ={})
     assert (hf.provider, hf.model) == ("sentence-transformers", "BAAI/bge-small-en-v1.5")
-    cloud = dom.embedding_config("litellm", environ={"EMBEDDING_API_KEY_ENV": "COHERE_API_KEY"}, model="cohere/embed-english-v3.0")
-    assert (cloud.provider, cloud.model, cloud.api_key_env) == ("litellm", "cohere/embed-english-v3.0", "COHERE_API_KEY")
+    cloud = dom.embedding_config(
+        "litellm", environ={"EMBEDDING_API_KEY_ENV": "COHERE_API_KEY"}, model="cohere/embed-english-v3.0"
+    )
+    assert (cloud.provider, cloud.model, cloud.api_key_env) == (
+        "litellm",
+        "cohere/embed-english-v3.0",
+        "COHERE_API_KEY",
+    )
     assert dom.embedding_config("hash", environ={}).dimensions == 256

@@ -1,4 +1,5 @@
 """Tests for opt-in content capture on spans and per-model cost."""
+
 from __future__ import annotations
 
 import json

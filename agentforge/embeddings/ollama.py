@@ -1,4 +1,5 @@
-﻿"""Ollama: run an embedding model locally (e.g. `ollama pull nomic-embed-text`)."""
+"""Ollama: run an embedding model locally (e.g. `ollama pull nomic-embed-text`)."""
+
 from typing import Any
 
 from agentforge.embeddings.base import BaseEmbedder

@@ -1,4 +1,4 @@
-﻿from collections.abc import Callable
+from collections.abc import Callable
 from typing import Any
 
 from agentforge.tools.base import BaseTool, ToolContext

@@ -23,30 +23,26 @@ A ``SUB_AGENT_CALL`` event is emitted before each child run and a
 ``SUB_AGENT_RESULT`` event after.  The parent's ``is_final`` ``MESSAGE`` event
 carries the merged or routed output as usual.
 """
+
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Any, override
 
-from agentforge._ids import new_id
 from agentforge.agents.base import BaseAgent
 from agentforge.agents.context import InvocationContext
 from agentforge.agents.sub import _child_app, _child_session_id
 from agentforge.errors import ConfigurationError, SubAgentError
 from agentforge.events import Event, EventKind
-from agentforge.models.base import Message, ToolSpec
-from agentforge.models.base import BaseLlm
+from agentforge.models.base import BaseLlm, Message
 from agentforge.models.config import LlmConfig
 from agentforge.sessions.base import BaseSessionService
-from agentforge.sessions.in_memory import InMemorySessionService
-
 from agentforge.tracing import (
+    SpanKind,
     agentforge_WORKFLOW_AGENT,
     agentforge_WORKFLOW_STEP,
-    SpanKind,
     trace,
 )
 
@@ -84,12 +80,16 @@ async def _run_child(
         log.info("Workflow invoking sub-agent '%s' (step %s)", child_agent.name, step)
 
         # Emit into parent stream.
-        _emit(parent_ctx, EventKind.SUB_AGENT_CALL, {
-            "sub_agent": child_agent.name,
-            "step": step,
-            "input": message[:200],  # brief for audit; full text is in child session
-            "child_session_id": child_sid,
-        })
+        _emit(
+            parent_ctx,
+            EventKind.SUB_AGENT_CALL,
+            {
+                "sub_agent": child_agent.name,
+                "step": step,
+                "input": message[:200],  # brief for audit; full text is in child session
+                "child_session_id": child_sid,
+            },
+        )
 
         child_session = await actual_svc.create_session(
             app_name=child_app,
@@ -114,28 +114,47 @@ async def _run_child(
                 events.append(event)
         except Exception as exc:
             sub_span.record_exception(exc)
-            _emit(parent_ctx, EventKind.SUB_AGENT_RESULT, {
-                "sub_agent": child_agent.name, "step": step,
-                "child_session_id": child_sid, "event_count": len(events), "status": "error",
-            })
-            raise SubAgentError(
-                f"Sub-agent {child_agent.name!r} raised {type(exc).__name__}: {exc}"
-            ) from exc
+            _emit(
+                parent_ctx,
+                EventKind.SUB_AGENT_RESULT,
+                {
+                    "sub_agent": child_agent.name,
+                    "step": step,
+                    "child_session_id": child_sid,
+                    "event_count": len(events),
+                    "status": "error",
+                },
+            )
+            raise SubAgentError(f"Sub-agent {child_agent.name!r} raised {type(exc).__name__}: {exc}") from exc
 
         final = events[-1] if events else None
         if final is None or final.kind is EventKind.ERROR:
             err = (final.error or "no output") if final else "no events"
-            _emit(parent_ctx, EventKind.SUB_AGENT_RESULT, {
-                "sub_agent": child_agent.name, "step": step,
-                "child_session_id": child_sid, "event_count": len(events), "status": "error",
-                "error": err,
-            })
+            _emit(
+                parent_ctx,
+                EventKind.SUB_AGENT_RESULT,
+                {
+                    "sub_agent": child_agent.name,
+                    "step": step,
+                    "child_session_id": child_sid,
+                    "event_count": len(events),
+                    "status": "error",
+                    "error": err,
+                },
+            )
             raise SubAgentError(f"Sub-agent {child_agent.name!r} failed: {err}")
 
-        _emit(parent_ctx, EventKind.SUB_AGENT_RESULT, {
-            "sub_agent": child_agent.name, "step": step,
-            "child_session_id": child_sid, "event_count": len(events), "status": "ok",
-        })
+        _emit(
+            parent_ctx,
+            EventKind.SUB_AGENT_RESULT,
+            {
+                "sub_agent": child_agent.name,
+                "step": step,
+                "child_session_id": child_sid,
+                "event_count": len(events),
+                "status": "ok",
+            },
+        )
         log.info("Sub-agent '%s' completed step %s in %.2fms", child_agent.name, step, sub_span.duration_ms)
         return final.text or "", events
 
@@ -190,9 +209,15 @@ class SequentialAgent(BaseAgent):
         current_input = _last_user_message(ctx)
 
         for step, agent in enumerate(self._agents):
-            yield _make_emit_event(self.name, EventKind.SUB_AGENT_CALL, {
-                "sub_agent": agent.name, "step": step, "input": current_input[:200],
-            })
+            yield _make_emit_event(
+                self.name,
+                EventKind.SUB_AGENT_CALL,
+                {
+                    "sub_agent": agent.name,
+                    "step": step,
+                    "input": current_input[:200],
+                },
+            )
             try:
                 output, child_events = await _run_child(ctx, agent, current_input, step)
             except SubAgentError as exc:
@@ -201,9 +226,15 @@ class SequentialAgent(BaseAgent):
                     return
                 output = f"[Error from {agent.name}: {exc}]"
 
-            yield _make_emit_event(self.name, EventKind.SUB_AGENT_RESULT, {
-                "sub_agent": agent.name, "step": step, "status": "ok",
-            })
+            yield _make_emit_event(
+                self.name,
+                EventKind.SUB_AGENT_RESULT,
+                {
+                    "sub_agent": agent.name,
+                    "step": step,
+                    "status": "ok",
+                },
+            )
             current_input = output
 
         yield Event(
@@ -252,9 +283,15 @@ class ParallelAgent(BaseAgent):
 
         # Emit one CALL event per sub-agent before we start.
         for i, agent in enumerate(self._agents):
-            yield _make_emit_event(self.name, EventKind.SUB_AGENT_CALL, {
-                "sub_agent": agent.name, "step": i, "input": user_message[:200],
-            })
+            yield _make_emit_event(
+                self.name,
+                EventKind.SUB_AGENT_CALL,
+                {
+                    "sub_agent": agent.name,
+                    "step": i,
+                    "input": user_message[:200],
+                },
+            )
 
         # Run all sub-agents concurrently.
         tasks = [
@@ -277,18 +314,30 @@ class ParallelAgent(BaseAgent):
             return
 
         outputs: list[str] = []
-        for i, (agent, result) in enumerate(zip(self._agents, results)):
+        for i, (agent, result) in enumerate(zip(self._agents, results, strict=True)):
             if isinstance(result, SubAgentError):
                 outputs.append(f"[{agent.name} error: {result}]")
-                yield _make_emit_event(self.name, EventKind.SUB_AGENT_RESULT, {
-                    "sub_agent": agent.name, "step": i, "status": "error",
-                })
+                yield _make_emit_event(
+                    self.name,
+                    EventKind.SUB_AGENT_RESULT,
+                    {
+                        "sub_agent": agent.name,
+                        "step": i,
+                        "status": "error",
+                    },
+                )
             else:
                 output_text, _ = result
                 outputs.append(output_text)
-                yield _make_emit_event(self.name, EventKind.SUB_AGENT_RESULT, {
-                    "sub_agent": agent.name, "step": i, "status": "ok",
-                })
+                yield _make_emit_event(
+                    self.name,
+                    EventKind.SUB_AGENT_RESULT,
+                    {
+                        "sub_agent": agent.name,
+                        "step": i,
+                        "status": "ok",
+                    },
+                )
 
         merged = self._merge_fn(outputs)
         yield Event(
@@ -300,7 +349,7 @@ class ParallelAgent(BaseAgent):
 
 
 async def _gather_fail_fast(
-    tasks: list["asyncio.Task[tuple[str, list[Event]]]"],
+    tasks: list[asyncio.Task[tuple[str, list[Event]]]],
 ) -> list[tuple[str, list[Event]]] | SubAgentError:
     """Return results list or the first SubAgentError."""
     done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
@@ -316,7 +365,7 @@ async def _gather_fail_fast(
 
 
 async def _gather_best_effort(
-    tasks: list["asyncio.Task[tuple[str, list[Event]]]"],
+    tasks: list[asyncio.Task[tuple[str, list[Event]]]],
 ) -> list[tuple[str, list[Event]] | SubAgentError]:
     """Collect all results, converting exceptions to SubAgentError."""
     raw = await asyncio.gather(*tasks, return_exceptions=True)
@@ -372,18 +421,30 @@ class LoopAgent(BaseAgent):
         current_input = _last_user_message(ctx)
         output = ""
         for i in range(self._max_iter):
-            yield _make_emit_event(self.name, EventKind.SUB_AGENT_CALL, {
-                "sub_agent": self._agent.name, "iteration": i, "input": current_input[:200],
-            })
+            yield _make_emit_event(
+                self.name,
+                EventKind.SUB_AGENT_CALL,
+                {
+                    "sub_agent": self._agent.name,
+                    "iteration": i,
+                    "input": current_input[:200],
+                },
+            )
             try:
                 output, _ = await _run_child(ctx, self._agent, current_input, i)
             except SubAgentError as exc:
                 yield Event(author=self.name, kind=EventKind.ERROR, error=str(exc), is_final=True)
                 return
 
-            yield _make_emit_event(self.name, EventKind.SUB_AGENT_RESULT, {
-                "sub_agent": self._agent.name, "iteration": i, "status": "ok",
-            })
+            yield _make_emit_event(
+                self.name,
+                EventKind.SUB_AGENT_RESULT,
+                {
+                    "sub_agent": self._agent.name,
+                    "iteration": i,
+                    "status": "ok",
+                },
+            )
 
             if self._stop(output, i):
                 break
@@ -454,9 +515,7 @@ class RouterAgent(BaseAgent):
         user_message = _last_user_message(ctx)
 
         # Build routing prompt.
-        catalog = "\n".join(
-            f"- {n}: {a.description}" for n, a in self._agents.items()
-        )
+        catalog = "\n".join(f"- {n}: {a.description}" for n, a in self._agents.items())
         routing_prompt = (
             "You are a routing agent.  Given the user's message and the list of available agents, "
             "respond with ONLY the name of the best agent to handle this request.  "
@@ -472,8 +531,10 @@ class RouterAgent(BaseAgent):
             chosen = self._default
             if chosen is None:
                 yield Event(
-                    author=self.name, kind=EventKind.ERROR,
-                    error=f"RouterAgent LLM call failed: {exc}", is_final=True,
+                    author=self.name,
+                    kind=EventKind.ERROR,
+                    error=f"RouterAgent LLM call failed: {exc}",
+                    is_final=True,
                 )
                 return
         else:
@@ -482,7 +543,8 @@ class RouterAgent(BaseAgent):
             chosen = self._agents.get(chosen_name) or self._agents.get(cleaned_name, self._default)
             if chosen is None:
                 yield Event(
-                    author=self.name, kind=EventKind.ERROR,
+                    author=self.name,
+                    kind=EventKind.ERROR,
                     error=(
                         f"RouterAgent: model chose {chosen_name!r} which is not a known agent. "
                         f"Known: {', '.join(self._agents)}. Set default_agent to handle unknowns."
@@ -491,18 +553,30 @@ class RouterAgent(BaseAgent):
                 )
                 return
 
-        yield _make_emit_event(self.name, EventKind.SUB_AGENT_CALL, {
-            "sub_agent": chosen.name, "step": 0, "input": user_message[:200],
-        })
+        yield _make_emit_event(
+            self.name,
+            EventKind.SUB_AGENT_CALL,
+            {
+                "sub_agent": chosen.name,
+                "step": 0,
+                "input": user_message[:200],
+            },
+        )
         try:
             output, _ = await _run_child(ctx, chosen, user_message, 0)
         except SubAgentError as exc:
             yield Event(author=self.name, kind=EventKind.ERROR, error=str(exc), is_final=True)
             return
 
-        yield _make_emit_event(self.name, EventKind.SUB_AGENT_RESULT, {
-            "sub_agent": chosen.name, "step": 0, "status": "ok",
-        })
+        yield _make_emit_event(
+            self.name,
+            EventKind.SUB_AGENT_RESULT,
+            {
+                "sub_agent": chosen.name,
+                "step": 0,
+                "status": "ok",
+            },
+        )
         yield Event(
             author=self.name,
             kind=EventKind.MESSAGE,

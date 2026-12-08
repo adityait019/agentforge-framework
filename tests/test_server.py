@@ -1,28 +1,24 @@
-﻿"""Tests for Phase 6: FastAPI REST + WebSocket server.
+"""Tests for Phase 6: FastAPI REST + WebSocket server.
 
 All tests use MockLlm — no API key or network required.
 Uses FastAPI's TestClient (httpx sync) and starlette's TestClient for SSE.
 """
-from __future__ import annotations
 
-import asyncio
-import json
-from typing import Any
+from __future__ import annotations
 
 import pytest
 from fastapi.testclient import TestClient
 
-from agentforge import Agent, MockLlm, Runner, tool_call
+from agentforge import Agent, MockLlm, Runner
 from agentforge.server import ApiKeyAuth, DevAuth, ServerConfig, create_app
 from agentforge.sessions import InMemorySessionService
-
-
 
 # ---- helpers ------------------------------------------------------------------------------------
 
 GOOD_KEY = "valid-key-16-chars-long"
 ALICE_KEY = "alice-key-16chars!!"
-BOB_KEY   = "bob-approver-key!"
+BOB_KEY = "bob-approver-key!"
+
 
 def _simple_agent(replies: list[str] | None = None) -> Agent:
     return Agent(
@@ -275,6 +271,7 @@ def test_agent_card_public_when_configured() -> None:
     svc = InMemorySessionService()
     runner = Runner(ag, session_service=svc, validate_config=False)
     from agentforge.server.auth import ApiKeyAuth as AKA
+
     app = create_app(runner, auth=AKA({GOOD_KEY: "alice:user"}), config=config)
     client = TestClient(app, raise_server_exceptions=False)
     r = client.get("/agent-card")
@@ -313,7 +310,7 @@ def test_get_unknown_job_404() -> None:
 
 def test_alice_cannot_see_bob_session() -> None:
     alice_key = "alice-key-thats-long-enough"
-    bob_key   = "bob-s-key-thats-long-enough-"
+    bob_key = "bob-s-key-thats-long-enough-"
     client = _make_app(keys={alice_key: "alice:user", bob_key: "bob:user"})
 
     # Alice creates a session
@@ -333,7 +330,9 @@ def test_alice_cannot_see_bob_session() -> None:
 def test_cors_headers_present_when_configured() -> None:
     config = ServerConfig(cors_origins=["https://example.com"])
     client = _make_app(config=config)
-    r = client.options("/health", headers={"Origin": "https://example.com", "Access-Control-Request-Method": "GET"})
+    r = client.options(
+        "/health", headers={"Origin": "https://example.com", "Access-Control-Request-Method": "GET"}
+    )
     # CORS preflight or at least the header should appear
     assert "access-control-allow-origin" in {k.lower() for k in r.headers}
 

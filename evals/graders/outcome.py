@@ -5,9 +5,10 @@ files, external APIs, and application state) at the end of a trial, independent
 of what the agent claimed it did in its conversational response.
 Following Anthropic's 'Demystifying evals for AI agents' framework.
 """
+
 from __future__ import annotations
 
-import os
+import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -48,27 +49,35 @@ class OutcomeGrader(BaseGrader):
             try:
                 if oa.type == OutcomeAssertionType.FILE_EXISTS:
                     file_path = Path(oa.target)
-                    passed = file_path.exists()
+                    passed = await asyncio.to_thread(file_path.exists)
                     msg = f"File '{oa.target}' exists" if passed else f"File '{oa.target}' not found"
 
                 elif oa.type == OutcomeAssertionType.FILE_CONTAINS:
                     file_path = Path(oa.target)
-                    if not file_path.exists():
+                    if not await asyncio.to_thread(file_path.exists):
                         passed = False
                         msg = f"File '{oa.target}' does not exist"
                     else:
-                        content = file_path.read_text(encoding="utf-8")
-                        expected_patterns = oa.expected if isinstance(oa.expected, list) else [str(oa.expected)]
+                        content = await asyncio.to_thread(file_path.read_text, encoding="utf-8")
+                        expected_patterns = (
+                            oa.expected if isinstance(oa.expected, list) else [str(oa.expected)]
+                        )
                         missing = [p for p in expected_patterns if p not in content]
                         passed = len(missing) == 0
-                        msg = f"File '{oa.target}' contains expected content" if passed else f"File missing patterns: {missing}"
+                        msg = (
+                            f"File '{oa.target}' contains expected content"
+                            if passed
+                            else f"File missing patterns: {missing}"
+                        )
                         details["missing"] = missing
 
                 elif oa.type == OutcomeAssertionType.CUSTOM_CHECK:
                     from evals.adapters.agent_adapter import import_symbol
+
                     check_fn = import_symbol(oa.target)
                     if callable(check_fn):
                         import inspect
+
                         if inspect.iscoroutinefunction(check_fn):
                             res = await check_fn(case=case, trace=trace, query=oa.query, expected=oa.expected)
                         else:
@@ -86,15 +95,17 @@ class OutcomeGrader(BaseGrader):
                 elif oa.type == OutcomeAssertionType.DB_STATE:
                     # Target can be an importable query function or a registered store checker
                     from evals.adapters.agent_adapter import import_symbol
+
                     try:
                         query_fn = import_symbol(oa.target)
                         if callable(query_fn):
                             import inspect
+
                             if inspect.iscoroutinefunction(query_fn):
                                 actual = await query_fn(oa.query)
                             else:
                                 actual = query_fn(oa.query)
-                            
+
                             details["actual"] = actual
                             if isinstance(oa.expected, dict) and isinstance(actual, dict):
                                 mismatch = {
@@ -103,10 +114,18 @@ class OutcomeGrader(BaseGrader):
                                     if actual.get(k) != v
                                 }
                                 passed = len(mismatch) == 0
-                                msg = f"DB state matches expected fields" if passed else f"DB field mismatches: {mismatch}"
+                                msg = (
+                                    "DB state matches expected fields"
+                                    if passed
+                                    else f"DB field mismatches: {mismatch}"
+                                )
                             else:
                                 passed = actual == oa.expected
-                                msg = f"DB state matches expected" if passed else f"DB expected {oa.expected}, got {actual}"
+                                msg = (
+                                    "DB state matches expected"
+                                    if passed
+                                    else f"DB expected {oa.expected}, got {actual}"
+                                )
                         else:
                             passed = False
                             msg = f"DB query target '{oa.target}' is not callable"
@@ -148,7 +167,8 @@ class OutcomeGrader(BaseGrader):
             grader_name=self.name,
             passed=all_passed,
             score=final_score,
-            rationale="All environmental outcome criteria satisfied" if all_passed else f"{sum(1 for a in assertion_results if not a.passed)} outcome assertions failed",
+            rationale="All environmental outcome criteria satisfied"
+            if all_passed
+            else f"{sum(1 for a in assertion_results if not a.passed)} outcome assertions failed",
             assertions=assertion_results,
         )
-

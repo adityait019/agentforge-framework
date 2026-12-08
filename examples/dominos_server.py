@@ -1,4 +1,4 @@
-﻿"""Domino's assistant REST + WebSocket server (Phase 6 example).
+"""Domino's assistant REST + WebSocket server (Phase 6 example).
 
 Usage::
 
@@ -17,6 +17,7 @@ import asyncio
 import os
 import sys
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -42,36 +43,38 @@ def _print_curl(host: str, port: int, key: str) -> None:
     print("\n" + "=" * 65)
     print("  agentforge server is running — try these curl commands:")
     print("=" * 65)
-    print(f"\n  Health (no auth):")
+    print("\n  Health (no auth):")
     print(f"    curl {base}/health")
-    print(f"\n  Create a session:")
-    print(f"    curl -s -X POST {base}/v1/sessions {auth} -H 'Content-Type: application/json' -d '{{}}' | python -m json.tool")
-    print(f"\n  Send a message (JSON):")
+    print("\n  Create a session:")
+    print(
+        f"    curl -s -X POST {base}/v1/sessions {auth} -H 'Content-Type: application/json' -d '{{}}' | python -m json.tool"
+    )
+    print("\n  Send a message (JSON):")
     print(f"    curl -s -X POST {base}/v1/sessions/<session_id>/messages {auth}")
-    print(f"         -H 'Content-Type: application/json'")
-    print(f"         -d '{{\"message\": \"where is order A-100?\"}}'| python -m json.tool")
-    print(f"\n  Send a message (SSE stream):")
+    print("         -H 'Content-Type: application/json'")
+    print('         -d \'{"message": "where is order A-100?"}\'| python -m json.tool')
+    print("\n  Send a message (SSE stream):")
     print(f"    curl -N -X POST {base}/v1/sessions/<session_id>/messages {auth}")
-    print(f"         -H 'Content-Type: application/json'")
-    print(f"         -H 'Accept: text/event-stream'")
-    print(f"         -d '{{\"message\": \"show me the pizza menu\"}}'")
-    print(f"\n  List sessions:")
+    print("         -H 'Content-Type: application/json'")
+    print("         -H 'Accept: text/event-stream'")
+    print('         -d \'{"message": "show me the pizza menu"}\'')
+    print("\n  List sessions:")
     print(f"    curl -s {base}/v1/sessions {auth} | python -m json.tool")
-    print(f"\n  List pending requests:")
+    print("\n  List pending requests:")
     print(f"    curl -s {base}/v1/sessions/<session_id>/pending {auth} | python -m json.tool")
-    print(f"\n  Answer a pending approval:")
+    print("\n  Answer a pending approval:")
     print(f"    curl -s -X POST {base}/v1/sessions/<session_id>/requests/<request_id>")
     print(f"         {auth} -H 'Content-Type: application/json'")
-    print(f"         -d '{{\"approved\": true}}'| python -m json.tool")
-    print(f"\n  Approver inbox:")
+    print("         -d '{\"approved\": true}'| python -m json.tool")
+    print("\n  Approver inbox:")
     print(f"    curl -s {base}/v1/approvals {auth} | python -m json.tool")
-    print(f"\n  Agent card:")
+    print("\n  Agent card:")
     print(f"    curl -s {base}/agent-card {auth} | python -m json.tool")
-    print(f"\n  List tasks:")
+    print("\n  List tasks:")
     print(f"    curl -s {base}/v1/tasks {auth} | python -m json.tool")
-    print(f"\n  List jobs:")
+    print("\n  List jobs:")
     print(f"    curl -s {base}/v1/jobs {auth} | python -m json.tool")
-    print(f"\n  OpenAPI docs:")
+    print("\n  OpenAPI docs:")
     print(f"    Open {base}/docs in your browser")
     print("=" * 65 + "\n")
 
@@ -107,8 +110,8 @@ async def main() -> None:
     config = ServerConfig(
         rate_limit_per_minute=120,
         max_message_chars=2000,
-        owner_may_approve=True,         # demo convenience
-        public_agent_card=True,         # card visible without auth
+        owner_may_approve=True,  # demo convenience
+        public_agent_card=True,  # card visible without auth
         expose_error_details=False,
     )
 
@@ -126,6 +129,7 @@ async def main() -> None:
 if __name__ == "__main__":
     try:
         from dotenv import load_dotenv  # type: ignore[import]
+
         load_dotenv()
     except ImportError:
         pass

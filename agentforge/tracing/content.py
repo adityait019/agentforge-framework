@@ -10,6 +10,7 @@ asked for::
 Secrets stored under sensitive-looking *keys* (``api_key``, ``password`` ...) are still redacted
 by ``Span.set_attribute``. Free text is not scanned, so leave capture off in production.
 """
+
 from __future__ import annotations
 
 import os
@@ -86,9 +87,7 @@ def _message_dict(message: Any) -> dict[str, Any]:
 
 
 def _size(d: dict[str, Any]) -> int:
-    return len(d.get("content") or "") + sum(
-        len(str(c["arguments"])) for c in d.get("tool_calls", [])
-    )
+    return len(d.get("content") or "") + sum(len(str(c["arguments"])) for c in d.get("tool_calls", []))
 
 
 def capture_messages(messages: Sequence[Any]) -> list[dict[str, Any]]:

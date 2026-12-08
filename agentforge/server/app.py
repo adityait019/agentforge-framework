@@ -8,6 +8,7 @@ Usage::
     serve(app)                          # or: uvicorn mymodule:app
     # serve_async(app)  when you opened Postgres/Redis connections before serving
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -23,8 +24,7 @@ from fastapi.responses import JSONResponse
 from agentforge._ids import new_id
 from agentforge.logging import log_context
 from agentforge.runner import Runner
-from agentforge.tracing import Span, SpanKind, tracer
-from agentforge.server.auth import Authenticator, DevAuth
+from agentforge.server.auth import Authenticator
 from agentforge.server.config import ServerConfig
 from agentforge.server.deps import make_get_principal, make_optional_principal
 from agentforge.server.routes.approvals import make_approvals_router
@@ -36,6 +36,7 @@ from agentforge.server.routes.resume import make_resume_router
 from agentforge.server.routes.sessions import make_sessions_router
 from agentforge.server.routes.tasks import make_tasks_router
 from agentforge.server.ws import ws_handler
+from agentforge.tracing import Span, SpanKind, tracer
 
 log = logging.getLogger("agentforge.server")
 
@@ -88,7 +89,7 @@ def create_app(
                 _wait_for_semaphore(run_sem, cfg.max_concurrent_runs),
                 timeout=cfg.shutdown_grace_sec,
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             log.warning("Shutdown grace period expired; some runs may have been cancelled.")
         for closer in closers:
             try:
@@ -128,7 +129,13 @@ def create_app(
             error_id = new_id("err_")
             return JSONResponse(
                 status_code=413,
-                content={"error": {"type": "payload_too_large", "message": "Request body too large.", "request_id": error_id}},
+                content={
+                    "error": {
+                        "type": "payload_too_large",
+                        "message": "Request body too large.",
+                        "request_id": error_id,
+                    }
+                },
             )
 
         # Honour caller's X-Request-ID if valid (alphanumeric, dashes, ≤ 64 chars)
@@ -179,28 +186,49 @@ def create_app(
 
     app.include_router(health_router)
 
-    app.include_router(make_sessions_router(
-        runner, get_principal, cfg.max_message_chars, cfg.keepalive_interval_sec,
-        run_sem, cfg.expose_error_details,
-    ))
+    app.include_router(
+        make_sessions_router(
+            runner,
+            get_principal,
+            cfg.max_message_chars,
+            cfg.keepalive_interval_sec,
+            run_sem,
+            cfg.expose_error_details,
+        )
+    )
 
-    app.include_router(make_requests_router(
-        runner, get_principal, run_sem, cfg.expose_error_details, cfg.owner_may_approve,
-    ))
+    app.include_router(
+        make_requests_router(
+            runner,
+            get_principal,
+            run_sem,
+            cfg.expose_error_details,
+            cfg.owner_may_approve,
+        )
+    )
 
     app.include_router(make_approvals_router(runner, get_principal))
 
-    app.include_router(make_resume_router(
-        runner, get_principal, run_sem, cfg.expose_error_details,
-    ))
+    app.include_router(
+        make_resume_router(
+            runner,
+            get_principal,
+            run_sem,
+            cfg.expose_error_details,
+        )
+    )
 
     app.include_router(make_tasks_router(runner, get_principal, cfg.expose_error_details))
 
     app.include_router(make_jobs_router(runner, get_principal))
 
-    app.include_router(make_card_router(
-        runner.agent, get_optional_principal, cfg.public_agent_card,
-    ))
+    app.include_router(
+        make_card_router(
+            runner.agent,
+            get_optional_principal,
+            cfg.public_agent_card,
+        )
+    )
 
     # --- WebSocket -------------------------------------------------------------------
 
@@ -233,8 +261,7 @@ def serve(
         import uvicorn
     except ImportError as exc:
         raise ImportError(
-            "uvicorn is required to use serve(). "
-            "Install it with: pip install 'agentforge[server]'"
+            "uvicorn is required to use serve(). Install it with: pip install 'agentforge[server]'"
         ) from exc
 
     _check_auth_address(app, host)
@@ -262,9 +289,7 @@ async def serve_async(
     try:
         import uvicorn
     except ImportError as exc:
-        raise ImportError(
-            "uvicorn is required. Install it with: pip install 'agentforge[server]'"
-        ) from exc
+        raise ImportError("uvicorn is required. Install it with: pip install 'agentforge[server]'") from exc
 
     _check_auth_address(app, host)
     config = uvicorn.Config(app, host=host, port=port, log_level=log_level, **uvicorn_kwargs)
@@ -279,6 +304,7 @@ def _check_auth_address(app: FastAPI, host: str) -> None:
     # In practice users build the app themselves so they know what they passed.
     if host not in {"127.0.0.1", "localhost", "::1"}:
         import warnings
+
         warnings.warn(
             f"Server is binding to {host!r}. "
             "Ensure you are using ApiKeyAuth (not DevAuth) for any public address.",

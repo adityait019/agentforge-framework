@@ -1,12 +1,12 @@
-﻿"""Stage 3: Solution Architecture Design Agent (SDLC-03).
+"""Stage 3: Solution Architecture Design Agent (SDLC-03).
 
 Consumes approved User Stories and RAG architecture contracts to author the
 System Design Document (SDD) with renderable Mermaid diagrams and REST specs.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 from agentforge import (
     Agent,

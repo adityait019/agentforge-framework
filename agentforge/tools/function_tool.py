@@ -1,4 +1,5 @@
-﻿"""FunctionTool: build a tool (schema + validation) from a plain Python function."""
+"""FunctionTool: build a tool (schema + validation) from a plain Python function."""
+
 import asyncio
 import dataclasses
 import inspect

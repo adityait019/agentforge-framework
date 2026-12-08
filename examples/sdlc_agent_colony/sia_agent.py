@@ -7,6 +7,7 @@ Run from ``agentforge-framework`` with Azure OpenAI settings in the environment 
 CLI commands: /help, /jobs, /skills, /state, /sessions, /memory, /forget, /audit,
 /pending, /card, /verbose, and /quit. Connected to the shared SEL SDLC RAG FastAPI backend.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -45,24 +46,47 @@ from agentforge import (
     LlmSettings,
     PrimarySpecialization,
     Runner,
-    agentforgeError,
     Specialization,
     TaskManager,
+    agentforgeError,
     check_config,
     pause_for_human,
 )
 from agentforge.sessions import InMemorySessionService
 from agentforge.spec import Config, Ownership, SemanticVersioning
 from agentforge.spec.schema import ReleaseStatus
+
 try:
-    from .tools.tool_collection import knowledge_search, knowledge_get_section, jira_get_ticket, repo_list_files, repo_read_file, save_into_markdown
+    from .tools.tool_collection import (
+        jira_get_ticket,
+        knowledge_get_section,
+        knowledge_search,
+        repo_list_files,
+        repo_read_file,
+        save_into_markdown,
+    )
 except (ImportError, ValueError):
     try:
-        from examples.sdlc_agent_colony.tools.tool_collection import knowledge_search, knowledge_get_section, jira_get_ticket, repo_list_files, repo_read_file, save_into_markdown
+        from examples.sdlc_agent_colony.tools.tool_collection import (
+            jira_get_ticket,
+            knowledge_get_section,
+            knowledge_search,
+            repo_list_files,
+            repo_read_file,
+            save_into_markdown,
+        )
     except (ImportError, ValueError):
-        from tools.tool_collection import knowledge_search, knowledge_get_section, jira_get_ticket, repo_list_files, repo_read_file, save_into_markdown
+        from tools.tool_collection import (
+            jira_get_ticket,
+            knowledge_get_section,
+            knowledge_search,
+            repo_list_files,
+            repo_read_file,
+            save_into_markdown,
+        )
 
 import logging
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 load_dotenv(override=True)
@@ -72,10 +96,8 @@ SKILLS_DIR = Path(__file__).resolve().parent / "source_intake_skills"
 RAG_API_BASE_URL = os.getenv("RAG_API_BASE_URL", "http://localhost:8000")
 RAG_APPLICATION_NAME = os.getenv("SIA_RAG_APPLICATION", "digital_withdrawal")
 
-settings=LlmSettings()
-model_config=settings.to_llm_config()
-
-
+settings = LlmSettings()
+model_config = settings.to_llm_config()
 
 
 SPEC = AgentSpec(
@@ -87,7 +109,9 @@ SPEC = AgentSpec(
         agent_type="SDLC-01",
     ),
     specialization=Specialization(primary=PrimarySpecialization.REQUIREMENT_INTERPRETATION),
-    capabilities=Capabilities(languages=["English"], frameworks=["agentforge", "sdlc-rag"], platforms=["CLI"]),
+    capabilities=Capabilities(
+        languages=["English"], frameworks=["agentforge", "sdlc-rag"], platforms=["CLI"]
+    ),
     ownership=Ownership(org="Enterprise Architecture", creator="SDLC Framework Team"),
     versioning=SemanticVersioning(version="1.0.0", status=ReleaseStatus.ALPHA),
     config=Config(
@@ -282,7 +306,14 @@ def build_bot(mode: str = "wait", llm: Any = None, *, storage: Storage | None = 
         name="SIA",
         description="Source Intake Assistant for SDLC-01 intake automation.",
         instruction=INSTRUCTION,
-        tools=[knowledge_search, knowledge_get_section, jira_get_ticket, repo_list_files, repo_read_file, save_into_markdown],
+        tools=[
+            knowledge_search,
+            knowledge_get_section,
+            jira_get_ticket,
+            repo_list_files,
+            repo_read_file,
+            save_into_markdown,
+        ],
         approval_handler=approval_handler,
         input_handler=input_handler,
         skills=SKILLS_DIR,
@@ -294,21 +325,24 @@ def build_bot(mode: str = "wait", llm: Any = None, *, storage: Storage | None = 
         max_steps=8,
         tool_timeout_sec=30,
     )
-    runner = Runner(agent, app_name=APP_NAME, session_service=storage.sessions, audit_log=storage.audit, validate_config=True)
+    runner = Runner(
+        agent,
+        app_name=APP_NAME,
+        session_service=storage.sessions,
+        audit_log=storage.audit,
+        validate_config=True,
+    )
     return Bot(agent, runner, storage.sessions, mode, approvals, questions, storage)
 
 
-#RAG context in query
+# RAG context in query
 async def prepare_rag_input(
     direct_input: str,
     *,
     run_id: str,
     stage_execution_id: str,
 ) -> str:
-    url = (
-        f"{RAG_API_BASE_URL.rstrip('/')}"
-        f"/applications/{RAG_APPLICATION_NAME}/envelope"
-    )
+    url = f"{RAG_API_BASE_URL.rstrip('/')}/applications/{RAG_APPLICATION_NAME}/envelope"
 
     payload = {
         "agent_id": "SDLC-01",
@@ -328,32 +362,24 @@ async def prepare_rag_input(
 
     if response.status_code == 422:
         raise RuntimeError(
-            "Required RAG evidence was not found. "
-            "CRD generation is blocked pending evidence review."
+            "Required RAG evidence was not found. CRD generation is blocked pending evidence review."
         )
 
     if response.status_code >= 400:
         raise RuntimeError(
-            f"RAG envelope request failed with HTTP "
-            f"{response.status_code}. CRD generation is blocked."
+            f"RAG envelope request failed with HTTP {response.status_code}. CRD generation is blocked."
         )
 
     envelope = response.json()
 
     if envelope.get("rag_status") != "ready":
-        raise RuntimeError(
-            "RAG evidence is not ready. "
-            "CRD generation is blocked pending review."
-        )
+        raise RuntimeError("RAG evidence is not ready. CRD generation is blocked pending review.")
 
     evidence = envelope.get("rag_evidence", [])
     evidence_block = envelope.get("rag_evidence_block", "")
 
     if not evidence or not evidence_block:
-        raise RuntimeError(
-            "RAG returned no usable evidence. "
-            "CRD generation is blocked pending review."
-        )
+        raise RuntimeError("RAG returned no usable evidence. CRD generation is blocked pending review.")
 
     application_context = envelope.get("application_context", {})
 
@@ -451,8 +477,6 @@ def print_event_verbose(event: Any) -> None:
         print(f"TOKEN USAGE: {event.usage}")
 
 
-
-
 async def ask(prompt: str) -> str:
     return await asyncio.to_thread(input, prompt)
 
@@ -537,7 +561,6 @@ async def settle(bot: Bot, user: str, session: str, *, verbose: bool) -> None:
                 answers[item.id] = await prompt_input(InputRequest.model_validate(item.data))
         stream = bot.runner.resume_stream(answers, session_id=session)
         await consume(stream, bot, verbose=verbose)
-
 
 
 async def chat_turn(
@@ -658,15 +681,11 @@ async def run_command(command: str, bot: Bot, user: str, session: str, verbose: 
                 if not records:
                     print("  nothing recorded yet")
         case "/state":
-            state = await bot.sessions.get_session(
-                app_name=APP_NAME, user_id=user, session_id=session
-            )
+            state = await bot.sessions.get_session(app_name=APP_NAME, user_id=user, session_id=session)
             print(f"  {json.dumps(state.state) if state and state.state else '(nothing remembered yet)'}")
         case "/pending":
             waiting = await bot.runner.pending(user_id=user, session_id=session)
-            pending_text = "\n".join(
-                f"  {item.id[:10]}...  {item.summary}" for item in waiting
-            )
+            pending_text = "\n".join(f"  {item.id[:10]}...  {item.summary}" for item in waiting)
             print(pending_text or "  nothing waiting")
         case "/card":
             path = Path.cwd() / "agent_card.json"
@@ -726,7 +745,6 @@ async def chat_loop(bot: Bot, *, user: str, session: str, verbose: bool = False)
         except EOFError:  # Ctrl-D / Ctrl-Z at an approval prompt: leave cleanly
             print("\n  input closed. A paused request stays pending in the session.")
             return
-
 
 
 async def chat(args: argparse.Namespace) -> int:

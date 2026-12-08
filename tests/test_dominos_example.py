@@ -1,4 +1,5 @@
-﻿"""Drives examples/dominos_assistant.py exactly as the CLI does: scripted model, scripted keyboard."""
+"""Drives examples/dominos_assistant.py exactly as the CLI does: scripted model, scripted keyboard."""
+
 import importlib.util
 import json
 from pathlib import Path
@@ -11,8 +12,10 @@ EXAMPLE = Path(__file__).resolve().parent.parent / "examples" / "dominos_assista
 USER, SESSION = "customer-1", "s1"
 
 ENV = {
-    "DEPLOYMENT_NAME": "gpt-4o-prod", "AZURE_API_KEY": "azure-key-123",
-    "AZURE_API_BASE": "https://example.openai.azure.com/", "AZURE_API_VERSION": "2024-08-01-preview",
+    "DEPLOYMENT_NAME": "gpt-4o-prod",
+    "AZURE_API_KEY": "azure-key-123",
+    "AZURE_API_BASE": "https://example.openai.azure.com/",
+    "AZURE_API_VERSION": "2024-08-01-preview",
 }
 
 
@@ -88,9 +91,13 @@ async def test_missing_environment_is_a_clean_message_not_a_keyerror(dom, monkey
 
 async def test_plain_tool_and_session_state(dom, monkeypatch, capsys):
     bot, llm, out = await session(
-        dom, "wait",
+        dom,
+        "wait",
         [tool_call("get_order_status", order_id="a-100"), "It has shipped."],
-        ["where is a-100?", "/state", "/quit"], monkeypatch, capsys)
+        ["where is a-100?", "/state", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert "Eva: It has shipped." in out and "[tool]     get_order_status" in out
     assert '{"last_order": "A-100"}' in out  # /state shows what the tool remembered
     assert "APPROVAL" not in out
@@ -101,8 +108,13 @@ async def test_plain_tool_and_session_state(dom, monkeypatch, capsys):
 
 async def test_menu_task_retries_and_the_user_can_see_it(dom, monkeypatch, capsys):
     bot, llm, out = await session(
-        dom, "wait", [tool_call("get_menu", category="pizza"), "Margherita is Rs 249."],
-        ["pizza menu?", "/quit"], monkeypatch, capsys)
+        dom,
+        "wait",
+        [tool_call("get_menu", category="pizza"), "Margherita is Rs 249."],
+        ["pizza menu?", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert "(after 2 attempts)" in out and "Margherita" in out
     assert dom._menu_service["calls"] == 2
 
@@ -112,16 +124,26 @@ async def test_menu_task_retries_and_the_user_can_see_it(dom, monkeypatch, capsy
 
 async def test_small_refund_needs_no_human(dom, monkeypatch, capsys):
     bot, _, out = await session(
-        dom, "wait", [tool_call("refund_order", order_id="A-100", amount=100.0), "Refunded Rs 100."],
-        ["refund 100", "/quit"], monkeypatch, capsys)
+        dom,
+        "wait",
+        [tool_call("refund_order", order_id="A-100", amount=100.0), "Refunded Rs 100."],
+        ["refund 100", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert dom.REFUNDS == [{"order_id": "A-100", "amount": 100.0}]
     assert "APPROVAL NEEDED" not in out
 
 
 async def test_large_refund_approved_inline(dom, monkeypatch, capsys):
     bot, _, out = await session(
-        dom, "wait", [tool_call("refund_order", order_id="A-101", amount=600.0), "Refunded Rs 600."],
-        ["refund 600", "y", "/quit"], monkeypatch, capsys)
+        dom,
+        "wait",
+        [tool_call("refund_order", order_id="A-101", amount=600.0), "Refunded Rs 600."],
+        ["refund 600", "y", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert dom.REFUNDS == [{"order_id": "A-101", "amount": 600.0}]
     assert "APPROVAL NEEDED" in out and "refunds above Rs 500 need manager approval" in out
     assert "[decision] approved" in out
@@ -129,8 +151,13 @@ async def test_large_refund_approved_inline(dom, monkeypatch, capsys):
 
 async def test_large_refund_denied_with_reason_reaches_the_model(dom, monkeypatch, capsys):
     bot, llm, out = await session(
-        dom, "wait", [tool_call("refund_order", order_id="A-101", amount=600.0), "Sorry, not possible."],
-        ["refund 600", "n", "outside the refund window", "/quit"], monkeypatch, capsys)
+        dom,
+        "wait",
+        [tool_call("refund_order", order_id="A-101", amount=600.0), "Sorry, not possible."],
+        ["refund 600", "n", "outside the refund window", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert dom.REFUNDS == []
     told = [m.content for m in llm.requests[1].messages if m.role == "tool"][0]
     assert "outside the refund window" in told and "NOT executed" in told
@@ -138,16 +165,26 @@ async def test_large_refund_denied_with_reason_reaches_the_model(dom, monkeypatc
 
 
 async def test_enter_alone_means_no(dom, monkeypatch, capsys):
-    await session(dom, "wait",
-                  [tool_call("refund_order", order_id="A-101", amount=600.0), "ok"],
-                  ["refund 600", "", "", "/quit"], monkeypatch, capsys)
+    await session(
+        dom,
+        "wait",
+        [tool_call("refund_order", order_id="A-101", amount=600.0), "ok"],
+        ["refund 600", "", "", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert dom.REFUNDS == []  # the safe default
 
 
 async def test_human_edits_the_refund_in_wait_mode(dom, monkeypatch, capsys):
     bot, llm, out = await session(
-        dom, "wait", [tool_call("refund_order", order_id="A-101", amount=900.0), "Refunded Rs 300."],
-        ["refund 900", "e", "not json", "e", '{"amount": 300}', "/quit"], monkeypatch, capsys)
+        dom,
+        "wait",
+        [tool_call("refund_order", order_id="A-101", amount=900.0), "Refunded Rs 300."],
+        ["refund 900", "e", "not json", "e", '{"amount": 300}', "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert dom.REFUNDS == [{"order_id": "A-101", "amount": 300}]
     assert "not a JSON object; try again" in out and "(arguments edited)" in out
     told = [m.content for m in llm.requests[1].messages if m.role == "tool"][0]
@@ -155,9 +192,14 @@ async def test_human_edits_the_refund_in_wait_mode(dom, monkeypatch, capsys):
 
 
 async def test_editing_is_validated_nothing_runs_on_bad_edit(dom, monkeypatch, capsys):
-    await session(dom, "wait",
-                  [tool_call("refund_order", order_id="A-101", amount=900.0), "failed"],
-                  ["refund", "e", '{"amount": "lots"}', "/quit"], monkeypatch, capsys)
+    await session(
+        dom,
+        "wait",
+        [tool_call("refund_order", order_id="A-101", amount=900.0), "failed"],
+        ["refund", "e", '{"amount": "lots"}', "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert dom.REFUNDS == []
 
 
@@ -166,23 +208,38 @@ async def test_editing_is_validated_nothing_runs_on_bad_edit(dom, monkeypatch, c
 
 async def test_cancel_order_always_asks(dom, monkeypatch, capsys):
     bot, _, out = await session(
-        dom, "wait", [tool_call("cancel_order", order_id="A-102", reason="changed mind"), "Cancelled."],
-        ["cancel A-102", "y", "/quit"], monkeypatch, capsys)
+        dom,
+        "wait",
+        [tool_call("cancel_order", order_id="A-102", reason="changed mind"), "Cancelled."],
+        ["cancel A-102", "y", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert dom.ORDERS["A-102"]["status"] == "cancelled"
     assert "the tool is marked as requiring human approval" in out
 
 
 async def test_cancel_declined_leaves_the_order_alone(dom, monkeypatch, capsys):
-    await session(dom, "wait",
-                  [tool_call("cancel_order", order_id="A-102", reason="x"), "Not cancelled."],
-                  ["cancel A-102", "n", "", "/quit"], monkeypatch, capsys)
+    await session(
+        dom,
+        "wait",
+        [tool_call("cancel_order", order_id="A-102", reason="x"), "Not cancelled."],
+        ["cancel A-102", "n", "", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert dom.ORDERS["A-102"]["status"] == "preparing"
 
 
 async def test_business_rule_errors_go_back_to_the_model(dom, monkeypatch, capsys):
     bot, llm, out = await session(
-        dom, "wait", [tool_call("cancel_order", order_id="A-100", reason="x"), "It already shipped."],
-        ["cancel A-100", "y", "/quit"], monkeypatch, capsys)
+        dom,
+        "wait",
+        [tool_call("cancel_order", order_id="A-100", reason="x"), "It already shipped."],
+        ["cancel A-100", "y", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert dom.ORDERS["A-100"]["status"] == "shipped"
     assert "only orders being prepared can be cancelled" in out  # approved, then the tool refused
 
@@ -192,10 +249,17 @@ async def test_business_rule_errors_go_back_to_the_model(dom, monkeypatch, capsy
 
 async def test_eva_asks_which_order_then_needs_approval(dom, monkeypatch, capsys):
     bot, llm, out = await session(
-        dom, "wait",
-        [tool_call("ask_human", question="Which order?", options=["A-100", "A-102"]),
-         tool_call("cancel_order", order_id="A-102", reason="customer request"), "Cancelled A-102."],
-        ["cancel my order", "A-102", "y", "/quit"], monkeypatch, capsys)
+        dom,
+        "wait",
+        [
+            tool_call("ask_human", question="Which order?", options=["A-100", "A-102"]),
+            tool_call("cancel_order", order_id="A-102", reason="customer request"),
+            "Cancelled A-102.",
+        ],
+        ["cancel my order", "A-102", "y", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert "Eva asks: Which order?" in out and "options : A-100 / A-102" in out
     assert dom.ORDERS["A-102"]["status"] == "cancelled"
     assert [m.content for m in llm.requests[1].messages if m.role == "tool"][0] == "A-102"
@@ -203,8 +267,13 @@ async def test_eva_asks_which_order_then_needs_approval(dom, monkeypatch, capsys
 
 async def test_declining_to_answer_does_not_block_eva(dom, monkeypatch, capsys):
     bot, llm, out = await session(
-        dom, "wait", [tool_call("ask_human", question="Which order?"), "I need the order id to help."],
-        ["cancel my order", "", "/quit"], monkeypatch, capsys)
+        dom,
+        "wait",
+        [tool_call("ask_human", question="Which order?"), "I need the order id to help."],
+        ["cancel my order", "", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert "I need the order id to help." in out
     assert "did not answer" in [m.content for m in llm.requests[1].messages if m.role == "tool"][0]
 
@@ -214,8 +283,13 @@ async def test_declining_to_answer_does_not_block_eva(dom, monkeypatch, capsys):
 
 async def test_pause_mode_stops_asks_then_resumes_with_an_edit(dom, monkeypatch, capsys):
     bot, llm, out = await session(
-        dom, "pause", [tool_call("refund_order", order_id="A-101", amount=600.0), "Refunded Rs 300."],
-        ["refund 600", "e", '{"amount": 300}', "/quit"], monkeypatch, capsys)
+        dom,
+        "pause",
+        [tool_call("refund_order", order_id="A-101", amount=600.0), "Refunded Rs 300."],
+        ["refund 600", "e", '{"amount": 300}', "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert "[paused]   waiting for a human on 1 request(s)" in out  # the run really stopped
     assert out.index("[paused]") < out.index("APPROVAL NEEDED")  # asked AFTER the pause
     assert dom.REFUNDS == [{"order_id": "A-101", "amount": 300}]
@@ -225,10 +299,17 @@ async def test_pause_mode_stops_asks_then_resumes_with_an_edit(dom, monkeypatch,
 
 async def test_pause_mode_question_then_approval_in_one_conversation(dom, monkeypatch, capsys):
     bot, _, out = await session(
-        dom, "pause",
-        [tool_call("ask_human", question="Which order?"),
-         tool_call("cancel_order", order_id="A-102", reason="r"), "Done."],
-        ["cancel it", "A-102", "y", "/quit"], monkeypatch, capsys)
+        dom,
+        "pause",
+        [
+            tool_call("ask_human", question="Which order?"),
+            tool_call("cancel_order", order_id="A-102", reason="r"),
+            "Done.",
+        ],
+        ["cancel it", "A-102", "y", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert out.count("[paused]") == 2  # paused for the question, then again for the approval
     assert dom.ORDERS["A-102"]["status"] == "cancelled" and "Eva: Done." in out
 
@@ -256,9 +337,13 @@ async def test_pending_slash_command_and_leftover_pause_is_settled_next_turn(dom
 
 async def test_sales_report_runs_in_the_background(dom, monkeypatch, capsys):
     bot, _, out = await session(
-        dom, "wait",
+        dom,
+        "wait",
         [tool_call("generate_sales_report", day="2026-10-15"), "The report is running."],
-        ["sales report please", "/jobs", "/quit"], monkeypatch, capsys)
+        ["sales report please", "/jobs", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert "Eva: The report is running." in out  # answered immediately; the job continues
     (job,) = bot.agent.task_manager.list(user_id=USER)
     done = await bot.agent.task_manager.wait(job.id, 2)
@@ -273,8 +358,13 @@ async def test_sales_report_runs_in_the_background(dom, monkeypatch, capsys):
 
 async def test_other_users_cannot_see_the_job(dom, monkeypatch, capsys):
     bot, _, _ = await session(
-        dom, "wait", [tool_call("generate_sales_report", day="2026-10-15"), "Started."],
-        ["report", "/quit"], monkeypatch, capsys)
+        dom,
+        "wait",
+        [tool_call("generate_sales_report", day="2026-10-15"), "Started."],
+        ["report", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     assert bot.agent.task_manager.list(user_id="someone-else") == []
     await bot.agent.task_manager.shutdown()
 
@@ -294,12 +384,15 @@ async def test_card_command_writes_a_valid_card_from_the_code(dom, monkeypatch, 
     assert (tmp_path / "schemas" / "cancel_order_input.json").is_file()
     assert "cancel_order" in out and "needs approval" in out and "background" in out
     assert json.loads((tmp_path / "schemas" / "cancel_order_input.json").read_text())["required"] == [
-        "order_id", "reason"]
+        "order_id",
+        "reason",
+    ]
 
 
 async def test_verbose_toggle_prints_full_events(dom, monkeypatch, capsys):
     bot, _, out = await session(
-        dom, "wait", ["Hi there."], ["/verbose", "hello", "/quit"], monkeypatch, capsys)
+        dom, "wait", ["Hi there."], ["/verbose", "hello", "/quit"], monkeypatch, capsys
+    )
     assert "verbose printing on" in out and "EVENT TYPE : message" in out and "TOKEN USAGE" in out
 
 
@@ -331,13 +424,19 @@ def test_spec_is_valid_and_declares_exactly_the_environment_the_example_reads(do
 
 async def test_eva_follows_the_refund_skill_from_lookup_to_refund(dom, monkeypatch, capsys):
     bot, llm, out = await session(
-        dom, "wait",
-        [tool_call("get_order_status", order_id="A-101"),
-         tool_call("load_skill", name="refund-policy"),
-         tool_call("read_skill_file", skill="refund-policy", path="references/refund-matrix.md"),
-         tool_call("refund_order", order_id="A-101", amount=312.0),  # 25% of 1249, per the matrix
-         "Refunded Rs 312 on A-101 for the cold pizza. Sorry about that."],
-        ["the pizza on A-101 arrived cold", "/quit"], monkeypatch, capsys)
+        dom,
+        "wait",
+        [
+            tool_call("get_order_status", order_id="A-101"),
+            tool_call("load_skill", name="refund-policy"),
+            tool_call("read_skill_file", skill="refund-policy", path="references/refund-matrix.md"),
+            tool_call("refund_order", order_id="A-101", amount=312.0),  # 25% of 1249, per the matrix
+            "Refunded Rs 312 on A-101 for the cold pizza. Sorry about that.",
+        ],
+        ["the pizza on A-101 arrived cold", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     # the system prompt carries only the catalog; the policy text arrives on demand
     system = llm.requests[0].messages[0].content
     assert "- refund-policy: Rules for deciding refunds" in system and "- reply-style:" in system
@@ -356,8 +455,13 @@ async def test_eva_follows_the_refund_skill_from_lookup_to_refund(dom, monkeypat
 
 async def test_skill_loads_are_in_the_stored_audit_trail(dom, monkeypatch, capsys):
     bot, _, _ = await session(
-        dom, "wait", [tool_call("load_skill", name="reply-style"), "Noted."],
-        ["hello", "/quit"], monkeypatch, capsys)
+        dom,
+        "wait",
+        [tool_call("load_skill", name="reply-style"), "Noted."],
+        ["hello", "/quit"],
+        monkeypatch,
+        capsys,
+    )
     s = await bot.sessions.get_session(app_name=dom.APP_NAME, user_id=USER, session_id=SESSION)
     (loaded,) = [e for e in s.events if e.kind.value == "skill_loaded"]
     assert loaded.data["skill"] == "reply-style" and len(loaded.data["sha256"]) == 64

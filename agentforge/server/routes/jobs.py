@@ -1,9 +1,10 @@
-﻿"""Background job routes.
+"""Background job routes.
 
 GET  /v1/jobs           – list user's jobs
 GET  /v1/jobs/{id}      – get a single job (404 for other users')
 POST /v1/jobs/{id}/cancel – cancel a running job
 """
+
 from __future__ import annotations
 
 import logging

@@ -1,4 +1,4 @@
-﻿"""Skills: a folder with a SKILL.md (instructions) plus optional reference files.
+"""Skills: a folder with a SKILL.md (instructions) plus optional reference files.
 
     skills/refund-policy/
         SKILL.md              front matter (name, description) + the instructions
@@ -7,6 +7,7 @@
 The model only sees each skill's name and description. It loads the full text on demand.
 Skills are plain text: nothing in a skill folder is ever executed.
 """
+
 import hashlib
 import logging
 import os
@@ -104,7 +105,8 @@ def _iter_files(root: Path) -> Iterator[tuple[str, Path]]:
     __pycache__ and symlinks are skipped."""
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         dirnames[:] = sorted(
-            d for d in dirnames
+            d
+            for d in dirnames
             if not d.startswith(".") and d != "__pycache__" and not Path(dirpath, d).is_symlink()
         )
         for name in sorted(filenames):
@@ -209,9 +211,7 @@ class Skill:
     # ---- reading (always from disk; normalize text newlines before serving) ----------------------
 
     def files(self) -> list[SkillFile]:
-        return [
-            SkillFile(rel, p.stat().st_size) for rel, p in _iter_files(self.root) if rel != SKILL_FILE
-        ]
+        return [SkillFile(rel, p.stat().st_size) for rel, p in _iter_files(self.root) if rel != SKILL_FILE]
 
     def load(self) -> SkillContent:
         md = self.root / SKILL_FILE
@@ -229,9 +229,12 @@ class Skill:
             )
         served_bytes = served.encode("utf-8")
         return SkillContent(
-            name=self.name, body=body, sha256=hashlib.sha256(raw).hexdigest(),
+            name=self.name,
+            body=body,
+            sha256=hashlib.sha256(raw).hexdigest(),
             size=len(served_bytes),
-            version=meta.get("version"), files=self.files(),
+            version=meta.get("version"),
+            files=self.files(),
         )
 
     def read_file(self, path: str, *, max_bytes: int = MAX_FILE_BYTES) -> SkillFileContent:
@@ -263,8 +266,10 @@ class Skill:
             raise SkillError(f"{rel!r} is not a UTF-8 text file") from None
         served = text.encode("utf-8")
         return SkillFileContent(
-            path=full.relative_to(root).as_posix(), text=text,
-            sha256=hashlib.sha256(raw).hexdigest(), size=len(served),
+            path=full.relative_to(root).as_posix(),
+            text=text,
+            sha256=hashlib.sha256(raw).hexdigest(),
+            size=len(served),
         )
 
 
@@ -289,9 +294,7 @@ class SkillSet:
         self._skills: dict[str, Skill] = {}
         for s in skills:
             if s.name in self._skills:
-                raise SkillError(
-                    f"two skills are named {s.name!r}: {self._skills[s.name].root} and {s.root}"
-                )
+                raise SkillError(f"two skills are named {s.name!r}: {self._skills[s.name].root} and {s.root}")
             self._skills[s.name] = s
 
     def __len__(self) -> int:

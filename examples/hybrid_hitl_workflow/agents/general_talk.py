@@ -1,4 +1,5 @@
-﻿"""GeneralTalkAgent: handles casual conversations, greetings, jokes, and general questions."""
+"""GeneralTalkAgent: handles casual conversations, greetings, jokes, and general questions."""
+
 from __future__ import annotations
 
 from agentforge import (
@@ -9,10 +10,7 @@ from agentforge import (
     PrimarySpecialization,
     Specialization,
 )
-from agentforge.models.base import BaseLlm
-from agentforge.models.config import LlmConfig
 from examples.hybrid_hitl_workflow.configs.settings import WorkflowConfig, get_agent_model
-
 
 GENERAL_TALK_INSTRUCTION = (
     "You are the General Conversation Specialist for the enterprise assistant. "

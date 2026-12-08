@@ -1,4 +1,5 @@
 """LiteLLM adapter: one interface to OpenAI, Anthropic, Azure, Bedrock, Ollama, ..."""
+
 import json
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -35,9 +36,7 @@ def to_openai_messages(messages: list[Message]) -> list[dict[str, Any]]:
                 ]
             out.append(item)
         elif m.role == "tool":
-            out.append(
-                {"role": "tool", "tool_call_id": m.tool_call_id, "content": m.content or ""}
-            )
+            out.append({"role": "tool", "tool_call_id": m.tool_call_id, "content": m.content or ""})
         else:
             out.append({"role": m.role, "content": m.content or ""})
     return out
@@ -66,6 +65,7 @@ def from_openai_response(raw: Any) -> LlmResponse:
     # DeepSeek-R1: thinking in <think>...</think> tags within content
     if thinking_content is None and content:
         import re
+
         m = re.match(r"\s*<think>(.*?)</think>\s*(.*)", content, re.DOTALL)
         if m:
             thinking_content = m.group(1).strip()
@@ -82,9 +82,7 @@ def from_openai_response(raw: Any) -> LlmResponse:
         except (ValueError, TypeError):
             # Let argument validation report this back to the model so it can retry.
             args = {"_raw_arguments": str(raw_args)}
-        calls.append(
-            ToolCall(id=_get(tc, "id") or new_id("call_"), name=_get(fn, "name"), arguments=args)
-        )
+        calls.append(ToolCall(id=_get(tc, "id") or new_id("call_"), name=_get(fn, "name"), arguments=args))
 
     usage_raw = _get(raw, "usage")
     usage = Usage(
@@ -113,6 +111,7 @@ class LiteLlm(BaseLlm):
         self._completion = completion_fn
         if completion_fn is None:
             from agentforge.models.custom_adapter import CustomLlm
+
             is_azure = "azure" in config.model.lower() or config.extra.get("api_version")
             backend = "azure" if is_azure else "openai"
             self._custom: CustomLlm | None = CustomLlm(config, backend=backend, api_key=api_key or "")

@@ -1,4 +1,5 @@
 """LlmConfig: declarative model settings. Holds env-var *names*, never secret values."""
+
 from collections.abc import Callable
 from typing import Any, Literal
 
@@ -73,6 +74,7 @@ class LlmConfig(BaseModel):
         if self.provider not in _PROVIDERS:
             try:
                 from agentforge.models.custom_adapter import register_custom_providers
+
                 register_custom_providers()
             except ImportError:
                 pass
@@ -95,4 +97,3 @@ def register_provider(name: str) -> Callable[[ProviderFactory], ProviderFactory]
         return factory
 
     return deco
-

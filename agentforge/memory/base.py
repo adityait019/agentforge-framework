@@ -1,4 +1,5 @@
-﻿"""Long-term memory: facts about a user that outlive a single conversation."""
+"""Long-term memory: facts about a user that outlive a single conversation."""
+
 import math
 from abc import ABC, abstractmethod
 from datetime import UTC, datetime

@@ -1,9 +1,11 @@
 """Schemas defining evaluation results, grader verdicts, and summary reports."""
+
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
+
 from pydantic import BaseModel, Field
 
 from evals.schemas.case import Category, RiskLevel
@@ -33,6 +35,7 @@ class GraderVerdict(BaseModel):
 
 class TrialResult(BaseModel):
     """Result of a single execution attempt (trial) of an evaluation case."""
+
     trial_index: int
     passed: bool
     score: float
@@ -98,8 +101,8 @@ class EvaluationSummary(BaseModel):
 
 class EvaluationReport(BaseModel):
     run_id: str = Field(default_factory=lambda: f"eval_run_{uuid.uuid4().hex[:10]}")
-    started_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    completed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    started_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    completed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     provenance: ProvenanceRecord = Field(default_factory=ProvenanceRecord)
     summary: EvaluationSummary = Field(default_factory=EvaluationSummary)
     results: list[CaseResult] = Field(default_factory=list)

@@ -1,14 +1,15 @@
-﻿"""Adapter for instantiating Agent and tool targets from EvalCase specifications."""
+"""Adapter for instantiating Agent and tool targets from EvalCase specifications."""
+
 from __future__ import annotations
 
-import json
-from collections.abc import Sequence
 from typing import Any
 
 from agentforge import Agent
-from agentforge.tools import ToolLike
+from agentforge.agents.base import BaseAgent
+from agentforge.agents.workflow import LoopAgent, ParallelAgent, RouterAgent, SequentialAgent
 from agentforge.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
 from agentforge.models.config import LlmConfig
+from agentforge.tools import ToolLike
 from evals.schemas.case import EvalCase, MockTurn
 
 
@@ -49,8 +50,9 @@ BUILTIN_EVAL_TOOLS: dict[str, Any] = {
 
 
 def import_symbol(path: str) -> Any:
-    """Import any object or callable by Python module path (e.g. 'pkg.module:symbol' or 'pkg.module.symbol')."""
+    """Import any object or callable by module path ('pkg.module:symbol' or 'pkg.module.symbol')."""
     import importlib
+
     if ":" in path:
         mod_name, attr_name = path.split(":", 1)
     elif "." in path:
@@ -79,7 +81,9 @@ def resolve_eval_tool(tool_name: str) -> Any:
 class DeterministicMockLlm(BaseLlm):
     """Context-aware scripted Mock LLM that replays turns specified in the EvalCase."""
 
-    def __init__(self, turns: list[MockTurn], default_reply: str = "Deterministic evaluation response.") -> None:
+    def __init__(
+        self, turns: list[MockTurn], default_reply: str = "Deterministic evaluation response."
+    ) -> None:
         self.turns = list(turns)
         self.default_reply = default_reply
         self._call_count = 0
@@ -91,6 +95,7 @@ class DeterministicMockLlm(BaseLlm):
         if turn_idx < len(self.turns):
             turn = self.turns[turn_idx]
             from agentforge.models.base import ToolCall
+
             calls = [
                 ToolCall(
                     name=tc.tool,
@@ -121,10 +126,6 @@ class DeterministicMockLlm(BaseLlm):
         )
 
 
-from agentforge.agents.base import BaseAgent
-from agentforge.agents.workflow import LoopAgent, ParallelAgent, RouterAgent, SequentialAgent
-
-
 def build_target_agent(case: EvalCase) -> BaseAgent:
     """Construct an Agent or Workflow configured for the evaluation run."""
     target_spec = case.target
@@ -135,8 +136,10 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
         hook_fn = import_symbol(case.setup_hook)
         if callable(hook_fn):
             import inspect
+
             if inspect.iscoroutinefunction(hook_fn):
                 import asyncio
+
                 asyncio.run(hook_fn())
             else:
                 hook_fn()
@@ -146,6 +149,7 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
         model: BaseLlm | LlmConfig
         if target_spec.provider == "live":
             from agentforge.models.settings import load_llm_config
+
             model = load_llm_config(purpose="chat")
             if target_spec.temperature is not None:
                 model = model.model_copy(update={"temperature": target_spec.temperature})
@@ -156,6 +160,7 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
         factory_or_agent = import_symbol(target_spec.entrypoint)
         if callable(factory_or_agent) and not isinstance(factory_or_agent, type):
             import inspect
+
             sig = inspect.signature(factory_or_agent)
             kwargs: dict[str, Any] = {}
             if "llm" in sig.parameters:
@@ -165,7 +170,7 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
             res = factory_or_agent(**kwargs)
             # If the factory returns a wrapper or container with .agent attribute
             if hasattr(res, "agent"):
-                agent = getattr(res, "agent")
+                agent = res.agent
                 if isinstance(agent, BaseAgent):
                     return agent
             if isinstance(res, BaseAgent):
@@ -173,7 +178,9 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
             raise TypeError(f"Target entrypoint '{target_spec.entrypoint}' must return an Agent instance.")
         if isinstance(factory_or_agent, BaseAgent):
             return factory_or_agent
-        raise TypeError(f"Target entrypoint '{target_spec.entrypoint}' is not an Agent or callable returning an Agent.")
+        raise TypeError(
+            f"Target entrypoint '{target_spec.entrypoint}' is not an Agent or callable returning an Agent."
+        )
 
     # 2. Workflow Orchestration targets
     if target_spec.type == "workflow":
@@ -224,6 +231,7 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
         elif workflow_type == "router":
             if target_spec.provider == "live":
                 from agentforge.models.settings import load_llm_config
+
                 router_model = load_llm_config(purpose="chat")
                 if target_spec.temperature is not None:
                     router_model = router_model.model_copy(update={"temperature": target_spec.temperature})
@@ -240,8 +248,8 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
             raise ValueError(f"Unsupported workflow type: {workflow_type}")
 
     # 3. Single Agent target
-    from agentforge.tools.function_tool import FunctionTool
     from agentforge.hitl.requests import ApprovalDecision, ApprovalRequest
+    from agentforge.tools.function_tool import FunctionTool
 
     tools: list[ToolLike] = []
     requires_approval = set(target_spec.requires_approval_tools)
@@ -251,11 +259,14 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
         if fn is not None:
             if tool_name in requires_approval:
                 from agentforge.tools.base import BaseTool
+
                 if isinstance(fn, BaseTool):
                     fn.requires_human_approval = True
                     tools.append(fn)
                 else:
-                    tools.append(FunctionTool(getattr(fn, "func", fn), name=tool_name, requires_human_approval=True))
+                    tools.append(
+                        FunctionTool(getattr(fn, "func", fn), name=tool_name, requires_human_approval=True)
+                    )
             else:
                 tools.append(fn)
 
@@ -268,7 +279,7 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
         if decision_idx < len(operator_decisions):
             op = operator_decisions[decision_idx]
             decision_idx += 1
-            is_approved = (op.action == "approve")
+            is_approved = op.action == "approve"
             return ApprovalDecision(
                 approved=is_approved,
                 decided_by=f"simulated_operator:{op.checkpoint or 'checkpoint'}",
@@ -287,6 +298,7 @@ def build_target_agent(case: EvalCase) -> BaseAgent:
     model: BaseLlm | LlmConfig
     if target_spec.provider == "live":
         from agentforge.models.settings import load_llm_config
+
         model = load_llm_config(purpose="chat")
         if target_spec.temperature is not None:
             model = model.model_copy(update={"temperature": target_spec.temperature})

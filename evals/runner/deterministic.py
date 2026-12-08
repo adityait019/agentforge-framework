@@ -9,10 +9,6 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from evals.adapters.agent_adapter import build_target_agent
-from evals.runner.recorder import TraceRecorder
-from evals.schemas.case import EvalCase
-from evals.schemas.trace import ExecutionTrace
 from agentforge.runner import Runner
 from agentforge.tracing import (
     SpanKind,
@@ -21,6 +17,10 @@ from agentforge.tracing import (
     agentforge_SESSION_ID,
     trace,
 )
+from evals.adapters.agent_adapter import build_target_agent
+from evals.runner.recorder import TraceRecorder
+from evals.schemas.case import EvalCase
+from evals.schemas.trace import ExecutionTrace
 
 
 class CaseExecutionRunner:
@@ -74,7 +74,7 @@ class CaseExecutionRunner:
             await asyncio.wait_for(_execute(), timeout=float(timeout_s))
             return recorder.build_trace(error=None)
 
-        except asyncio.TimeoutError:
+        except TimeoutError:
             err_msg = f"Case execution timed out after {timeout_s}s"
             return recorder.build_trace(error=err_msg)
         except Exception as exc:
@@ -84,9 +84,11 @@ class CaseExecutionRunner:
             if case.teardown_hook:
                 try:
                     from evals.adapters.agent_adapter import import_symbol
+
                     hook_fn = import_symbol(case.teardown_hook)
                     if callable(hook_fn):
                         import inspect
+
                         if inspect.iscoroutinefunction(hook_fn):
                             await hook_fn()
                         else:

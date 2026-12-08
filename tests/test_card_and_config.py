@@ -1,4 +1,4 @@
-﻿import json
+import json
 
 import pytest
 
@@ -23,8 +23,10 @@ from agentforge.spec import Config, build_card, spec_json_schema, write_card
 def make_spec(**config) -> AgentSpec:
     return AgentSpec(
         identity=AgentIdentity(
-            agent_id="org.acme.testing.reviewer.v1", name="Code Reviewer Agent",
-            description="Reviews code and suggests fixes.", agent_type="Testing",
+            agent_id="org.acme.testing.reviewer.v1",
+            name="Code Reviewer Agent",
+            description="Reviews code and suggests fixes.",
+            agent_type="Testing",
         ),
         specialization=Specialization(primary="code_review"),
         capabilities=Capabilities(languages=["Python"], frameworks=["fastapi"], platforms=["Linux"]),
@@ -157,7 +159,9 @@ def test_build_card_omits_none_and_uses_plain_json_values():
 
 def test_minimal_card_has_only_the_four_sections():
     assert set(build_card(make_spec(), minimal=True)) == {
-        "identity", "specialization", "capabilities",
+        "identity",
+        "specialization",
+        "capabilities",
     }
 
 

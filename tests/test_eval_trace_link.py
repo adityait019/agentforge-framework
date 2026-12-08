@@ -1,4 +1,5 @@
 """An eval result links to its span tree, and its token counts are real."""
+
 from __future__ import annotations
 
 import pytest
@@ -12,8 +13,12 @@ from evals.schemas.case import Category, EvalCase, EvalInput, MockTurn, RiskLeve
 
 def _case(case_id: str = "case_link", **target) -> EvalCase:
     return EvalCase(
-        id=case_id, name="link", category=Category.AGENT_CORE, risk_level=RiskLevel.LOW,
-        input=EvalInput(prompt="hello"), target=TargetSpec(name="bot", **target),
+        id=case_id,
+        name="link",
+        category=Category.AGENT_CORE,
+        risk_level=RiskLevel.LOW,
+        input=EvalInput(prompt="hello"),
+        target=TargetSpec(name="bot", **target),
     )
 
 

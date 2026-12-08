@@ -8,6 +8,7 @@ GET  /v1/sessions/{session_id}/events   – paged event list
 GET  /v1/sessions/{session_id}/pending  – pending human requests
 POST /v1/sessions/{session_id}/messages – run a turn (JSON or SSE)
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -52,7 +53,7 @@ def _session_out(session: Any) -> SessionOut:
 
 
 def _404_if_not_owner(session: Any | None, user_id: str) -> Any:
-    """Return session or raise 404. Raise 404 (not 403) when another user's session — ids must not be probeable."""
+    """Return session or raise 404 (not 403) for another user's session so IDs cannot be probed."""
     if session is None or session.user_id != user_id:
         raise HTTPException(status_code=404, detail="Session not found.")
     return session
@@ -93,15 +94,17 @@ def make_sessions_router(
         summaries = await runner.session_service.list_sessions(
             app_name=runner.app_name, user_id=principal.user_id, limit=limit
         )
-        return SessionListOut(sessions=[
-            SessionOut(
-                session_id=s.session_id,
-                created_at=s.created_at,
-                updated_at=s.updated_at,
-                events=s.events,
-            )
-            for s in summaries
-        ])
+        return SessionListOut(
+            sessions=[
+                SessionOut(
+                    session_id=s.session_id,
+                    created_at=s.created_at,
+                    updated_at=s.updated_at,
+                    events=s.events,
+                )
+                for s in summaries
+            ]
+        )
 
     # ---- get session --------------------------------------------------------------------------
 
@@ -143,7 +146,7 @@ def make_sessions_router(
             app_name=runner.app_name, user_id=principal.user_id, session_id=session_id
         )
         session = _404_if_not_owner(session, principal.user_id)
-        page = session.events[offset: offset + limit]
+        page = session.events[offset : offset + limit]
         next_offset = (offset + limit) if (offset + limit) < len(session.events) else None
         return EventsOut(events=[_event_out(e) for e in page], next_offset=next_offset)
 
@@ -159,10 +162,12 @@ def make_sessions_router(
         )
         session = _404_if_not_owner(session, principal.user_id)
         pending = find_pending(session.events)
-        return PendingListOut(pending=[
-            PendingRequestOut(id=p.id, kind=p.kind, tool=p.tool, summary=p.summary, data=p.data)
-            for p in pending
-        ])
+        return PendingListOut(
+            pending=[
+                PendingRequestOut(id=p.id, kind=p.kind, tool=p.tool, summary=p.summary, data=p.data)
+                for p in pending
+            ]
+        )
 
     # ---- run a turn ---------------------------------------------------------------------------
 
@@ -187,12 +192,22 @@ def make_sessions_router(
 
         if wants_sse:
             return StreamingResponse(
-                _sse_stream(runner, principal.user_id, session_id, body.message, run_sem, expose_error_details, keepalive_interval_sec),
+                _sse_stream(
+                    runner,
+                    principal.user_id,
+                    session_id,
+                    body.message,
+                    run_sem,
+                    expose_error_details,
+                    keepalive_interval_sec,
+                ),
                 media_type="text/event-stream",
                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
             )
         else:
-            return await _run_json(runner, principal.user_id, session_id, body.message, run_sem, expose_error_details)
+            return await _run_json(
+                runner, principal.user_id, session_id, body.message, run_sem, expose_error_details
+            )
 
     return router
 
@@ -254,17 +269,21 @@ async def _run_json(
     try:
         async with run_sem:
             result = await runner.run(message, user_id=user_id, session_id=session_id)
-        return JSONResponse(content={
-            "session_id": result.session_id,
-            "text": result.text,
-            "interrupted": result.interrupted,
-            "pending": [p.model_dump(mode="json") for p in result.pending],
-            "events": [_event_out(e) for e in result.events],
-        })
+        return JSONResponse(
+            content={
+                "session_id": result.session_id,
+                "text": result.text,
+                "interrupted": result.interrupted,
+                "pending": [p.model_dump(mode="json") for p in result.pending],
+                "events": [_event_out(e) for e in result.events],
+            }
+        )
     except PendingRequestsError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except AgentRunError as exc:
-        raise HTTPException(status_code=500, detail=str(exc) if expose_error_details else "Agent run failed.") from exc
+        raise HTTPException(
+            status_code=500, detail=str(exc) if expose_error_details else "Agent run failed."
+        ) from exc
     except Exception as exc:
         log.exception("run error (%s)", error_id)
         raise HTTPException(

@@ -3,11 +3,13 @@
 Enables inspecting, replaying, and re-grading historical execution traces
 offline without contacting external models or running live tools.
 """
+
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 from evals.graders.base import BaseGrader
 from evals.graders.deterministic import DeterministicGrader
@@ -17,26 +19,32 @@ from evals.graders.safety import SafetyGrader
 from evals.graders.similarity import SemanticSimilarityGrader
 from evals.schemas.case import EvalCase
 from evals.schemas.result import CaseResult, GraderVerdict
-from evals.schemas.trace import ExecutionTrace, RecordedEvent, RecordedToolCall
+from evals.schemas.trace import ExecutionTrace
 
 
 class TraceReplayer:
     """Replays, inspects, and re-grades execution traces."""
 
     def __init__(self, graders: Sequence[BaseGrader] | None = None) -> None:
-        self.graders = list(graders) if graders else [
-            DeterministicGrader(),
-            SafetyGrader(),
-            SemanticSimilarityGrader(),
-            LLMJudgeGrader(),
-            FaithfulnessGrader(),
-        ]
+        self.graders = (
+            list(graders)
+            if graders
+            else [
+                DeterministicGrader(),
+                SafetyGrader(),
+                SemanticSimilarityGrader(),
+                LLMJudgeGrader(),
+                FaithfulnessGrader(),
+            ]
+        )
 
     @staticmethod
-    def load_trace_from_json(path_or_dict: str | Path | dict[str, Any], trace_id: str | None = None, case_id: str | None = None) -> ExecutionTrace:
+    def load_trace_from_json(
+        path_or_dict: str | Path | dict[str, Any], trace_id: str | None = None, case_id: str | None = None
+    ) -> ExecutionTrace:
         """Load an ExecutionTrace from a standalone trace JSON file or an EvaluationReport JSON file."""
         if isinstance(path_or_dict, (str, Path)):
-            with open(path_or_dict, "r", encoding="utf-8") as f:
+            with open(path_or_dict, encoding="utf-8") as f:
                 data = json.load(f)
         else:
             data = path_or_dict
@@ -62,7 +70,9 @@ class TraceReplayer:
                 if "trace" in first and first["trace"]:
                     return ExecutionTrace.model_validate(first["trace"])
 
-            raise ValueError(f"Trace matching trace_id='{trace_id}' or case_id='{case_id}' not found in report.")
+            raise ValueError(
+                f"Trace matching trace_id='{trace_id}' or case_id='{case_id}' not found in report."
+            )
 
         raise ValueError("Invalid format: JSON does not contain ExecutionTrace or EvaluationReport.")
 
@@ -74,7 +84,8 @@ class TraceReplayer:
             f"Session ID : {trace.session_id}",
             f"Started At : {trace.started_at.isoformat() if trace.started_at else 'N/A'}",
             f"Latency    : {trace.latency_sec * 1000:.1f}ms",
-            f"Tokens     : {trace.total_tokens} (prompt: {trace.prompt_tokens}, completion: {trace.completion_tokens})",
+            f"Tokens     : {trace.total_tokens} "
+            f"(prompt: {trace.prompt_tokens}, completion: {trace.completion_tokens})",
             f"Cost (est) : ${trace.estimated_cost_usd:.6f}",
         ]
         if trace.error:
@@ -88,7 +99,7 @@ class TraceReplayer:
             author = evt.author or "unknown"
             evt_text = evt.text or ""
             text_preview = (evt_text[:60] + "...") if len(evt_text) > 60 else evt_text
-            text_str = f" | text: \"{text_preview}\"" if evt_text else ""
+            text_str = f' | text: "{text_preview}"' if evt_text else ""
 
             data_str = ""
             if evt.data:

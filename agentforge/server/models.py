@@ -1,4 +1,5 @@
 """Request / response Pydantic models for the Phase 6 REST server."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -141,11 +142,12 @@ class PendingListOut(BaseModel):
 
 class AnswerRequestBody(BaseModel):
     """Body for answering a pending request (approval or question)."""
-    approved: bool | None = None       # for approvals
-    reason: str | None = None          # optional reason (approval denial)
+
+    approved: bool | None = None  # for approvals
+    reason: str | None = None  # optional reason (approval denial)
     edited_arguments: dict[str, Any] | None = None  # for edited approvals
-    answer: str | None = None          # for questions
-    declined: bool | None = None       # for declining a question
+    answer: str | None = None  # for questions
+    declined: bool | None = None  # for declining a question
 
     # NOTE: decided_by / answered_by are NOT accepted from the body —
     # they always come from the caller's credentials.
@@ -153,13 +155,14 @@ class AnswerRequestBody(BaseModel):
     model_config = {"extra": "forbid"}
 
     @model_validator(mode="after")
-    def _check_fields(self) -> "AnswerRequestBody":
+    def _check_fields(self) -> AnswerRequestBody:
         # At least one meaningful field must be provided
         return self
 
 
 class ResumeRequest(BaseModel):
     """Body for POST /v1/sessions/{id}/resume."""
+
     responses: dict[str, Any] = Field(default_factory=dict)
 
     model_config = {"extra": "forbid"}

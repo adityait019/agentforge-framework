@@ -1,4 +1,5 @@
-﻿"""PostgresDatabase: one connection pool shared by every Postgres-backed service, plus migrations."""
+"""PostgresDatabase: one connection pool shared by every Postgres-backed service, plus migrations."""
+
 import hashlib
 import importlib.resources
 import json
@@ -76,7 +77,10 @@ class PostgresDatabase:
                 "The 'asyncpg' package is required for Postgres: pip install 'agentforge[postgres]'"
             ) from exc
         pool = await asyncpg.create_pool(
-            dsn, min_size=min_size, max_size=max_size, command_timeout=command_timeout,
+            dsn,
+            min_size=min_size,
+            max_size=max_size,
+            command_timeout=command_timeout,
             init=_init_connection,
         )
         return cls(pool)
@@ -122,7 +126,9 @@ class PostgresDatabase:
                     raise
                 await conn.execute(
                     "INSERT INTO agentforge_schema_migrations (version, name, checksum) VALUES ($1, $2, $3)",
-                    m.version, m.name, m.checksum,
+                    m.version,
+                    m.name,
+                    m.checksum,
                 )
                 applied_now.append(m.name)
         return applied_now
@@ -133,10 +139,15 @@ class PostgresDatabase:
             exists = await conn.fetchval("SELECT to_regclass('agentforge_schema_migrations') IS NOT NULL")
             done = (
                 {r["version"]: r for r in await conn.fetch("SELECT * FROM agentforge_schema_migrations")}
-                if exists else {}
+                if exists
+                else {}
             )
         return [
-            {"version": m.version, "name": m.name, "applied": m.version in done,
-             "applied_at": done[m.version]["applied_at"] if m.version in done else None}
+            {
+                "version": m.version,
+                "name": m.name,
+                "applied": m.version in done,
+                "applied_at": done[m.version]["applied_at"] if m.version in done else None,
+            }
             for m in load_migrations()
         ]

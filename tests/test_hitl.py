@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 
 import pytest
 
@@ -57,8 +57,9 @@ async def test_plain_tool_can_require_approval():
         assert req.tool == "issue_refund" and req.reason.startswith("the tool is marked")
         return True
 
-    agent, _ = make([tool_call("issue_refund", order_id="A1", amount=50.0), "done"], [t],
-                    approval_handler=approve)
+    agent, _ = make(
+        [tool_call("issue_refund", order_id="A1", amount=50.0), "done"], [t], approval_handler=approve
+    )
     await agent.run("refund A1")
     assert log == [("A1", 50.0)]
 
@@ -108,8 +109,12 @@ async def test_policy_gates_only_risky_calls_and_explains_why():
         return True
 
     agent, _ = make(
-        [tool_call("transfer", amount=50.0, to="x"), "small ok",
-         tool_call("transfer", amount=50_000.0, to="y"), "large ok"],
+        [
+            tool_call("transfer", amount=50.0, to="x"),
+            "small ok",
+            tool_call("transfer", amount=50_000.0, to="y"),
+            "large ok",
+        ],
         [transfer],
         approval_policy=lambda name, args, ctx: "amount above 10,000" if args["amount"] > 10_000 else False,
         approval_handler=approver,
@@ -149,8 +154,9 @@ async def test_policy_boolean_true_uses_a_default_reason():
         """Act."""
         return "x"
 
-    agent, _ = make([tool_call("act"), "ok"], [act], approval_policy=lambda n, a, c: True,
-                    approval_handler=approver)
+    agent, _ = make(
+        [tool_call("act"), "ok"], [act], approval_policy=lambda n, a, c: True, approval_handler=approver
+    )
     await agent.run("go")
     assert seen == ["the approval policy requires it"]
 
@@ -165,11 +171,13 @@ async def test_human_can_edit_arguments_and_the_model_is_told():
     t = refund_tool(log)
 
     async def edit(req):
-        return ApprovalDecision(approved=True, edited_arguments={"order_id": "A1", "amount": 20.0},
-                                decided_by="alice")
+        return ApprovalDecision(
+            approved=True, edited_arguments={"order_id": "A1", "amount": 20.0}, decided_by="alice"
+        )
 
-    agent, llm = make([tool_call("issue_refund", order_id="A1", amount=500.0), "ok"], [t],
-                      approval_handler=edit)
+    agent, llm = make(
+        [tool_call("issue_refund", order_id="A1", amount=500.0), "ok"], [t], approval_handler=edit
+    )
     result = await agent.run("refund 500")
     assert log == [("A1", 20.0)]  # ran with the human's numbers
     content = tool_msgs(llm, 1)[0].content
@@ -185,8 +193,9 @@ async def test_invalid_edit_is_rejected_and_nothing_runs():
     async def bad_edit(req):
         return ApprovalDecision(approved=True, edited_arguments={"order_id": "A1", "amount": "lots"})
 
-    agent, llm = make([tool_call("issue_refund", order_id="A1", amount=5.0), "ok"], [t],
-                      approval_handler=bad_edit)
+    agent, llm = make(
+        [tool_call("issue_refund", order_id="A1", amount=5.0), "ok"], [t], approval_handler=bad_edit
+    )
     await agent.run("go")
     assert log == [] and "edited arguments are invalid" in tool_msgs(llm, 1)[0].content
 
@@ -239,8 +248,11 @@ async def test_model_asks_a_question_and_gets_the_answer():
     assert seen == [("Which colour?", ["red", "blue"], "amy")]
     assert tool_msgs(llm, 1)[0].content == "blue"
     assert [e.kind for e in result.events] == [
-        EventKind.TOOL_CALL, EventKind.INPUT_REQUEST, EventKind.INPUT_RESPONSE,
-        EventKind.TOOL_RESULT, EventKind.MESSAGE,
+        EventKind.TOOL_CALL,
+        EventKind.INPUT_REQUEST,
+        EventKind.INPUT_RESPONSE,
+        EventKind.TOOL_RESULT,
+        EventKind.MESSAGE,
     ]
     assert result.events[3].data == {"tool": "ask_human", "status": "answered"}
 
@@ -255,10 +267,14 @@ async def test_unanswered_questions_fail_soft():
     async def never(req):
         await asyncio.sleep(10)
 
-    for handler, expect in [(silent, "away from desk"), (crash, "input handler failed"),
-                            (never, "no answer within")]:
-        agent, llm = make([tool_call("ask_human", question="Q?"), "ok"], input_handler=handler,
-                          input_timeout_sec=0.05)
+    for handler, expect in [
+        (silent, "away from desk"),
+        (crash, "input handler failed"),
+        (never, "no answer within"),
+    ]:
+        agent, llm = make(
+            [tool_call("ask_human", question="Q?"), "ok"], input_handler=handler, input_timeout_sec=0.05
+        )
         result = await agent.run("go")
         assert expect in tool_msgs(llm, 1)[0].content
         assert result.text == "ok"  # the run carries on; the model decides what to do
@@ -304,8 +320,11 @@ async def test_input_broker_streams_the_question_live():
 
 async def test_pause_returns_pending_requests_and_runs_nothing():
     log: list = []
-    agent, llm = make([tool_call("issue_refund", order_id="A1", amount=9.0)], [refund_tool(log)],
-                      approval_handler=pause_for_human)
+    agent, llm = make(
+        [tool_call("issue_refund", order_id="A1", amount=9.0)],
+        [refund_tool(log)],
+        approval_handler=pause_for_human,
+    )
     result = await agent.run("refund")
     assert result.interrupted and result.text == "" and str(result) == ""
     assert log == [] and len(llm.requests) == 1  # no execution, no second model call
@@ -313,7 +332,9 @@ async def test_pause_returns_pending_requests_and_runs_nothing():
     assert p.kind == "approval" and p.tool == "issue_refund" and "issue_refund" in p.summary
     assert p.data["arguments"] == {"order_id": "A1", "amount": 9.0}
     assert [e.kind for e in result.events] == [
-        EventKind.TOOL_CALL, EventKind.APPROVAL_REQUEST, EventKind.INTERRUPT,
+        EventKind.TOOL_CALL,
+        EventKind.APPROVAL_REQUEST,
+        EventKind.INTERRUPT,
     ]
     assert result.events[-1].is_final
     assert [x.id for x in await agent.pending(session_id=result.session_id)] == [p.id]
@@ -321,8 +342,11 @@ async def test_pause_returns_pending_requests_and_runs_nothing():
 
 async def test_resume_approve_executes_and_the_model_finishes():
     log: list = []
-    agent, llm = make([tool_call("issue_refund", order_id="A1", amount=9.0), "Refund sent."],
-                      [refund_tool(log)], approval_handler=pause_for_human)
+    agent, llm = make(
+        [tool_call("issue_refund", order_id="A1", amount=9.0), "Refund sent."],
+        [refund_tool(log)],
+        approval_handler=pause_for_human,
+    )
     paused = await agent.run("refund", user_id="amy")
     final = await agent.resume({paused.pending[0].id: True}, session_id=paused.session_id, user_id="amy")
     assert not final.interrupted and final.text == "Refund sent." and log == [("A1", 9.0)]
@@ -338,12 +362,18 @@ async def test_resume_deny_and_edit():
     for answer, expect_log, expect_text in [
         (False, [], "NOT executed"),
         (ApprovalDecision(approved=False, reason="too big"), [], "too big"),
-        (ApprovalDecision(approved=True, edited_arguments={"order_id": "A1", "amount": 1.0}),
-         [("A1", 1.0)], "edited the arguments"),
+        (
+            ApprovalDecision(approved=True, edited_arguments={"order_id": "A1", "amount": 1.0}),
+            [("A1", 1.0)],
+            "edited the arguments",
+        ),
     ]:
         log: list = []
-        agent, llm = make([tool_call("issue_refund", order_id="A1", amount=900.0), "fin"],
-                          [refund_tool(log)], approval_handler=pause_for_human)
+        agent, llm = make(
+            [tool_call("issue_refund", order_id="A1", amount=900.0), "fin"],
+            [refund_tool(log)],
+            approval_handler=pause_for_human,
+        )
         paused = await agent.run("refund")
         final = await agent.resume({paused.pending[0].id: answer}, session_id=paused.session_id)
         assert final.text == "fin" and log == expect_log
@@ -376,9 +406,16 @@ async def test_parallel_calls_some_finish_some_pause_then_resume_one_by_one():
         return f"found {x}"
 
     agent, llm = make(
-        [tool_calls(("lookup", {"x": 1}), ("issue_refund", {"order_id": "A", "amount": 1.0}),
-                    ("issue_refund", {"order_id": "B", "amount": 2.0})), "Both handled."],
-        [lookup, refund_tool(log)], approval_handler=pause_for_human,
+        [
+            tool_calls(
+                ("lookup", {"x": 1}),
+                ("issue_refund", {"order_id": "A", "amount": 1.0}),
+                ("issue_refund", {"order_id": "B", "amount": 2.0}),
+            ),
+            "Both handled.",
+        ],
+        [lookup, refund_tool(log)],
+        approval_handler=pause_for_human,
     )
     paused = await agent.run("go")
     assert len(paused.pending) == 2
@@ -403,7 +440,8 @@ async def test_a_paused_run_can_pause_again_later_in_the_same_conversation():
             tool_call("issue_refund", order_id="B", amount=2.0),
             "Finished.",
         ],
-        [refund_tool(log)], approval_handler=pause_for_human,
+        [refund_tool(log)],
+        approval_handler=pause_for_human,
     )
     p1 = await agent.run("go")
     p2 = await agent.resume({p1.pending[0].id: True}, session_id=p1.session_id)
@@ -418,8 +456,10 @@ async def test_a_paused_run_can_pause_again_later_in_the_same_conversation():
 
 
 async def test_pause_on_a_question_and_resume_with_a_string():
-    agent, llm = make([tool_call("ask_human", question="Which region?", options=["EU", "US"]),
-                       "Deploying to EU."], input_handler=pause_for_human)
+    agent, llm = make(
+        [tool_call("ask_human", question="Which region?", options=["EU", "US"]), "Deploying to EU."],
+        input_handler=pause_for_human,
+    )
     paused = await agent.run("deploy")
     (p,) = paused.pending
     assert p.kind == "input" and p.summary == "Which region?" and p.data["options"] == ["EU", "US"]
@@ -431,8 +471,9 @@ async def test_pause_on_a_question_and_resume_with_a_string():
 async def test_declining_a_paused_question():
     agent, llm = make([tool_call("ask_human", question="Q?"), "ok"], input_handler=pause_for_human)
     paused = await agent.run("go")
-    await agent.resume({paused.pending[0].id: InputResponse(declined=True, reason="busy")},
-                       session_id=paused.session_id)
+    await agent.resume(
+        {paused.pending[0].id: InputResponse(declined=True, reason="busy")}, session_id=paused.session_id
+    )
     assert "busy" in tool_msgs(llm, 1)[0].content
 
 
@@ -442,8 +483,11 @@ async def test_declining_a_paused_question():
 
 
 async def test_new_message_while_waiting_is_refused_with_a_helpful_error():
-    agent, _ = make([tool_call("issue_refund", order_id="A", amount=1.0)], [refund_tool([])],
-                    approval_handler=pause_for_human)
+    agent, _ = make(
+        [tool_call("issue_refund", order_id="A", amount=1.0)],
+        [refund_tool([])],
+        approval_handler=pause_for_human,
+    )
     paused = await agent.run("go")
     with pytest.raises(PendingRequestsError, match="resume") as ei:
         await agent.run("never mind, something else", session_id=paused.session_id)
@@ -451,8 +495,11 @@ async def test_new_message_while_waiting_is_refused_with_a_helpful_error():
 
 
 async def test_resume_validation():
-    agent, _ = make([tool_call("issue_refund", order_id="A", amount=1.0), "x"], [refund_tool([])],
-                    approval_handler=pause_for_human)
+    agent, _ = make(
+        [tool_call("issue_refund", order_id="A", amount=1.0), "x"],
+        [refund_tool([])],
+        approval_handler=pause_for_human,
+    )
     paused = await agent.run("go")
     sid, rid = paused.session_id, paused.pending[0].id
 
@@ -465,6 +512,7 @@ async def test_resume_validation():
         await agent.resume({rid: True}, session_id=sid)  # nothing left to resume
 
     from agentforge import SessionError
+
     with pytest.raises(SessionError):
         await agent.resume({rid: True}, session_id="missing")
 
@@ -481,18 +529,26 @@ async def test_a_cut_off_call_is_reported_not_silently_executed():
     NOT run B (its approval was never recorded); B gets an explicit 'not executed' result."""
     log: list = []
     agent, llm = make(
-        [tool_calls(("issue_refund", {"order_id": "A", "amount": 1.0}),
-                    ("issue_refund", {"order_id": "B", "amount": 2.0})), "wrapped up"],
-        [refund_tool(log)], approval_handler=pause_for_human,
+        [
+            tool_calls(
+                ("issue_refund", {"order_id": "A", "amount": 1.0}),
+                ("issue_refund", {"order_id": "B", "amount": 2.0}),
+            ),
+            "wrapped up",
+        ],
+        [refund_tool(log)],
+        approval_handler=pause_for_human,
     )
     paused = await agent.run("go")
     by_order = {p.data["arguments"]["order_id"]: p for p in paused.pending}
 
     session = await agent._default_runner().session_service.get_session(
-        app_name="agentforge", user_id="default", session_id=paused.session_id)
+        app_name="agentforge", user_id="default", session_id=paused.session_id
+    )
     lost = by_order["B"].id
     session.events = [
-        e for e in session.events
+        e
+        for e in session.events
         if not (e.kind is EventKind.APPROVAL_REQUEST and e.data["id"] == lost)
         and e.kind is not EventKind.INTERRUPT
     ]
@@ -507,13 +563,18 @@ async def test_a_cut_off_call_is_reported_not_silently_executed():
 async def test_a_turn_cut_off_with_nothing_pending_is_closed_honestly_not_re_run():
     """Requests lost (crash): the call has no result and no request. It must not be run blindly."""
     log: list = []
-    agent, llm = make([tool_call("issue_refund", order_id="A", amount=1.0), "Checking before I retry."],
-                      [refund_tool(log)], approval_handler=pause_for_human)
+    agent, llm = make(
+        [tool_call("issue_refund", order_id="A", amount=1.0), "Checking before I retry."],
+        [refund_tool(log)],
+        approval_handler=pause_for_human,
+    )
     paused = await agent.run("go")
     session = await agent._default_runner().session_service.get_session(
-        app_name="agentforge", user_id="default", session_id=paused.session_id)
-    session.events = [e for e in session.events
-                      if e.kind not in (EventKind.APPROVAL_REQUEST, EventKind.INTERRUPT)]
+        app_name="agentforge", user_id="default", session_id=paused.session_id
+    )
+    session.events = [
+        e for e in session.events if e.kind not in (EventKind.APPROVAL_REQUEST, EventKind.INTERRUPT)
+    ]
     assert find_pending(session.events) == []
     with pytest.raises(PendingRequestsError, match=r"resume\(\{\}\)"):  # a new message is refused...
         await agent.run("hello?", session_id=paused.session_id)
@@ -526,8 +587,11 @@ async def test_a_turn_cut_off_with_nothing_pending_is_closed_honestly_not_re_run
 
 
 async def test_interrupt_is_not_an_error_for_run():
-    agent, _ = make([tool_call("issue_refund", order_id="A", amount=1.0)], [refund_tool([])],
-                    approval_handler=pause_for_human)
+    agent, _ = make(
+        [tool_call("issue_refund", order_id="A", amount=1.0)],
+        [refund_tool([])],
+        approval_handler=pause_for_human,
+    )
     result = await agent.run("go")  # must not raise AgentRunError
     assert result.interrupted
     assert isinstance(AgentRunError("x"), Exception)
@@ -565,8 +629,11 @@ async def test_direct_run_task_applies_human_edits():
 async def test_approval_broker_accepts_edits():
     log: list = []
     broker = ApprovalBroker()
-    agent, _ = make([tool_call("issue_refund", order_id="A", amount=100.0), "ok"], [refund_tool(log)],
-                    approval_handler=broker)
+    agent, _ = make(
+        [tool_call("issue_refund", order_id="A", amount=100.0), "ok"],
+        [refund_tool(log)],
+        approval_handler=broker,
+    )
     run = asyncio.create_task(agent.run("go"))
     for _ in range(100):
         if broker.pending():
@@ -584,6 +651,7 @@ def test_defer_sentinel_is_a_singleton_with_a_readable_repr():
 def test_old_task_attribute_still_works_on_approval_requests():
     from agentforge.hitl import ApprovalRequest
 
-    req = ApprovalRequest(tool="x", description="d", arguments={}, agent="a", user_id="u",
-                          session_id="s", tool_call_id="c")
+    req = ApprovalRequest(
+        tool="x", description="d", arguments={}, agent="a", user_id="u", session_id="s", tool_call_id="c"
+    )
     assert req.task == "x" and "task" not in req.model_dump()  # alias only; not serialised

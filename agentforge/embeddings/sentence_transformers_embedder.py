@@ -1,4 +1,5 @@
-﻿"""HuggingFace models, run locally through the `sentence-transformers` package."""
+"""HuggingFace models, run locally through the `sentence-transformers` package."""
+
 import asyncio
 from collections.abc import Callable
 from typing import Any

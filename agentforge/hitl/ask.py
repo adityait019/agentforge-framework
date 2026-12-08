@@ -1,4 +1,5 @@
-﻿"""ask_human: lets the model ask the person a question in the middle of a run."""
+"""ask_human: lets the model ask the person a question in the middle of a run."""
+
 from typing import Any
 
 from pydantic import BaseModel, Field

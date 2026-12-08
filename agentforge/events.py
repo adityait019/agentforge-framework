@@ -1,4 +1,5 @@
 """Events: everything an agent emits during a run, and what a session stores."""
+
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
@@ -31,6 +32,7 @@ class EventKind(StrEnum):
 def _active_trace_id() -> str | None:
     try:
         from agentforge.tracing.tracer import current_trace_id
+
         return current_trace_id()
     except Exception:
         return None
@@ -39,6 +41,7 @@ def _active_trace_id() -> str | None:
 def _active_span_id() -> str | None:
     try:
         from agentforge.tracing.tracer import current_span_id
+
         return current_span_id()
     except Exception:
         return None

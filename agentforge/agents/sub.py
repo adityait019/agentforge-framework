@@ -1,4 +1,4 @@
-﻿"""AgentTool: wraps a BaseAgent as a callable tool for use inside another Agent.
+"""AgentTool: wraps a BaseAgent as a callable tool for use inside another Agent.
 
 The calling agent sees the sub-agent as a plain tool:
     reviewer = as_tool(code_reviewer, description="Review the given code for bugs.")
@@ -9,12 +9,14 @@ conversation history is never mixed with the child's. Events from the child are
 summarised in the parent's stream as SUB_AGENT_CALL / SUB_AGENT_RESULT events, so
 the audit trail stays complete in both sessions.
 """
+
 from __future__ import annotations
 
-import asyncio
 import logging
-from collections.abc import AsyncIterator
-from typing import Any, override
+from typing import TYPE_CHECKING, Any, override
+
+if TYPE_CHECKING:
+    from agentforge.agents.base import BaseAgent
 
 from agentforge._ids import new_id
 from agentforge.agents.context import InvocationContext
@@ -66,7 +68,7 @@ class AgentTool(BaseTool):
 
     def __init__(
         self,
-        agent: "BaseAgent",  # type: ignore[name-defined]  # forward ref
+        agent: BaseAgent,
         *,
         name: str | None = None,
         description: str | None = None,
@@ -119,11 +121,13 @@ class AgentTool(BaseTool):
         initial_state = dict(ctx.state) if self.shared_state else {}
 
         # Emit SUB_AGENT_CALL into the parent stream (audit trail).
-        ctx.emit(Event(
-            author=ctx.agent_name,
-            kind=EventKind.SUB_AGENT_CALL,
-            data={"sub_agent": self.agent.name, "input": message, "child_session_id": child_session_id},
-        ))
+        ctx.emit(
+            Event(
+                author=ctx.agent_name,
+                kind=EventKind.SUB_AGENT_CALL,
+                data={"sub_agent": self.agent.name, "input": message, "child_session_id": child_session_id},
+            )
+        )
 
         # Run the sub-agent in its own session.
         try:
@@ -151,40 +155,50 @@ class AgentTool(BaseTool):
             final = events[-1] if events else None
             if final is None or final.kind is EventKind.ERROR:
                 error_text = (final.error or "sub-agent produced no output") if final else "no events"
-                ctx.emit(Event(
+                ctx.emit(
+                    Event(
+                        author=ctx.agent_name,
+                        kind=EventKind.SUB_AGENT_RESULT,
+                        data={
+                            "sub_agent": self.agent.name,
+                            "child_session_id": child_session_id,
+                            "event_count": len(events),
+                            "status": "error",
+                        },
+                    )
+                )
+                raise SubAgentError(f"Sub-agent {self.agent.name!r} failed: {error_text}")
+
+            output = final.text or ""
+            ctx.emit(
+                Event(
                     author=ctx.agent_name,
                     kind=EventKind.SUB_AGENT_RESULT,
                     data={
                         "sub_agent": self.agent.name,
                         "child_session_id": child_session_id,
                         "event_count": len(events),
-                        "status": "error",
+                        "status": "ok",
                     },
-                ))
-                raise SubAgentError(f"Sub-agent {self.agent.name!r} failed: {error_text}")
-
-            output = final.text or ""
-            ctx.emit(Event(
-                author=ctx.agent_name,
-                kind=EventKind.SUB_AGENT_RESULT,
-                data={
-                    "sub_agent": self.agent.name,
-                    "child_session_id": child_session_id,
-                    "event_count": len(events),
-                    "status": "ok",
-                },
-            ))
+                )
+            )
             return output
 
         except SubAgentError:
             raise
         except Exception as exc:
             log.exception("AgentTool %r: unexpected error", self.name)
-            ctx.emit(Event(
-                author=ctx.agent_name,
-                kind=EventKind.SUB_AGENT_RESULT,
-                data={"sub_agent": self.agent.name, "child_session_id": child_session_id, "status": "error"},
-            ))
+            ctx.emit(
+                Event(
+                    author=ctx.agent_name,
+                    kind=EventKind.SUB_AGENT_RESULT,
+                    data={
+                        "sub_agent": self.agent.name,
+                        "child_session_id": child_session_id,
+                        "status": "error",
+                    },
+                )
+            )
             raise SubAgentError(f"Sub-agent {self.agent.name!r} raised {type(exc).__name__}: {exc}") from exc
 
 
@@ -201,7 +215,7 @@ def _extract_session_service(ctx: ToolContext) -> BaseSessionService:
 
 
 def as_tool(
-    agent: "BaseAgent",  # type: ignore[name-defined]
+    agent: BaseAgent,
     *,
     name: str | None = None,
     description: str | None = None,
@@ -229,6 +243,4 @@ def as_tool(
     )
 
 
-# Avoid circular import: BaseAgent is imported lazily inside AgentTool.__init__
-# but we need the type annotation to work at runtime for isinstance checks.
-from agentforge.agents.base import BaseAgent as _BaseAgent  # noqa: E402  # keep at module bottom
+# Avoid circular import: BaseAgent is imported lazily inside AgentTool.__init__.

@@ -1,12 +1,12 @@
-﻿"""Stage 2: User Story & Requirements Engineering Agent (SDLC-02).
+"""Stage 2: User Story & Requirements Engineering Agent (SDLC-02).
 
 Consumes approved CRD and RAG domain policies to author INVEST-compliant user stories
 and Given-When-Then BDD acceptance criteria.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 from agentforge import (
     Agent,

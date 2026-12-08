@@ -1,4 +1,4 @@
-﻿import uuid
+import uuid
 from typing import Any
 
 from agentforge.embeddings.base import BaseEmbedder
@@ -36,8 +36,10 @@ class PgVectorMemory(BaseMemory):
         await db.migrate(embedding_dimensions=dims)
         info = {"model": embedder.model_name, "dimensions": dims}
         async with db.pool.acquire() as conn, conn.transaction():
-            await conn.execute("INSERT INTO agentforge_meta (key, value) VALUES ('embedding', $1) "
-                               "ON CONFLICT DO NOTHING", info)
+            await conn.execute(
+                "INSERT INTO agentforge_meta (key, value) VALUES ('embedding', $1) ON CONFLICT DO NOTHING",
+                info,
+            )
             stored = await conn.fetchval("SELECT value FROM agentforge_meta WHERE key = 'embedding'")
         if stored["dimensions"] != dims:
             raise ConfigurationError(
@@ -56,8 +58,12 @@ class PgVectorMemory(BaseMemory):
     @staticmethod
     def _record(row: Any) -> MemoryRecord:
         return MemoryRecord(
-            id=str(row["id"]), user_id=row["user_id"], content=row["content"], metadata=row["metadata"],
-            created_at=row["created_at"], score=row["score"] if "score" in row else None,
+            id=str(row["id"]),
+            user_id=row["user_id"],
+            content=row["content"],
+            metadata=row["metadata"],
+            created_at=row["created_at"],
+            score=row["score"] if "score" in row else None,
         )
 
     async def add(
@@ -73,7 +79,9 @@ class PgVectorMemory(BaseMemory):
                 "SELECT id, user_id, content, metadata, created_at, "
                 "1 - (embedding <=> $3::text::vector) AS score FROM agentforge_memories "
                 "WHERE app_name = $1 AND user_id = $2 ORDER BY embedding <=> $3::text::vector LIMIT 1",
-                app_name, user_id, literal,
+                app_name,
+                user_id,
+                literal,
             )
             if near is not None and near["score"] >= self.dedupe_threshold:
                 return self._record(near).model_copy(update={"duplicate": True})
@@ -81,7 +89,11 @@ class PgVectorMemory(BaseMemory):
                 "INSERT INTO agentforge_memories (app_name, user_id, content, metadata, embedding) "
                 "VALUES ($1, $2, $3, $4, $5::text::vector) "
                 "RETURNING id, user_id, content, metadata, created_at",
-                app_name, user_id, text, metadata or {}, literal,
+                app_name,
+                user_id,
+                text,
+                metadata or {},
+                literal,
             )
         return self._record(row)
 
@@ -94,7 +106,10 @@ class PgVectorMemory(BaseMemory):
             "1 - (embedding <=> $3::text::vector) AS score "
             "FROM agentforge_memories WHERE app_name = $1 AND user_id = $2 "
             "ORDER BY embedding <=> $3::text::vector LIMIT $4",
-            app_name, user_id, literal, limit,
+            app_name,
+            user_id,
+            literal,
+            limit,
         )
         return [self._record(r) for r in rows if r["score"] >= min_score]
 
@@ -102,7 +117,9 @@ class PgVectorMemory(BaseMemory):
         rows = await self._pool.fetch(
             "SELECT id, user_id, content, metadata, created_at FROM agentforge_memories "
             "WHERE app_name = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT $3",
-            app_name, user_id, limit,
+            app_name,
+            user_id,
+            limit,
         )
         return [self._record(r) for r in rows]
 
@@ -113,7 +130,9 @@ class PgVectorMemory(BaseMemory):
             return False
         row = await self._pool.fetchrow(
             "DELETE FROM agentforge_memories WHERE id = $1 AND app_name = $2 AND user_id = $3 RETURNING id",
-            uid, app_name, user_id,
+            uid,
+            app_name,
+            user_id,
         )
         return row is not None
 

@@ -1,4 +1,5 @@
-﻿"""Exception hierarchy. Everything raised on purpose derives from agentforgeError."""
+"""Exception hierarchy. Everything raised on purpose derives from agentforgeError."""
+
 from collections.abc import Sequence
 from typing import Any
 

@@ -1,9 +1,10 @@
 """SDLC Workflow State and Execution Tracking Models."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from examples.sdlc_agent.agents.hitl_approval_agent import CheckpointVerdict
@@ -12,8 +13,9 @@ from examples.sdlc_agent.tools.artifact_exporter import ExportBundle
 from examples.sdlc_agent.tools.mom_parser import ParsedMoM
 
 
-class StageStatus(str, Enum):
+class StageStatus(StrEnum):
     """Lifecycle status of an individual SDLC stage."""
+
     NOT_STARTED = "not_started"
     RUNNING = "running"
     EVALUATING = "evaluating"
@@ -24,8 +26,9 @@ class StageStatus(str, Enum):
     ERROR = "error"
 
 
-class OverallWorkflowStatus(str, Enum):
+class OverallWorkflowStatus(StrEnum):
     """Top-level status of the SDLC session."""
+
     IDLE = "idle"
     RUNNING = "running"
     WAITING_HITL = "waiting_hitl"
@@ -37,6 +40,7 @@ class OverallWorkflowStatus(str, Enum):
 @dataclass
 class SDLCWorkflowState:
     """Complete state representation of an active SDLC generation session."""
+
     session_id: str
     user_id: str = "enterprise_user"
     intake_mode: str = "mom_upload"

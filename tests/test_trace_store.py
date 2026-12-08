@@ -1,4 +1,5 @@
 """Tests for the SQLite span store and its non-blocking exporter."""
+
 from __future__ import annotations
 
 import threading
@@ -37,8 +38,14 @@ def local(db: Path):
     exporter.shutdown()
 
 
-def _make_trace(t: Tracer, *, session: str | None = "ses_1", tokens: int = 0, cost: float | None = None,
-                fail: bool = False) -> str:
+def _make_trace(
+    t: Tracer,
+    *,
+    session: str | None = "ses_1",
+    tokens: int = 0,
+    cost: float | None = None,
+    fail: bool = False,
+) -> str:
     attrs = {agentforge_SESSION_ID: session} if session else {}
     with t.span("agent.run bot", kind=SpanKind.AGENT, attributes=attrs) as root:
         with t.span("llm.generate m", kind=SpanKind.LLM) as llm:
@@ -245,7 +252,9 @@ async def test_agent_run_lands_in_the_store_as_one_session_trace(db: Path):
 
     exporter = install_span_store(db)  # global tracer, like a real app
     try:
-        agent = Agent(name="math", model=MockLlm([tool_call("add", a=2, b=3), "5"]), instruction="m", tools=[add])
+        agent = Agent(
+            name="math", model=MockLlm([tool_call("add", a=2, b=3), "5"]), instruction="m", tools=[add]
+        )
         async for _ in Runner(agent=agent).run_stream("2+3", session_id="ses_store_e2e"):
             pass
         assert exporter.drain()

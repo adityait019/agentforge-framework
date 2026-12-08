@@ -1,4 +1,5 @@
-﻿"""Span model representing an individual execution segment within a distributed trace."""
+"""Span model representing an individual execution segment within a distributed trace."""
+
 from __future__ import annotations
 
 import secrets
@@ -9,11 +10,12 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from agentforge.audit import DEFAULT_REDACT_KEYS, redact
+from agentforge.audit import redact
 
 
 class SpanKind(StrEnum):
     """Types of spans aligned with OpenTelemetry conventions and agent tasks."""
+
     INTERNAL = "internal"
     SERVER = "server"
     CLIENT = "client"
@@ -29,6 +31,7 @@ class SpanKind(StrEnum):
 
 class SpanStatus(StrEnum):
     """Outcome status of a span."""
+
     UNSET = "unset"
     OK = "ok"
     ERROR = "error"
@@ -36,6 +39,7 @@ class SpanStatus(StrEnum):
 
 class SpanEvent(BaseModel):
     """A timestamped event or annotation recorded within the lifetime of a span."""
+
     name: str
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
     attributes: dict[str, Any] = Field(default_factory=dict)

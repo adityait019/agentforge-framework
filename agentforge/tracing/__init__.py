@@ -1,4 +1,5 @@
-﻿"""Distributed tracing subsystem for the agentforge framework."""
+"""Distributed tracing subsystem for the agentforge framework."""
+
 from agentforge.tracing.content import (
     capture_messages,
     clip,

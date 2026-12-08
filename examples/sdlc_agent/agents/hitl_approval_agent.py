@@ -1,10 +1,11 @@
-﻿"""HITLApprovalAgent: Governance gatekeeper for Human-In-The-Loop review of SDLC deliverables."""
+"""HITLApprovalAgent: Governance gatekeeper for Human-In-The-Loop review of SDLC deliverables."""
+
 from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
-from enum import Enum
+from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 
 from agentforge.agents.base import BaseAgent
@@ -16,8 +17,9 @@ from examples.sdlc_agent.configs.settings import HITLMode, SDLCConfig
 from examples.sdlc_agent.evaluators.crd_evaluator import EvaluationResult
 
 
-class HITLDecisionAction(str, Enum):
+class HITLDecisionAction(StrEnum):
     """The reviewer's decision at an SDLC stage checkpoint."""
+
     APPROVE = "approve"
     APPROVE_WITH_EDITS = "approve_with_edits"
     REQUEST_REGENERATION = "request_regeneration"
@@ -28,6 +30,7 @@ class HITLDecisionAction(str, Enum):
 @dataclass
 class CheckpointVerdict:
     """Outcome of a human review checkpoint."""
+
     action: HITLDecisionAction
     final_content: str
     feedback: str = ""
@@ -36,7 +39,7 @@ class CheckpointVerdict:
 
 class HITLApprovalAgent(BaseAgent):
     """Coordinates human review gates across SDLC stages.
-    
+
     Supports:
     - Broker Mode: Asynchronously pauses and awaits UI/REST decisions via ApprovalBroker.
     - Scripted Mode: Automatically applies queued decisions for CI/test workflows.
@@ -150,11 +153,13 @@ class HITLApprovalAgent(BaseAgent):
         print(f"\n{banner}")
         print(f"  [HUMAN-IN-THE-LOOP CHECKPOINT] {stage_title} (Round {iteration})")
         print(f"{banner}")
-        print(f"  Quality Gate Score: {evaluation.score}/100 {'[PASSED]' if evaluation.passed else '[FAILED]'}")
+        print(
+            f"  Quality Gate Score: {evaluation.score}/100 {'[PASSED]' if evaluation.passed else '[FAILED]'}"
+        )
         if evaluation.defects:
             print(f"  Defects Noted: {', '.join(evaluation.defects)}")
         print("\n  Draft Deliverable Preview (first 10 lines):")
-        preview = "\n".join(f"    {l}" for l in draft_content.strip().splitlines()[:10])
+        preview = "\n".join(f"    {line}" for line in draft_content.strip().splitlines()[:10])
         print(preview)
         print("-" * 74)
         print("  Options: [A]pprove | [E]dit | [R]egenerate with Feedback | [X] Reject")
@@ -201,4 +206,3 @@ class HITLApprovalAgent(BaseAgent):
             message=Message.assistant("HITLApprovalAgent ready for governance checkpoint review."),
             is_final=True,
         )
-

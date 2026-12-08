@@ -1,4 +1,4 @@
-﻿import json
+import json
 import math
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,7 +22,11 @@ class Spy(BaseEmbedder):
 
     async def _embed(self, texts):
         self.calls.append(list(texts))
-        return self._vectors(texts) if self._vectors else [[float(len(t)), 1.0, 2.0][: self._dims] for t in texts]
+        return (
+            self._vectors(texts)
+            if self._vectors
+            else [[float(len(t)), 1.0, 2.0][: self._dims] for t in texts]
+        )
 
 
 # ---- BaseEmbedder behaviour shared by every provider -------------------------------------------------
@@ -107,7 +111,9 @@ def ollama():
                 return self._send(500, {"error": "out of memory"})
             if body["model"] == "old-server":
                 return self._send(200, {"embedding": [1.0]})  # a pre-0.3 style reply
-            self._send(200, {"embeddings": [[float(len(t)), float(t.count(" ")), 1.0, 0.5] for t in body["input"]]})
+            self._send(
+                200, {"embeddings": [[float(len(t)), float(t.count(" ")), 1.0, 0.5] for t in body["input"]]}
+            )
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -122,7 +128,10 @@ async def test_ollama_embeds_in_batches_over_real_http(ollama):
     vecs = await e.embed_documents(["one", "two words", "three"])
     assert len(vecs) == 3 and await e.dimensions() == 4
     assert [len(b["input"]) for _, b in seen] == [2, 1]
-    assert seen[0][1] == {"model": "mxbai-embed-large:latest", "input": ["search_document: one", "search_document: two words"]}
+    assert seen[0][1] == {
+        "model": "mxbai-embed-large:latest",
+        "input": ["search_document: one", "search_document: two words"],
+    }
     await e.aclose()
 
 
@@ -177,7 +186,9 @@ async def test_sentence_transformers_loads_lazily_once_and_reports_dimensions():
     assert len(vecs) == 2 and len(loads) == 1 and model.encoded == [["a", "b"], ["c"]]
 
 
-async def test_sentence_transformers_failures_are_explained():
+async def test_sentence_transformers_failures_are_explained(monkeypatch):
+    import sys
+
     def broken(name, device):
         raise OSError("no internet and no cached copy")
 
@@ -190,8 +201,9 @@ async def test_sentence_transformers_failures_are_explained():
 
     with pytest.raises(EmbeddingError, match="CUDA out of memory"):
         await SentenceTransformerEmbedder("m", loader=lambda n, d: Exploding()).embed_query("q")
+    monkeypatch.setitem(sys.modules, "sentence_transformers", None)
     with pytest.raises(ConfigurationError, match="pip install sentence-transformers"):
-        SentenceTransformerEmbedder("m")._load()  # the package is not installed here
+        SentenceTransformerEmbedder("m")._load()
 
 
 # ---- cloud, through LiteLLM -----------------------------------------------------------------------------------------------
@@ -204,12 +216,23 @@ async def test_litellm_embedder_sorts_by_index_and_forwards_settings():
         seen.update(kw)
         return {"data": [{"index": 1, "embedding": [0, 1]}, {"index": 0, "embedding": [1, 0]}]}
 
-    e = LiteLlmEmbedder("cohere/embed-english-v3.0", api_key="k", api_base="https://x", timeout_sec=9,
-                        extra={"input_type": "search_document"}, embed_fn=fake)
+    e = LiteLlmEmbedder(
+        "cohere/embed-english-v3.0",
+        api_key="k",
+        api_base="https://x",
+        timeout_sec=9,
+        extra={"input_type": "search_document"},
+        embed_fn=fake,
+    )
     e.normalize = False
     assert await e.embed_documents(["first", "second"]) == [[1.0, 0.0], [0.0, 1.0]]
     assert seen["model"] == "cohere/embed-english-v3.0" and seen["input"] == ["first", "second"]
-    assert (seen["api_key"], seen["api_base"], seen["timeout"], seen["input_type"]) == ("k", "https://x", 9, "search_document")
+    assert (seen["api_key"], seen["api_base"], seen["timeout"], seen["input_type"]) == (
+        "k",
+        "https://x",
+        9,
+        "search_document",
+    )
 
 
 async def test_litellm_embedder_object_responses_and_errors():
@@ -236,18 +259,30 @@ async def test_litellm_embedder_object_responses_and_errors():
 
 
 def test_config_builds_every_provider_and_passes_settings_down():
-    cfg = EmbeddingConfig(provider="hash", model="x", dimensions=32, batch_size=7, normalize=False,
-                          query_prefix="q: ", document_prefix="d: ")
+    cfg = EmbeddingConfig(
+        provider="hash",
+        model="x",
+        dimensions=32,
+        batch_size=7,
+        normalize=False,
+        query_prefix="q: ",
+        document_prefix="d: ",
+    )
     e = cfg.build()
     assert (e.batch_size, e.normalize, e.query_prefix, e.document_prefix) == (7, False, "q: ", "d: ")
     assert type(EmbeddingConfig(model="nomic-embed-text").build()).__name__ == "OllamaEmbedder"  # the default
     for name in ("sentence-transformers", "huggingface"):
-        assert type(EmbeddingConfig(provider=name, model="BAAI/bge-small-en-v1.5").build()).__name__ == "SentenceTransformerEmbedder"
+        assert (
+            type(EmbeddingConfig(provider=name, model="BAAI/bge-small-en-v1.5").build()).__name__
+            == "SentenceTransformerEmbedder"
+        )
 
 
 def test_cloud_config_reads_the_key_from_the_environment_by_name(monkeypatch):
     monkeypatch.setenv("COHERE_API_KEY", "key-123")
-    e = EmbeddingConfig(provider="litellm", model="cohere/embed-english-v3.0", api_key_env="COHERE_API_KEY").build()
+    e = EmbeddingConfig(
+        provider="litellm", model="cohere/embed-english-v3.0", api_key_env="COHERE_API_KEY"
+    ).build()
     assert type(e).__name__ == "LiteLlmEmbedder" and e._api_key == "key-123"
     monkeypatch.delenv("COHERE_API_KEY")
     with pytest.raises(ConfigurationError, match="COHERE_API_KEY"):

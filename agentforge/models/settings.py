@@ -1,8 +1,9 @@
-﻿"""Native environment-backed settings for agentforge's direct LLM providers.
+"""Native environment-backed settings for agentforge's direct LLM providers.
 
 This module intentionally contains framework LLM settings only. Application-specific paths,
 state databases, and service settings belong to the application using agentforge.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
@@ -54,7 +55,7 @@ class LlmSettings(BaseSettings):
     timeout_sec: float = 60.0
 
     @model_validator(mode="after")
-    def validate_selected_provider(self) -> "LlmSettings":
+    def validate_selected_provider(self) -> LlmSettings:
         if self.llm_provider == "gemini":
             if not self._secret_value(self.gemini_api_key):
                 raise ValueError("GEMINI_API_KEY is required when LLM_PROVIDER=gemini")
@@ -72,8 +73,7 @@ class LlmSettings(BaseSettings):
                 missing.append("AZURE_OPENAI_API_VERSION")
             if missing:
                 raise ValueError(
-                    "Azure OpenAI configuration missing for LLM_PROVIDER=azure: "
-                    + ", ".join(missing)
+                    "Azure OpenAI configuration missing for LLM_PROVIDER=azure: " + ", ".join(missing)
                 )
         return self
 

@@ -1,21 +1,22 @@
-﻿"""SDLC Master Orchestrator.
+"""SDLC Master Orchestrator.
 
 Combines the native Router Agent, General Advisory Agent, and the Sequential SDLC Pipeline.
 Handles Dual Intake Modes:
 - Mode A: Meeting Minutes / Specification file ingestion
 - Mode B: Autonomous Knowledge Exploration (Zero upload)
 """
+
 from __future__ import annotations
 
 import json
 import logging
 import re
 import uuid
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from agentforge import Runner
-from agentforge.agents.workflow import RouterAgent
 from examples.sdlc_agent.agents.general_talk_agent import create_general_talk_agent
 from examples.sdlc_agent.agents.hitl_approval_agent import HITLApprovalAgent
 from examples.sdlc_agent.agents.router_agent import create_router_agent, create_sdlc_router
@@ -68,8 +69,24 @@ class SDLCOrchestrator:
         lower = user_input.lower().strip()
 
         # Fast-path keywords for obvious SDLC tasks
-        if any(w in lower for w in ("crd", "user stor", "sdd", "withdrawal", "mom", "pipeline", "meeting minute", "change request")):
-            return {"route": "sdlc_pipeline", "confidence": 0.95, "reason": "SDLC engineering keyword detected"}
+        if any(
+            w in lower
+            for w in (
+                "crd",
+                "user stor",
+                "sdd",
+                "withdrawal",
+                "mom",
+                "pipeline",
+                "meeting minute",
+                "change request",
+            )
+        ):
+            return {
+                "route": "sdlc_pipeline",
+                "confidence": 0.95,
+                "reason": "SDLC engineering keyword detected",
+            }
 
         # Fast-path for casual greetings
         if lower in {"hi", "hello", "hey", "who are you", "what can you do", "help"}:

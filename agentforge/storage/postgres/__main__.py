@@ -1,5 +1,6 @@
-﻿"""python -m agentforge.storage.postgres migrate --dsn postgresql://... [--dimensions 768]
-   python -m agentforge.storage.postgres status  --dsn postgresql://..."""
+"""python -m agentforge.storage.postgres migrate --dsn postgresql://... [--dimensions 768]
+python -m agentforge.storage.postgres status  --dsn postgresql://..."""
+
 import argparse
 import asyncio
 import os

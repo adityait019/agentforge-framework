@@ -10,9 +10,8 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
 
-from evals.schemas.result import CaseResult, EvaluationReport
+from evals.schemas.result import EvaluationReport
 
 
 class HtmlReporter:
@@ -31,73 +30,81 @@ class HtmlReporter:
                 events_data = []
                 if t.trace and t.trace.events:
                     for ev in t.trace.events:
-                        events_data.append({
-                            "kind": ev.kind,
-                            "author": ev.author,
-                            "text": ev.text,
-                            "data": ev.data,
-                            "is_final": ev.is_final,
-                        })
+                        events_data.append(
+                            {
+                                "kind": ev.kind,
+                                "author": ev.author,
+                                "text": ev.text,
+                                "data": ev.data,
+                                "is_final": ev.is_final,
+                            }
+                        )
 
                 tool_calls_data = []
                 if t.trace and t.trace.tool_calls:
                     for tc in t.trace.tool_calls:
-                        tool_calls_data.append({
-                            "tool": tc.tool,
-                            "arguments": tc.arguments,
-                            "result": str(tc.result) if tc.result is not None else None,
-                            "error": tc.error,
-                            "duration_ms": tc.duration_ms,
-                        })
+                        tool_calls_data.append(
+                            {
+                                "tool": tc.tool,
+                                "arguments": tc.arguments,
+                                "result": str(tc.result) if tc.result is not None else None,
+                                "error": tc.error,
+                                "duration_ms": tc.duration_ms,
+                            }
+                        )
 
-                trials_data.append({
-                    "trial_index": t.trial_index,
-                    "passed": t.passed,
-                    "score": t.score,
-                    "latency_sec": t.latency_sec,
-                    "trace_id": t.trace_id,
-                    "error": t.error,
-                    "error_category": t.error_category,
-                    "final_output": t.trace.final_output if t.trace else "",
-                    "events": events_data,
-                    "tool_calls": tool_calls_data,
-                    "verdicts": [
-                        {
-                            "grader_name": v.grader_name,
-                            "passed": v.passed,
-                            "score": v.score,
-                            "rationale": v.rationale,
-                            "assertions": [
-                                {
-                                    "type": a.assertion_type,
-                                    "passed": a.passed,
-                                    "message": a.message,
-                                }
-                                for a in v.assertions
-                            ],
-                        }
-                        for v in t.verdicts
-                    ],
-                })
+                trials_data.append(
+                    {
+                        "trial_index": t.trial_index,
+                        "passed": t.passed,
+                        "score": t.score,
+                        "latency_sec": t.latency_sec,
+                        "trace_id": t.trace_id,
+                        "error": t.error,
+                        "error_category": t.error_category,
+                        "final_output": t.trace.final_output if t.trace else "",
+                        "events": events_data,
+                        "tool_calls": tool_calls_data,
+                        "verdicts": [
+                            {
+                                "grader_name": v.grader_name,
+                                "passed": v.passed,
+                                "score": v.score,
+                                "rationale": v.rationale,
+                                "assertions": [
+                                    {
+                                        "type": a.assertion_type,
+                                        "passed": a.passed,
+                                        "message": a.message,
+                                    }
+                                    for a in v.assertions
+                                ],
+                            }
+                            for v in t.verdicts
+                        ],
+                    }
+                )
 
-            cases_payload.append({
-                "case_id": c.case_id,
-                "case_name": c.case_name,
-                "category": c.category.value,
-                "eval_type": c.eval_type,
-                "risk_level": c.risk_level.value,
-                "passed": c.passed,
-                "score": c.score,
-                "latency_sec": c.latency_sec,
-                "total_trials": c.total_trials,
-                "successful_trials": c.successful_trials,
-                "pass_at_k": c.pass_at_k,
-                "pass_pow_k": c.pass_pow_k,
-                "consistency_rate": c.consistency_rate,
-                "primary_error": c.primary_error_category,
-                "has_safety_violation": c.has_safety_violation,
-                "trials": trials_data,
-            })
+            cases_payload.append(
+                {
+                    "case_id": c.case_id,
+                    "case_name": c.case_name,
+                    "category": c.category.value,
+                    "eval_type": c.eval_type,
+                    "risk_level": c.risk_level.value,
+                    "passed": c.passed,
+                    "score": c.score,
+                    "latency_sec": c.latency_sec,
+                    "total_trials": c.total_trials,
+                    "successful_trials": c.successful_trials,
+                    "pass_at_k": c.pass_at_k,
+                    "pass_pow_k": c.pass_pow_k,
+                    "consistency_rate": c.consistency_rate,
+                    "primary_error": c.primary_error_category,
+                    "has_safety_violation": c.has_safety_violation,
+                    "trials": trials_data,
+                }
+            )
 
         json_data = json.dumps(cases_payload)
 
@@ -341,7 +348,7 @@ class HtmlReporter:
       </div>
       <div class="kpi-card">
         <div class="kpi-title">Safety Failures</div>
-        <div class="kpi-value" style="color: {'var(--pass)' if s.safety_failures == 0 else 'var(--fail)'};">{s.safety_failures}</div>
+        <div class="kpi-value" style="color: {"var(--pass)" if s.safety_failures == 0 else "var(--fail)"};">{s.safety_failures}</div>
         <div class="kpi-sub">Hard security tripwires</div>
       </div>
     </div>
@@ -521,4 +528,3 @@ class HtmlReporter:
         out.parent.mkdir(parents=True, exist_ok=True)
         with open(out, "w", encoding="utf-8") as f:
             f.write(html)
-

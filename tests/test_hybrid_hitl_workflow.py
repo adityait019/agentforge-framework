@@ -1,41 +1,26 @@
 """Unit and integration tests for the Hybrid Human-In-The-Loop Multi-Agent Workflow."""
+
 from __future__ import annotations
 
 import pytest
 
-from agentforge import EventKind, Runner
+from agentforge import Runner
 from agentforge.sessions import InMemorySessionService
 from examples.hybrid_hitl_workflow.agents.approval import (
-    ApprovalAction,
     ApprovalAgent,
-    CheckpointDecision,
 )
-from examples.hybrid_hitl_workflow.agents.general_talk import create_general_talk_agent
-from examples.hybrid_hitl_workflow.agents.planner import create_planner_agent
-from examples.hybrid_hitl_workflow.agents.researcher import (
-    create_market_research_agent,
-    create_research_agent,
-    create_tech_research_agent,
-)
-from examples.hybrid_hitl_workflow.agents.reviewer import create_reviewer_agent
-from examples.hybrid_hitl_workflow.agents.writer import create_writer_agent
 from examples.hybrid_hitl_workflow.configs.settings import HITLMode, WorkflowConfig
 from examples.hybrid_hitl_workflow.workflows.hybrid_orchestrator import (
-    HybridTaskWorkflow,
     create_hybrid_hitl_assistant,
 )
 from examples.hybrid_hitl_workflow.workflows.parallel_research import (
     ParallelResearchHITLWorkflow,
-    create_native_parallel_research_agent,
-    merge_research_dossiers,
 )
 from examples.hybrid_hitl_workflow.workflows.refinement_loop import (
     RefinementLoopHITLWorkflow,
-    create_native_loop_agent,
 )
 from examples.hybrid_hitl_workflow.workflows.sequential_pipeline import (
     SequentialHITLPipeline,
-    create_native_sequential_pipeline,
 )
 
 
@@ -113,10 +98,12 @@ async def test_parallel_research_workflow(scripted_config: WorkflowConfig) -> No
 async def test_refinement_loop_workflow(scripted_config: WorkflowConfig) -> None:
     """Verify RefinementLoopHITLWorkflow incorporates feedback across loop iterations."""
     approver = ApprovalAgent(config=scripted_config)
-    approver.set_scripted_decisions([
-        {"action": "modify", "feedback": "Make it concise and mention enterprise compliance."},
-        {"action": "approve", "feedback": "Approved."},
-    ])
+    approver.set_scripted_decisions(
+        [
+            {"action": "modify", "feedback": "Make it concise and mention enterprise compliance."},
+            {"action": "approve", "feedback": "Approved."},
+        ]
+    )
 
     loop_wf = RefinementLoopHITLWorkflow(config=scripted_config, approval_agent=approver)
     svc = InMemorySessionService()
@@ -131,12 +118,14 @@ async def test_refinement_loop_workflow(scripted_config: WorkflowConfig) -> None
 async def test_sequential_hitl_pipeline(scripted_config: WorkflowConfig) -> None:
     """Verify 4-stage sequential pipeline runs through all checkpoints in order."""
     approver = ApprovalAgent(config=scripted_config)
-    approver.set_scripted_decisions([
-        {"action": "approve"},  # Planner
-        {"action": "approve"},  # Research
-        {"action": "approve"},  # Writer
-        {"action": "approve"},  # Reviewer
-    ])
+    approver.set_scripted_decisions(
+        [
+            {"action": "approve"},  # Planner
+            {"action": "approve"},  # Research
+            {"action": "approve"},  # Writer
+            {"action": "approve"},  # Reviewer
+        ]
+    )
 
     seq_wf = SequentialHITLPipeline(config=scripted_config, approval_agent=approver)
     svc = InMemorySessionService()
@@ -151,13 +140,15 @@ async def test_sequential_hitl_pipeline(scripted_config: WorkflowConfig) -> None
 async def test_hybrid_task_workflow_end_to_end(scripted_config: WorkflowConfig) -> None:
     """Verify end-to-end master hybrid orchestrator with dynamic checkpoints and final governance."""
     approver = ApprovalAgent(config=scripted_config)
-    approver.set_scripted_decisions([
-        {"action": "approve"},  # Planner checkpoint
-        {"action": "approve"},  # Parallel research checkpoint
-        {"action": "modify", "feedback": "Emphasize security and audit trails."},  # Writer round 1
-        {"action": "approve"},  # Writer round 2
-        {"action": "approve"},  # Reviewer checkpoint
-    ])
+    approver.set_scripted_decisions(
+        [
+            {"action": "approve"},  # Planner checkpoint
+            {"action": "approve"},  # Parallel research checkpoint
+            {"action": "modify", "feedback": "Emphasize security and audit trails."},  # Writer round 1
+            {"action": "approve"},  # Writer round 2
+            {"action": "approve"},  # Reviewer checkpoint
+        ]
+    )
 
     assistant = create_hybrid_hitl_assistant(scripted_config, approval_agent=approver)
     svc = InMemorySessionService()
@@ -177,6 +168,7 @@ async def test_hybrid_task_workflow_end_to_end(scripted_config: WorkflowConfig) 
 async def test_fastapi_endpoints() -> None:
     """Verify FastAPI backend endpoints for health, direct chat, workflow start and status."""
     import httpx
+
     from examples.hybrid_hitl_workflow.server import app
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
@@ -191,11 +183,14 @@ async def test_fastapi_endpoints() -> None:
         assert "reply" in res.json()
 
         # 3. Start workflow
-        res = await client.post("/api/workflow/start", json={
-            "prompt": "Analyze enterprise architecture",
-            "mode": "chat",
-            "user_id": "test_u",
-        })
+        res = await client.post(
+            "/api/workflow/start",
+            json={
+                "prompt": "Analyze enterprise architecture",
+                "mode": "chat",
+                "user_id": "test_u",
+            },
+        )
         assert res.status_code == 200
         data = res.json()
         assert "session_id" in data
@@ -214,6 +209,7 @@ def test_gradio_ui_build() -> None:
     if not hasattr(gr, "themes"):
         pytest.skip("gradio package with themes is not installed")
     from examples.hybrid_hitl_workflow.ui import build_gradio_ui
+
     blocks = build_gradio_ui()
     assert blocks is not None
     assert blocks.title == "agentforge Hybrid HITL Multi-Agent Studio"

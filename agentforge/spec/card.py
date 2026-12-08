@@ -1,4 +1,5 @@
-﻿"""Agent card export/import: the JSON document other systems read to discover an agent."""
+"""Agent card export/import: the JSON document other systems read to discover an agent."""
+
 import json
 from collections.abc import Mapping
 from pathlib import Path

@@ -1,4 +1,4 @@
-﻿"""Phase 7 offline demo — run with:   python examples/workflow_demo.py
+"""Phase 7 offline demo — run with:   python examples/workflow_demo.py
 
 Demonstrates all four workflow agents using MockLlm (no API key needed):
 
@@ -8,11 +8,11 @@ Demonstrates all four workflow agents using MockLlm (no API key needed):
 4. RouterAgent     – triage agent routes to billing or shipping specialist
 5. Nested          – SequentialAgent inside a ParallelAgent
 """
+
 import asyncio
 
 from agentforge import (
     Agent,
-    Event,
     EventKind,
     MockLlm,
     Runner,
@@ -21,7 +21,6 @@ from agentforge import (
 from agentforge.agents.sub import as_tool
 from agentforge.agents.workflow import LoopAgent, ParallelAgent, RouterAgent, SequentialAgent
 from agentforge.sessions import InMemorySessionService
-
 
 # -- helpers --------------------------------------------------------------------
 
@@ -38,7 +37,7 @@ def echo_agent(name: str, reply: str, description: str = "") -> Agent:
 def banner(title: str) -> None:
     print(f"\n{'-' * 60}")
     print(f"  {title}")
-    print('-' * 60)
+    print("-" * 60)
 
 
 async def run(agent, message: str, *, label: str) -> None:
@@ -177,10 +176,12 @@ async def demo_agent_tool() -> None:
     expert_tool = as_tool(specialist, description="Delegate to the domain expert for deep analysis.")
 
     orchestrator = Agent(
-        model=MockLlm([
-            tool_call("expert", input="Please analyse the data for me."),
-            "Based on the expert's analysis: everything looks fine.",
-        ]),
+        model=MockLlm(
+            [
+                tool_call("expert", input="Please analyse the data for me."),
+                "Based on the expert's analysis: everything looks fine.",
+            ]
+        ),
         name="orchestrator",
         description="Orchestrator that delegates to experts.",
         instruction="Use tools when needed.",
@@ -191,7 +192,7 @@ async def demo_agent_tool() -> None:
     svc = InMemorySessionService()
     runner = Runner(orchestrator, session_service=svc, validate_config=False)
     result = await runner.run("Can you analyse the latest data?", user_id="demo")
-    print(f"  Input : 'Can you analyse the latest data?'")
+    print("  Input : 'Can you analyse the latest data?'")
     print(f"  Output: {result.text!r}")
     session = await svc.get_session(app_name="agentforge", user_id="demo", session_id=result.session_id)
     if session:

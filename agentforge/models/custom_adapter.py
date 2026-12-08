@@ -1,4 +1,5 @@
 """Direct HTTP adapters for Azure OpenAI and Gemini; no LiteLLM dependency."""
+
 from __future__ import annotations
 
 import json
@@ -44,11 +45,12 @@ def _from_openai_response(raw: Any) -> LlmResponse:
     message = _get(choice, "message")
     if message is None:
         raise LlmError("Model response has no message.")
-    
+
     thinking_content = _get(message, "reasoning_content")
     content = _get(message, "content")
     if thinking_content is None and content:
         import re
+
         m = re.match(r"\s*<think>(.*?)</think>\s*(.*)", content, re.DOTALL)
         if m:
             thinking_content = m.group(1).strip()
@@ -119,7 +121,8 @@ def _gemini_schema(schema: dict[str, Any]) -> dict[str, Any]:
         result["type"] = result["type"].upper()
     if isinstance(result.get("properties"), dict):
         result["properties"] = {
-            key: _gemini_schema(value) for key, value in result["properties"].items()
+            key: _gemini_schema(value)
+            for key, value in result["properties"].items()
             if isinstance(value, dict)
         }
     if isinstance(result.get("items"), dict):
@@ -158,7 +161,9 @@ def _gemini_contents(messages: list[Message]) -> tuple[dict[str, Any] | None, li
             contents.append(
                 {
                     "role": "user",
-                    "parts": [{"functionResponse": {"name": message.name or "tool", "response": response_value}}],
+                    "parts": [
+                        {"functionResponse": {"name": message.name or "tool", "response": response_value}}
+                    ],
                 }
             )
     system_instruction = {"parts": system_parts} if system_parts else None
@@ -242,6 +247,7 @@ class CustomLlm(BaseLlm):
     async def generate(self, request: LlmRequest) -> LlmResponse:
         if self._completion_fn is not None:
             import inspect
+
             try:
                 payload = self._azure_payload(request)
                 payload["model"] = self.model_name
@@ -278,7 +284,10 @@ class CustomLlm(BaseLlm):
                 elif self.backend == "openai":
                     response = await client.post(
                         self._openai_url(),
-                        headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"},
+                        headers={
+                            "Authorization": f"Bearer {self._api_key}",
+                            "Content-Type": "application/json",
+                        },
                         json=self._openai_payload(request),
                     )
                     response.raise_for_status()
@@ -302,7 +311,9 @@ class CustomLlm(BaseLlm):
         except (ValueError, TypeError, KeyError) as exc:
             raise LlmError(f"Invalid response from {self.backend} model {self.model_name}: {exc}") from exc
         except Exception as exc:
-            raise LlmError(f"{type(exc).__name__} calling {self.backend} model {self.model_name}: {exc}") from exc
+            raise LlmError(
+                f"{type(exc).__name__} calling {self.backend} model {self.model_name}: {exc}"
+            ) from exc
 
     def _azure_url(self) -> str:
         endpoint = (self.config.api_base or "").rstrip("/")
@@ -313,7 +324,8 @@ class CustomLlm(BaseLlm):
             raise ConfigurationError("extra['api_version'] is required for custom_azure.")
         deployment_name = self.config.model.removeprefix("azure/")
         deployment = quote(deployment_name, safe="")
-        return f"{endpoint}/openai/deployments/{deployment}/chat/completions?api-version={quote(str(api_version), safe='')}"
+        ver = quote(str(api_version), safe="")
+        return f"{endpoint}/openai/deployments/{deployment}/chat/completions?api-version={ver}"
 
     def _azure_payload(self, request: LlmRequest) -> dict[str, Any]:
         payload: dict[str, Any] = {"messages": _openai_messages(request.messages)}
@@ -375,9 +387,7 @@ class CustomLlm(BaseLlm):
             if key not in {"api_version", "backend"}:
                 generation[key] = value
         if self.config.thinking_budget_tokens is not None:
-            generation["thinkingConfig"] = {
-                "thinkingBudget": self.config.thinking_budget_tokens
-            }
+            generation["thinkingConfig"] = {"thinkingBudget": self.config.thinking_budget_tokens}
         if generation:
             payload["generationConfig"] = generation
         if request.tools:
@@ -407,6 +417,7 @@ def register_custom_providers() -> None:
     Factories are stateless: credentials are resolved at build time through agentforge's
     ``api_key_env`` secret lookup. This keeps multiple settings/configurations isolated.
     """
+
     @register_provider("custom_azure")
     @register_provider("azure")
     def _azure_factory(config: LlmConfig) -> BaseLlm:
@@ -429,7 +440,11 @@ def register_custom_providers() -> None:
         backend = config.extra.get("backend")
         if not backend:
             lower = config.model.lower()
-            if "azure" in lower or config.extra.get("api_version") or "openai.azure.com" in (config.api_base or ""):
+            if (
+                "azure" in lower
+                or config.extra.get("api_version")
+                or "openai.azure.com" in (config.api_base or "")
+            ):
                 backend = "azure"
             elif "gemini" in lower:
                 backend = "gemini"
@@ -442,4 +457,3 @@ def register_custom_providers() -> None:
 
 # Make provider names available as soon as this module is imported.
 register_custom_providers()
-

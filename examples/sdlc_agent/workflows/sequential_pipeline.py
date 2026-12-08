@@ -1,18 +1,19 @@
-﻿"""Sequential SDLC Pipeline.
+"""Sequential SDLC Pipeline.
 
 Executes the staged SDLC workflow:
 Stage 1 (SDLC-01 CRD) -> Stage 2 (SDLC-02 User Stories) -> Stage 3 (SDLC-03 Solution Architecture & SDLC-04 Security in Parallel)
 with native agentforge workflow primitives, automated Evaluator quality loops, and Human-In-The-Loop review gates between every stage.
 """
+
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any, Callable
+from typing import Any
 
 from agentforge.agents.workflow import ParallelAgent, SequentialAgent
 from examples.sdlc_agent.agents.hitl_approval_agent import (
-    CheckpointVerdict,
     HITLApprovalAgent,
     HITLDecisionAction,
 )
@@ -29,10 +30,8 @@ from examples.sdlc_agent.evaluators.architecture_evaluator import ArchitectureEv
 from examples.sdlc_agent.evaluators.crd_evaluator import CRDEvaluator
 from examples.sdlc_agent.evaluators.user_story_evaluator import UserStoryEvaluator
 from examples.sdlc_agent.tools.artifact_exporter import ArtifactExporter
-from examples.sdlc_agent.tools.mom_parser import MoMParser, ParsedMoM
 from examples.sdlc_agent.tools.rag_client import RAGClient
 from examples.sdlc_agent.workflows.evaluator_loop import (
-    EvaluatorLoopAgent,
     create_evaluator_loop_agent,
     run_evaluator_loop,
 )
@@ -494,7 +493,9 @@ class SequentialSDLCPipeline:
             )
 
             state.stage_3_status = StageStatus.EVALUATING
-            state.log("Stage 3: Running ParallelAgent with Generator-Evaluator loop (Quality Threshold: 90/100)...")
+            state.log(
+                "Stage 3: Running ParallelAgent with Generator-Evaluator loop (Quality Threshold: 90/100)..."
+            )
             notify()
 
             arch_draft, arch_eval, arch_retries = await run_evaluator_loop(

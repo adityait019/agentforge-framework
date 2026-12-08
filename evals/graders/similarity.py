@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from typing import Sequence
+from collections.abc import Sequence
 
 from evals.graders.base import BaseGrader
 from evals.schemas.case import AssertionType, EvalCase

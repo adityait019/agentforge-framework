@@ -3,6 +3,7 @@
 A handler that crashes is caught by the framework (approvals fail closed), so the script still
 exits 0. Only the output reveals it. This is the test that would have caught that.
 """
+
 import os
 import subprocess
 import sys
@@ -37,7 +38,10 @@ EXPECTED = {
 def test_example_runs_and_prints_what_it_should(script):
     done = subprocess.run(
         [sys.executable, str(EXAMPLES / script)],
-        capture_output=True, text=True, encoding="utf-8", timeout=60,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
         env={**os.environ, "PYTHONIOENCODING": "utf-8", "OPENAI_API_KEY": ""},
     )
     assert done.returncode == 0, done.stderr

@@ -1,8 +1,9 @@
-﻿"""Task routes.
+"""Task routes.
 
 GET  /v1/tasks          – list available tasks
 POST /v1/tasks/{name}   – run a task directly (no model); 202+Location for background jobs
 """
+
 from __future__ import annotations
 
 import logging

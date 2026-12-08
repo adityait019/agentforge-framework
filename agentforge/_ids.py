@@ -1,4 +1,5 @@
 """Tiny id helper."""
+
 import uuid
 
 

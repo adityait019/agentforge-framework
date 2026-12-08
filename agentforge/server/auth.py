@@ -1,4 +1,4 @@
-﻿"""Authentication: Authenticator ABC, Principal, ApiKeyAuth, DevAuth.
+"""Authentication: Authenticator ABC, Principal, ApiKeyAuth, DevAuth.
 
 Keys are stored as SHA-256 digests — the raw key is never kept in memory after registration.
 Keys shorter than 16 characters are rejected. Keys are never logged or echoed.
@@ -8,6 +8,7 @@ Usage::
     auth = ApiKeyAuth.from_env()          # reads agentforge_API_KEYS env var (comma-separated)
     auth = ApiKeyAuth({"key1": "alice", "key2": "bob-approver"})   # user_id or "user:roles"
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -26,6 +27,7 @@ _MIN_KEY_LEN = 16
 @dataclass(frozen=True)
 class Principal:
     """An authenticated caller."""
+
     user_id: str
     roles: frozenset[str] = field(default_factory=frozenset)
 
@@ -57,9 +59,7 @@ class ApiKeyAuth(Authenticator):
         self._map: dict[str, Principal] = {}
         for raw_key, spec in keys.items():
             if len(raw_key) < _MIN_KEY_LEN:
-                raise ValueError(
-                    f"API key for {spec!r} is too short (minimum {_MIN_KEY_LEN} characters)."
-                )
+                raise ValueError(f"API key for {spec!r} is too short (minimum {_MIN_KEY_LEN} characters).")
             digest = _digest(raw_key)
             if ":" in spec:
                 uid, roles_part = spec.split(":", 1)
@@ -74,7 +74,7 @@ class ApiKeyAuth(Authenticator):
         return self._map.get(_digest(token))
 
     @classmethod
-    def from_env(cls, env_var: str = "agentforge_API_KEYS") -> "ApiKeyAuth":
+    def from_env(cls, env_var: str = "agentforge_API_KEYS") -> ApiKeyAuth:
         """Read key=spec pairs from an environment variable.
 
         Entries can be separated by semicolons or commas.
@@ -100,7 +100,8 @@ class ApiKeyAuth(Authenticator):
                 keys[current_k] = f"{keys[current_k]},{part}"
             else:
                 raise ValueError(
-                    f"Bad entry in {env_var}: {part!r}. Expected format: key=user_id or key=user_id:role1,role2"
+                    f"Bad entry in {env_var}: {part!r}. "
+                    "Expected format: key=user_id or key=user_id:role1,role2"
                 )
         return cls(keys)
 

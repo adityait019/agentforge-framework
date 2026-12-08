@@ -1,12 +1,12 @@
-﻿"""Stage 1: Source Intake Agent (SDLC-01).
+"""Stage 1: Source Intake Agent (SDLC-01).
 
 Consumes raw input (MoM, Jira notes, or autonomous prompt) and RAG baseline evidence,
 producing a formal Change Request Document (CRD).
 """
+
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 from agentforge import (
     Agent,

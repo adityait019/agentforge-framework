@@ -1,18 +1,21 @@
-﻿"""Run:  python examples/quickstart.py
+"""Run:  python examples/quickstart.py
 
 Uses a real model if OPENAI_API_KEY is set (needs: pip install 'agentforge[litellm]'),
 otherwise a scripted MockLlm so the whole loop works offline.
 """
+
 import asyncio
+import json
 import os
 
-import json
-from agentforge import Agent, LlmConfig, MockLlm, ToolContext, tool, tool_call,EventKind, Event, Message
-from agentforge.runner import Runner
-from agentforge.sessions import InMemorySessionService
 from dotenv import load_dotenv
 
+from agentforge import Agent, EventKind, LlmConfig, ToolContext, tool
+from agentforge.runner import Runner
+from agentforge.sessions import InMemorySessionService
+
 load_dotenv(override=True)  # load .env file if present
+
 
 @tool
 def get_order_status(order_id: str, ctx: ToolContext) -> dict:
@@ -25,14 +28,11 @@ def get_order_status(order_id: str, ctx: ToolContext) -> dict:
     return {"order_id": order_id, "status": "shipped", "eta_days": 2}
 
 
-
-
-
-DEPLOYMENT_NAME=os.environ["DEPLOYMENT_NAME"]
-AZURE_API_KEY=os.environ['AZURE_API_KEY']
-AZURE_API_BASE=os.environ['AZURE_API_BASE']
-AZURE_API_VERSION=os.environ['AZURE_API_VERSION']
-MODEL=f"azure/{DEPLOYMENT_NAME}"
+DEPLOYMENT_NAME = os.environ["DEPLOYMENT_NAME"]
+AZURE_API_KEY = os.environ["AZURE_API_KEY"]
+AZURE_API_BASE = os.environ["AZURE_API_BASE"]
+AZURE_API_VERSION = os.environ["AZURE_API_VERSION"]
+MODEL = f"azure/{DEPLOYMENT_NAME}"
 
 # Configure for Azure OpenAI via LiteLLM
 llm_config = LlmConfig(
@@ -40,11 +40,11 @@ llm_config = LlmConfig(
     api_key_env="AZURE_API_KEY",
     api_base=AZURE_API_BASE,
     temperature=0.2,
-    extra={"api_version": AZURE_API_VERSION}
+    extra={"api_version": AZURE_API_VERSION},
 )
 
 
-INSTRUCTION="""
+INSTRUCTION = """
 You are a helpful assistant for domino's pizza orders. You can answer user questions and look up order status using the get_order_status tool.
 You have access to the following tool:
 - get_order_status(order_id: str) -> dict: Look up the status of an order
@@ -62,8 +62,9 @@ root_agent = Agent(
 )
 
 
-session=InMemorySessionService()
-runner=Runner(agent=root_agent,app_name="dominos",session_service=session,validate_config=True)
+session = InMemorySessionService()
+runner = Runner(agent=root_agent, app_name="dominos", session_service=session, validate_config=True)
+
 
 def print_event(event):
     print("\n" + "=" * 65)
@@ -94,18 +95,17 @@ def print_event(event):
         print(f"TOKEN USAGE: {event.usage}")
 
 
-
 async def main():
     print("Welcome to the Domino's Pizza Order Assistant!")
     print("Type 'exit' or 'quit' to end the session.\n")
-    session_id="abc_1234"
+    session_id = "abc_1234"
     while True:
-        user_input = input("User: ")
+        user_input = await asyncio.to_thread(input, "User: ")
         if user_input.lower() in ["exit", "quit"]:
             break
-        async for event in runner.run_stream(user_input,session_id=session_id):
+        async for event in runner.run_stream(user_input, session_id=session_id):
             print_event(event)
 
-if __name__ == "__main__":
 
+if __name__ == "__main__":
     asyncio.run(main())

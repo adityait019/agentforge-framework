@@ -1,15 +1,14 @@
-﻿"""Comprehensive tests for the agentforge distributed tracing subsystem."""
+"""Comprehensive tests for the agentforge distributed tracing subsystem."""
+
 from __future__ import annotations
 
-import asyncio
 import json
-import pytest
 from unittest.mock import AsyncMock, MagicMock
+
+import pytest
 
 from agentforge import (
     Agent,
-    ApprovalBroker,
-    ApprovalDecision,
     Event,
     EventKind,
     Message,
@@ -22,28 +21,26 @@ from agentforge import (
 from agentforge.server.app import create_app
 from agentforge.server.auth import DevAuth
 from agentforge.tracing import (
+    ConsoleSpanExporter,
+    InMemorySpanExporter,
+    JsonSpanExporter,
     Span,
-    SpanEvent,
     SpanKind,
     SpanStatus,
     Tracer,
-    InMemorySpanExporter,
-    ConsoleSpanExporter,
-    JsonSpanExporter,
     current_span,
-    current_trace_id,
     current_span_id,
+    current_trace_id,
     tracer,
 )
 from agentforge.tracing.semantic import (
-    GEN_AI_SYSTEM,
     GEN_AI_REQUEST_MODEL,
+    GEN_AI_SYSTEM,
     GEN_AI_USAGE_PROMPT_TOKENS,
-    GEN_AI_USAGE_COMPLETION_TOKENS,
     agentforge_AGENT_NAME,
+    agentforge_HITL_DECISION,
     agentforge_TOOL_NAME,
     agentforge_WORKFLOW_STEP,
-    agentforge_HITL_DECISION,
 )
 
 
@@ -143,7 +140,7 @@ def test_exporters():
 
     test_tracer = Tracer(service_name="exporter-test", exporters=[exporter, json_exporter, console_exporter])
 
-    with test_tracer.span("sample", attributes={"metric": 42}) as sp:
+    with test_tracer.span("sample", attributes={"metric": 42}):
         pass
 
     spans = exporter.get_finished_spans()
@@ -220,6 +217,7 @@ async def test_llm_agent_tool_tracing():
     exporter = InMemorySpanExporter()
     tracer.add_exporter(exporter)
     try:
+
         @tool
         def add(a: int, b: int) -> int:
             """Add two numbers."""
@@ -278,6 +276,7 @@ async def test_hitl_approval_tracing():
     exporter = InMemorySpanExporter()
     tracer.add_exporter(exporter)
     try:
+
         @tool(requires_human_approval=True)
         def delete_account(user_id: str) -> str:
             """Delete user account."""

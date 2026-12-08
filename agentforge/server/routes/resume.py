@@ -1,4 +1,5 @@
-﻿"""POST /v1/sessions/{session_id}/resume — answer multiple pending requests at once."""
+"""POST /v1/sessions/{session_id}/resume — answer multiple pending requests at once."""
+
 from __future__ import annotations
 
 import asyncio

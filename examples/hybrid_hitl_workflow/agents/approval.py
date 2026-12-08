@@ -1,24 +1,25 @@
-﻿"""ApprovalAgent: Human-In-The-Loop gatekeeper, dynamic agent selector, and feedback loop coordinator."""
+"""ApprovalAgent: Human-In-The-Loop gatekeeper, dynamic agent selector, and feedback loop coordinator."""
+
 from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
-from enum import Enum
-from typing import Any, Callable
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
 
 from agentforge.agents.base import BaseAgent
 from agentforge.agents.context import InvocationContext
-from agentforge.agents.sub import _child_app, _child_session_id
-from agentforge.agents.workflow import _emit, _make_emit_event, _run_child
+from agentforge.agents.workflow import _run_child
 from agentforge.events import Event, EventKind
 from agentforge.hitl import ApprovalBroker, ApprovalDecision, ApprovalRequest
 from agentforge.models.base import Message
 from examples.hybrid_hitl_workflow.configs.settings import HITLMode, WorkflowConfig
 
 
-class ApprovalAction(str, Enum):
+class ApprovalAction(StrEnum):
     """The human operator's verdict at a checkpoint."""
+
     APPROVE = "approve"
     MODIFY = "modify"
     REJECT = "reject"
@@ -27,6 +28,7 @@ class ApprovalAction(str, Enum):
 @dataclass
 class CheckpointDecision:
     """Represents a human or scripted decision at a workflow checkpoint."""
+
     action: ApprovalAction
     feedback: str = ""
     suggested_next_agent: str = ""
@@ -181,7 +183,11 @@ class ApprovalAgent(BaseAgent):
         print(f"{banner}")
 
         while True:
-            choice = (await asyncio.to_thread(input, "  Enter decision [A / M / R] (default: A): ")).strip().lower()
+            choice = (
+                (await asyncio.to_thread(input, "  Enter decision [A / M / R] (default: A): "))
+                .strip()
+                .lower()
+            )
             if not choice or choice in ("a", "approve", "yes", "y"):
                 print("  [OK] Output approved. Proceeding to next agent...")
                 return CheckpointDecision(
@@ -261,7 +267,9 @@ class ApprovalAgent(BaseAgent):
                 continue
 
         # If loop cap exceeded, proceed with warning
-        print(f"  [!] Maximum modification iterations ({max_iter}) reached. Auto-advancing with latest draft.")
+        print(
+            f"  [!] Maximum modification iterations ({max_iter}) reached. Auto-advancing with latest draft."
+        )
         sugg, rsn = self.suggest_next_agent(step_name)
         return last_output, CheckpointDecision(
             action=ApprovalAction.APPROVE,

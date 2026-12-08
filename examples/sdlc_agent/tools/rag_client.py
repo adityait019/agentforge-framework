@@ -1,4 +1,4 @@
-﻿"""RAG Client for SEL SDLC RAG Agent Runtime API.
+"""RAG Client for SEL SDLC RAG Agent Runtime API.
 
 Complies with API_REFERENCE.md contracts:
 - GET /health
@@ -11,11 +11,10 @@ Complies with API_REFERENCE.md contracts:
 
 Includes high-fidelity mock implementation when the live RAG backend is offline.
 """
+
 from __future__ import annotations
 
-import json
 import logging
-from dataclasses import dataclass, field
 from typing import Any
 
 logger = logging.getLogger("agentforge.sdlc.rag_client")
@@ -181,7 +180,7 @@ MOCK_KNOWLEDGE_CHUNKS = [
 
 class RAGClient:
     """Client for the SEL SDLC RAG Agent Runtime API.
-    
+
     Operates in live mode if the server at base_url is accessible, or switches to high-fidelity
     mock responses when mock_mode is enabled or the server is unavailable.
     """
@@ -201,6 +200,7 @@ class RAGClient:
         if not self.mock_mode:
             try:
                 import httpx
+
                 async with httpx.AsyncClient(timeout=3.0) as client:
                     resp = await client.get(f"{self.base_url}/health")
                     if resp.status_code == 200:
@@ -221,6 +221,7 @@ class RAGClient:
         if not self.mock_mode:
             try:
                 import httpx
+
                 async with httpx.AsyncClient(timeout=3.0) as client:
                     resp = await client.get(f"{self.base_url}/applications")
                     if resp.status_code == 200:
@@ -240,6 +241,7 @@ class RAGClient:
         if not self.mock_mode:
             try:
                 import httpx
+
                 async with httpx.AsyncClient(timeout=3.0) as client:
                     resp = await client.get(f"{self.base_url}/applications/{name}/validate")
                     if resp.status_code == 200:
@@ -263,6 +265,7 @@ class RAGClient:
         if not self.mock_mode:
             try:
                 import httpx
+
                 async with httpx.AsyncClient(timeout=3.0) as client:
                     resp = await client.get(f"{self.base_url}/applications/{name}/policies/{agent_id}")
                     if resp.status_code == 200:
@@ -287,6 +290,7 @@ class RAGClient:
         if not self.mock_mode:
             try:
                 import httpx
+
                 payload = {
                     "agent_id": agent_id,
                     "direct_input": direct_input,

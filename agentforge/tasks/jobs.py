@@ -1,4 +1,4 @@
-﻿"""Background jobs for long-running (is_async) tasks.
+"""Background jobs for long-running (is_async) tasks.
 
 Without a `JobStore` jobs live in this process only. With one (e.g. PostgresJobStore) every state
 change is saved, finished results stay readable after a restart, and a job whose worker died is
@@ -7,6 +7,7 @@ found and either re-run (idempotent tasks) or marked failed (everything else).
 Ownership works by LEASE: a running job's worker renews `lease_until` every lease_sec/3. A job
 whose lease has expired has no live worker, and exactly one process can claim it.
 """
+
 import asyncio
 import logging
 from abc import ABC, abstractmethod
@@ -83,21 +84,41 @@ class Job:
 
     def to_record(self) -> dict[str, Any]:
         return {
-            "job_id": self.id, "task": self.task, "user_id": self.user_id, "session_id": self.session_id,
-            "app_name": self.app_name, "arguments": self.arguments, "status": self.status.value,
-            "created_at": self.created_at, "started_at": self.started_at, "finished_at": self.finished_at,
-            "result_text": self.result_text, "error": self.error, "attempts": self.attempts,
-            "worker_id": self.worker_id, "lease_until": self.lease_until,
+            "job_id": self.id,
+            "task": self.task,
+            "user_id": self.user_id,
+            "session_id": self.session_id,
+            "app_name": self.app_name,
+            "arguments": self.arguments,
+            "status": self.status.value,
+            "created_at": self.created_at,
+            "started_at": self.started_at,
+            "finished_at": self.finished_at,
+            "result_text": self.result_text,
+            "error": self.error,
+            "attempts": self.attempts,
+            "worker_id": self.worker_id,
+            "lease_until": self.lease_until,
         }
 
     @classmethod
     def from_record(cls, r: Mapping[str, Any]) -> "Job":
         return cls(
-            id=r["job_id"], task=r["task"], user_id=r["user_id"], session_id=r["session_id"],
-            app_name=r["app_name"], arguments=dict(r["arguments"]), status=JobStatus(r["status"]),
-            created_at=r["created_at"], started_at=r["started_at"], finished_at=r["finished_at"],
-            result_text=r["result_text"], error=r["error"], attempts=r["attempts"],
-            worker_id=r["worker_id"], lease_until=r["lease_until"],
+            id=r["job_id"],
+            task=r["task"],
+            user_id=r["user_id"],
+            session_id=r["session_id"],
+            app_name=r["app_name"],
+            arguments=dict(r["arguments"]),
+            status=JobStatus(r["status"]),
+            created_at=r["created_at"],
+            started_at=r["started_at"],
+            finished_at=r["finished_at"],
+            result_text=r["result_text"],
+            error=r["error"],
+            attempts=r["attempts"],
+            worker_id=r["worker_id"],
+            lease_until=r["lease_until"],
         )
 
 
@@ -209,8 +230,13 @@ class TaskManager:
 
     def _new_job(self, task: TaskTool, arguments: dict[str, Any], ctx: ToolContext) -> Job:
         job = Job(
-            id=new_id("job_"), task=task.name, user_id=ctx.user_id, session_id=ctx.session_id,
-            app_name=ctx.app_name, arguments=dict(arguments), worker_id=self.worker_id,
+            id=new_id("job_"),
+            task=task.name,
+            user_id=ctx.user_id,
+            session_id=ctx.session_id,
+            app_name=ctx.app_name,
+            arguments=dict(arguments),
+            worker_id=self.worker_id,
             lease_until=_now() + timedelta(seconds=self.lease_sec),
         )
         self._jobs[job.id] = job
@@ -420,6 +446,14 @@ def make_job_tools(manager: TaskManager) -> list[FunctionTool]:
 
 
 __all__ = [
-    "Event", "EventKind", "InMemoryJobStore", "Job", "JobStatus", "JobStore", "RecoveryReport",
-    "Sequence", "TaskManager", "make_job_tools",
+    "Event",
+    "EventKind",
+    "InMemoryJobStore",
+    "Job",
+    "JobStatus",
+    "JobStore",
+    "RecoveryReport",
+    "Sequence",
+    "TaskManager",
+    "make_job_tools",
 ]

@@ -1,4 +1,5 @@
 """Agent: an LLM with instructions and tools, run in a call-model / run-tools loop."""
+
 import asyncio
 import inspect
 import json
@@ -226,7 +227,8 @@ class Agent(BaseAgent):
             log.warning(
                 "agent %s has tools that require approval (%s) but no approval_handler; "
                 "they will be denied until one is set",
-                name, ", ".join(gated),
+                name,
+                ", ".join(gated),
             )
 
         self.memory = memory
@@ -278,18 +280,25 @@ class Agent(BaseAgent):
                 app_name=job.app_name, user_id=job.user_id, session_id=job.session_id
             )
             return ToolContext(
-                state=session.state if session else {}, app_name=job.app_name, user_id=job.user_id,
-                session_id=job.session_id, agent_name=self.name, tool_call_id=new_id("call_"),
+                state=session.state if session else {},
+                app_name=job.app_name,
+                user_id=job.user_id,
+                session_id=job.session_id,
+                agent_name=self.name,
+                tool_call_id=new_id("call_"),
             )
 
         report = await manager.recover(
-            {t.name: t for t in self.tasks}, context_for=context_for,
+            {t.name: t for t in self.tasks},
+            context_for=context_for,
             rerun_idempotent=self.rerun_idempotent_jobs,
         )
         if report.rerun or report.failed:
             log.warning(
                 "agent %s recovered background jobs: %d re-run, %d marked failed",
-                self.name, len(report.rerun), len(report.failed),
+                self.name,
+                len(report.rerun),
+                len(report.failed),
             )
 
     @override
@@ -357,19 +366,19 @@ class Agent(BaseAgent):
                 },
             ) as llm_span:
                 try:
-                    request = LlmRequest(
-                        messages=await self._build_messages(ctx, recalled), tools=specs
-                    )
+                    request = LlmRequest(messages=await self._build_messages(ctx, recalled), tools=specs)
                     capture = content_capture_enabled()
                     if capture:  # recorded before the call so a failing call still shows its prompt
                         llm_span.set_attribute(GEN_AI_PROMPT, capture_messages(request.messages))
                     response = await self.llm.generate(request)
                     if response.usage:
-                        llm_span.set_attributes({
-                            GEN_AI_USAGE_PROMPT_TOKENS: response.usage.prompt_tokens,
-                            GEN_AI_USAGE_COMPLETION_TOKENS: response.usage.completion_tokens,
-                            GEN_AI_USAGE_TOTAL_TOKENS: response.usage.total_tokens,
-                        })
+                        llm_span.set_attributes(
+                            {
+                                GEN_AI_USAGE_PROMPT_TOKENS: response.usage.prompt_tokens,
+                                GEN_AI_USAGE_COMPLETION_TOKENS: response.usage.completion_tokens,
+                                GEN_AI_USAGE_TOTAL_TOKENS: response.usage.total_tokens,
+                            }
+                        )
                         cost = estimate_cost_usd(
                             str(model_id), response.usage.prompt_tokens, response.usage.completion_tokens
                         )
@@ -393,14 +402,15 @@ class Agent(BaseAgent):
             msg = response.message.model_copy(update={"role": "assistant", "thinking_content": None})
             if not msg.tool_calls:
                 yield Event(
-                    author=self.name, kind=EventKind.MESSAGE, message=msg,
-                    is_final=True, usage=response.usage,
+                    author=self.name,
+                    kind=EventKind.MESSAGE,
+                    message=msg,
+                    is_final=True,
+                    usage=response.usage,
                 )
                 return
 
-            yield Event(
-                author=self.name, kind=EventKind.TOOL_CALL, message=msg, usage=response.usage
-            )
+            yield Event(author=self.name, kind=EventKind.TOOL_CALL, message=msg, usage=response.usage)
             async for event in self._run_tool_calls(ctx, msg.tool_calls, {}):
                 yield event
                 if event.kind is EventKind.INTERRUPT:
@@ -419,8 +429,11 @@ class Agent(BaseAgent):
             return "", None
         try:
             found = await self.memory.search(
-                app_name=ctx.app_name, user_id=ctx.user_id, query=query,
-                limit=self.auto_recall, min_score=self.memory_min_score,
+                app_name=ctx.app_name,
+                user_id=ctx.user_id,
+                query=query,
+                limit=self.auto_recall,
+                min_score=self.memory_min_score,
             )
         except Exception:
             log.exception("agent %s: memory recall failed; continuing without it", self.name)
@@ -431,9 +444,13 @@ class Agent(BaseAgent):
             f"- {r.content}" for r in found
         )
         event = Event(
-            author=self.name, kind=EventKind.MEMORY_RECALLED,
-            data={"source": "auto", "memory_ids": [r.id for r in found],
-                  "scores": [round(r.score or 0.0, 4) for r in found]},
+            author=self.name,
+            kind=EventKind.MEMORY_RECALLED,
+            data={
+                "source": "auto",
+                "memory_ids": [r.id for r in found],
+                "scores": [round(r.score or 0.0, 4) for r in found],
+            },
         )
         return block, event
 
@@ -646,8 +663,13 @@ class Agent(BaseAgent):
                 return _Auth(call.arguments)
             tool.validate_arguments(call.arguments)
             result = await self.gate.request_approval(
-                tool, call.arguments, tool_ctx,
-                agent_name=self.name, reason=reason, emit=emit, allow_defer=allow_defer,
+                tool,
+                call.arguments,
+                tool_ctx,
+                agent_name=self.name,
+                reason=reason,
+                emit=emit,
+                allow_defer=allow_defer,
             )
             if isinstance(result, PendingRequest):
                 return _Auth(call.arguments, pending=result)

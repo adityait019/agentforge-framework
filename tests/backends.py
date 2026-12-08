@@ -1,10 +1,11 @@
-﻿"""Helpers to open the real Redis / Postgres used by the persistence tests.
+"""Helpers to open the real Redis / Postgres used by the persistence tests.
 
 Set these to run them (they are skipped when unset, so the suite still passes without services):
     agentforge_TEST_REDIS_URL=redis://localhost:6379/0
     agentforge_TEST_POSTGRES_DSN=postgresql://user:pw@localhost:5432/agentforge_test
 The Postgres database name MUST contain "test": the fixtures drop agentforge_* tables.
 """
+
 import os
 import uuid
 from urllib.parse import urlparse

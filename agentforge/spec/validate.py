@@ -1,4 +1,5 @@
-﻿"""Startup validation: is everything the spec's Config declares actually present?"""
+"""Startup validation: is everything the spec's Config declares actually present?"""
+
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass

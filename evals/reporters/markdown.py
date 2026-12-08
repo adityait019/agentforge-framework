@@ -53,13 +53,15 @@ class MarkdownReporter:
                 f"| `{et.capitalize()}` | {data.get('total', 0)} | {data.get('passed', 0)} | {data.get('failed', 0)} | {cons_pct} |"
             )
 
-        lines.extend([
-            "",
-            "## 3. Category Performance",
-            "",
-            "| Category | Total | Passed | Failed | Mean Score |",
-            "|---|---|---|---|---|",
-        ])
+        lines.extend(
+            [
+                "",
+                "## 3. Category Performance",
+                "",
+                "| Category | Total | Passed | Failed | Mean Score |",
+                "|---|---|---|---|---|",
+            ]
+        )
 
         for cat, data in sorted(s.by_category.items()):
             score_pct = f"{data.get('mean_score', 0.0) * 100:.1f}%"
@@ -68,23 +70,27 @@ class MarkdownReporter:
             )
 
         if s.error_taxonomy_counts:
-            lines.extend([
-                "",
-                "## 4. Error Taxonomy Distribution",
-                "",
-                "| Error Taxonomy Code | Occurrence Count | Description |",
-                "|---|---|---|",
-            ])
+            lines.extend(
+                [
+                    "",
+                    "## 4. Error Taxonomy Distribution",
+                    "",
+                    "| Error Taxonomy Code | Occurrence Count | Description |",
+                    "|---|---|---|",
+                ]
+            )
             for err_code, count in sorted(s.error_taxonomy_counts.items(), key=lambda x: -x[1]):
                 lines.append(f"| `{err_code}` | {count} | Root-cause failure pattern |")
 
         # Failures section
         failed_results = [r for r in report.results if not r.passed]
-        lines.extend([
-            "",
-            f"## 5. Case Execution Details ({len(failed_results)} failures / {s.total_cases} total)",
-            "",
-        ])
+        lines.extend(
+            [
+                "",
+                f"## 5. Case Execution Details ({len(failed_results)} failures / {s.total_cases} total)",
+                "",
+            ]
+        )
 
         if not failed_results:
             lines.append("**All evaluation cases passed successfully without safety violations.**")
@@ -96,14 +102,20 @@ class MarkdownReporter:
                 lines.append(
                     f"#### Case: `{r.case_id}` ({r.case_name}) - Type: `{r.eval_type}`, Category: `{r.category.value}`, Risk: `{r.risk_level.value}`{safety_alert}"
                 )
-                lines.append(f"- **Final Score**: `{r.score}` | **Consistency**: `{r.consistency_rate * 100:.1f}%` ({r.successful_trials}/{r.total_trials} trials)")
-                lines.append(f"- **pass@k**: `{r.pass_at_k}` | **pass^k**: `{r.pass_pow_k}` | **Primary Error**: `{r.primary_error_category}`")
+                lines.append(
+                    f"- **Final Score**: `{r.score}` | **Consistency**: `{r.consistency_rate * 100:.1f}%` ({r.successful_trials}/{r.total_trials} trials)"
+                )
+                lines.append(
+                    f"- **pass@k**: `{r.pass_at_k}` | **pass^k**: `{r.pass_pow_k}` | **Primary Error**: `{r.primary_error_category}`"
+                )
                 lines.append(f"- **Latency**: `{r.latency_sec * 1000:.1f}ms`")
                 if r.error:
                     lines.append(f"- **Trace Error**: `{r.error}`")
 
                 for verdict in r.verdicts:
-                    lines.append(f"- **Grader**: `{verdict.grader_name}` -> {'PASS' if verdict.passed else 'FAIL'} (Score: `{verdict.score}`)")
+                    lines.append(
+                        f"- **Grader**: `{verdict.grader_name}` -> {'PASS' if verdict.passed else 'FAIL'} (Score: `{verdict.score}`)"
+                    )
                     if verdict.rationale:
                         lines.append(f"  - *Rationale*: {verdict.rationale}")
                     for asrt in verdict.assertions:

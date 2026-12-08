@@ -1,16 +1,15 @@
-﻿import json
-import pytest
-import httpx
-from types import SimpleNamespace as NS
+import json
 
-from agentforge import Agent, CustomLlm, LlmConfig, LlmError, LlmSettings, Message, load_llm_config, tool
+import pytest
+
+from agentforge import Agent, CustomLlm, LlmConfig, LlmSettings, Message, load_llm_config, tool
 from agentforge.errors import ConfigurationError
-from agentforge.models.base import LlmRequest, ToolCall, ToolSpec
+from agentforge.models.base import LlmRequest, ToolCall
 from agentforge.models.custom_adapter import (
-    from_openai_response,
-    to_openai_messages,
     _from_gemini_response,
     _gemini_contents,
+    from_openai_response,
+    to_openai_messages,
 )
 
 

@@ -1,4 +1,4 @@
-﻿from typing import Any
+from typing import Any
 
 from agentforge._ids import new_id
 from agentforge.embeddings.base import BaseEmbedder

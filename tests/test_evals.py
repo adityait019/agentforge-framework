@@ -1,8 +1,7 @@
-﻿"""Tests verifying Phase 1 evaluation platform components."""
+"""Tests verifying Phase 1 evaluation platform components."""
 
 from __future__ import annotations
 
-import asyncio
 import pytest
 
 from evals.graders.deterministic import DeterministicGrader
@@ -35,9 +34,7 @@ def sample_trace() -> ExecutionTrace:
             RecordedEvent(kind="TOOL_RESULT", author="calculator", text="42"),
             RecordedEvent(kind="RUN_COMPLETED", author="system", text="Here is the calculated answer: 42."),
         ],
-        tool_calls=[
-            RecordedToolCall(tool="calculator", arguments={"expression": "6 * 7"}, result="42")
-        ],
+        tool_calls=[RecordedToolCall(tool="calculator", arguments={"expression": "6 * 7"}, result="42")],
     )
 
 
@@ -324,9 +321,9 @@ async def test_persistence_session_memory_eval() -> None:
 
 @pytest.mark.asyncio
 async def test_router_workflow_eval() -> None:
+    from agentforge.agents.workflow import RouterAgent
     from evals.adapters.agent_adapter import build_target_agent
     from evals.schemas.case import MockTurn, SubAgentSpec
-    from agentforge.agents.workflow import RouterAgent
 
     case = EvalCase(
         id="router_case_001",

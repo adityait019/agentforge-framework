@@ -1,4 +1,5 @@
-﻿"""Hybrid orchestrator: master workflow integrating Router, Planner, Parallel Research, Writer Loop, and Reviewer with HITL gates."""
+"""Hybrid orchestrator: master workflow integrating Router, Planner, Parallel Research, Writer Loop, and Reviewer with HITL gates."""
+
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -50,11 +51,15 @@ class HybridTaskWorkflow(BaseAgent):
         # =========================================================================
         # Stage 1: Strategic Planning + HITL Gate
         # =========================================================================
-        yield _make_emit_event(self.name, EventKind.SUB_AGENT_CALL, {
-            "sub_agent": self.planner.name,
-            "stage": "1_planning",
-            "input": objective[:200],
-        })
+        yield _make_emit_event(
+            self.name,
+            EventKind.SUB_AGENT_CALL,
+            {
+                "sub_agent": self.planner.name,
+                "stage": "1_planning",
+                "input": objective[:200],
+            },
+        )
 
         plan_output, plan_decision = await self.approval.run_with_hitl_loop(
             agent=self.planner,
@@ -63,21 +68,29 @@ class HybridTaskWorkflow(BaseAgent):
             step_label="PlannerAgent",
         )
 
-        yield _make_emit_event(self.name, EventKind.SUB_AGENT_RESULT, {
-            "sub_agent": self.planner.name,
-            "stage": "1_planning",
-            "status": "approved",
-            "recommended_next": plan_decision.suggested_next_agent,
-        })
+        yield _make_emit_event(
+            self.name,
+            EventKind.SUB_AGENT_RESULT,
+            {
+                "sub_agent": self.planner.name,
+                "stage": "1_planning",
+                "status": "approved",
+                "recommended_next": plan_decision.suggested_next_agent,
+            },
+        )
 
         # =========================================================================
         # Stage 2: Parallel Research Fan-out + Merge + HITL Gate
         # =========================================================================
-        yield _make_emit_event(self.name, EventKind.SUB_AGENT_CALL, {
-            "sub_agent": self.parallel_research.name,
-            "stage": "2_parallel_research",
-            "input": objective[:200],
-        })
+        yield _make_emit_event(
+            self.name,
+            EventKind.SUB_AGENT_CALL,
+            {
+                "sub_agent": self.parallel_research.name,
+                "stage": "2_parallel_research",
+                "input": objective[:200],
+            },
+        )
 
         research_input = (
             f"Target Objective: {objective}\n"
@@ -99,21 +112,29 @@ class HybridTaskWorkflow(BaseAgent):
             iteration=1,
         )
 
-        yield _make_emit_event(self.name, EventKind.SUB_AGENT_RESULT, {
-            "sub_agent": self.parallel_research.name,
-            "stage": "2_parallel_research",
-            "status": "approved",
-            "recommended_next": research_decision.suggested_next_agent,
-        })
+        yield _make_emit_event(
+            self.name,
+            EventKind.SUB_AGENT_RESULT,
+            {
+                "sub_agent": self.parallel_research.name,
+                "stage": "2_parallel_research",
+                "status": "approved",
+                "recommended_next": research_decision.suggested_next_agent,
+            },
+        )
 
         # =========================================================================
         # Stage 3: Executive Content Drafting + HITL Refinement Loop
         # =========================================================================
-        yield _make_emit_event(self.name, EventKind.SUB_AGENT_CALL, {
-            "sub_agent": self.writer.name,
-            "stage": "3_content_authoring",
-            "input": objective[:200],
-        })
+        yield _make_emit_event(
+            self.name,
+            EventKind.SUB_AGENT_CALL,
+            {
+                "sub_agent": self.writer.name,
+                "stage": "3_content_authoring",
+                "input": objective[:200],
+            },
+        )
 
         writer_input = (
             f"Objective: {objective}\n\n"
@@ -129,21 +150,29 @@ class HybridTaskWorkflow(BaseAgent):
             step_label="WriterAgent",
         )
 
-        yield _make_emit_event(self.name, EventKind.SUB_AGENT_RESULT, {
-            "sub_agent": self.writer.name,
-            "stage": "3_content_authoring",
-            "status": "approved",
-            "recommended_next": writer_decision.suggested_next_agent,
-        })
+        yield _make_emit_event(
+            self.name,
+            EventKind.SUB_AGENT_RESULT,
+            {
+                "sub_agent": self.writer.name,
+                "stage": "3_content_authoring",
+                "status": "approved",
+                "recommended_next": writer_decision.suggested_next_agent,
+            },
+        )
 
         # =========================================================================
         # Stage 4: Editorial & Fact Audit + HITL Final Sign-off
         # =========================================================================
-        yield _make_emit_event(self.name, EventKind.SUB_AGENT_CALL, {
-            "sub_agent": self.reviewer.name,
-            "stage": "4_editorial_audit",
-            "input": objective[:200],
-        })
+        yield _make_emit_event(
+            self.name,
+            EventKind.SUB_AGENT_CALL,
+            {
+                "sub_agent": self.reviewer.name,
+                "stage": "4_editorial_audit",
+                "input": objective[:200],
+            },
+        )
 
         reviewer_input = (
             f"Original Objective: {objective}\n\n"
@@ -159,12 +188,16 @@ class HybridTaskWorkflow(BaseAgent):
             step_label="ReviewerAgent",
         )
 
-        yield _make_emit_event(self.name, EventKind.SUB_AGENT_RESULT, {
-            "sub_agent": self.reviewer.name,
-            "stage": "4_editorial_audit",
-            "status": "approved",
-            "recommended_next": review_decision.suggested_next_agent,
-        })
+        yield _make_emit_event(
+            self.name,
+            EventKind.SUB_AGENT_RESULT,
+            {
+                "sub_agent": self.reviewer.name,
+                "stage": "4_editorial_audit",
+                "status": "approved",
+                "recommended_next": review_decision.suggested_next_agent,
+            },
+        )
 
         # =========================================================================
         # Stage 5: Final Delivery Packaging

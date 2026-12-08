@@ -1,4 +1,5 @@
-﻿"""EmbeddingConfig: declarative embedding settings, like LlmConfig. Holds env-var NAMES only."""
+"""EmbeddingConfig: declarative embedding settings, like LlmConfig. Holds env-var NAMES only."""
+
 from collections.abc import Callable
 from typing import Any
 
@@ -97,8 +98,12 @@ def _litellm(cfg: EmbeddingConfig) -> BaseEmbedder:
     from agentforge.embeddings.litellm_embedder import LiteLlmEmbedder
 
     return LiteLlmEmbedder(
-        cfg.model, api_key=cfg.resolve_api_key(), api_base=cfg.api_base,
-        timeout_sec=cfg.timeout_sec, dimensions=cfg.dimensions, extra=cfg.extra,
+        cfg.model,
+        api_key=cfg.resolve_api_key(),
+        api_base=cfg.api_base,
+        timeout_sec=cfg.timeout_sec,
+        dimensions=cfg.dimensions,
+        extra=cfg.extra,
     )
 
 

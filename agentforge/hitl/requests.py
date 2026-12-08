@@ -1,4 +1,5 @@
 """Data exchanged between an agent and its humans."""
+
 import json
 import secrets
 from datetime import UTC, datetime
@@ -89,7 +90,10 @@ class PendingRequest(BaseModel):
         if len(args) > 120:
             args = args[:117] + "..."
         return cls(
-            id=req.id, kind="approval", tool_call_id=req.tool_call_id, tool=req.tool,
+            id=req.id,
+            kind="approval",
+            tool_call_id=req.tool_call_id,
+            tool=req.tool,
             summary=f"Approve {req.tool}({args})? Reason: {req.reason}",
             data=req.model_dump(mode="json"),
         )
@@ -97,6 +101,10 @@ class PendingRequest(BaseModel):
     @classmethod
     def from_input(cls, req: InputRequest) -> "PendingRequest":
         return cls(
-            id=req.id, kind="input", tool_call_id=req.tool_call_id, tool="ask_human",
-            summary=req.question, data=req.model_dump(mode="json"),
+            id=req.id,
+            kind="input",
+            tool_call_id=req.tool_call_id,
+            tool="ask_human",
+            summary=req.question,
+            data=req.model_dump(mode="json"),
         )

@@ -1,4 +1,5 @@
-﻿"""One contract, three stores: in-memory, Redis, Postgres."""
+"""One contract, three stores: in-memory, Redis, Postgres."""
+
 import asyncio
 
 import pytest
@@ -40,11 +41,26 @@ async def test_events_keep_their_order_and_every_field(sessions):
     s = await sessions.create_session(**KEY, session_id="s1")
     events = [
         msg_event("hello"),
-        Event(author="eva", kind=K.TOOL_CALL, usage=Usage(prompt_tokens=3, completion_tokens=4, total_tokens=7),
-              message=Message.assistant(tool_calls=[TC(id="c1", name="get_order", arguments={"id": "A-1", "n": [1, 2]})])),
-        Event(author="eva", kind=K.APPROVAL_REQUEST, data={"id": "r1", "tool": "refund", "arguments": {"amount": 600.5}}),
-        Event(author="eva", kind=K.TOOL_RESULT, message=Message.tool_result(ToolCall(id="c1", name="get_order"), "ünïcode ✓ ₹"),
-              error="boom", data={"attempts": 2}),
+        Event(
+            author="eva",
+            kind=K.TOOL_CALL,
+            usage=Usage(prompt_tokens=3, completion_tokens=4, total_tokens=7),
+            message=Message.assistant(
+                tool_calls=[TC(id="c1", name="get_order", arguments={"id": "A-1", "n": [1, 2]})]
+            ),
+        ),
+        Event(
+            author="eva",
+            kind=K.APPROVAL_REQUEST,
+            data={"id": "r1", "tool": "refund", "arguments": {"amount": 600.5}},
+        ),
+        Event(
+            author="eva",
+            kind=K.TOOL_RESULT,
+            message=Message.tool_result(ToolCall(id="c1", name="get_order"), "ünïcode ✓ ₹"),
+            error="boom",
+            data={"attempts": 2},
+        ),
         Event(author="eva", kind=K.MESSAGE, message=Message.assistant("done"), is_final=True),
     ]
     for e in events:
@@ -77,7 +93,9 @@ async def test_users_and_apps_are_isolated_even_with_the_same_session_id(session
     assert b.id == c.id == "same"
 
 
-@pytest.mark.parametrize("sid", ["has:colon", "slash/and\\back", "with space", "ünï-çødé", "a{b}c", "x" * 200, "pct%20x"])
+@pytest.mark.parametrize(
+    "sid", ["has:colon", "slash/and\\back", "with space", "ünï-çødé", "a{b}c", "x" * 200, "pct%20x"]
+)
 async def test_awkward_ids_are_safe(sessions, sid):
     s = await sessions.create_session(**KEY, session_id=sid, state={"k": 1})
     await sessions.append_event(s, msg_event("hi"))
@@ -156,7 +174,10 @@ async def test_dates_and_nested_data_in_state_survive(persistent_sessions):
     from datetime import UTC, datetime
 
     s = await persistent_sessions.create_session(
-        **KEY, session_id="s1", state={"when": datetime(2026, 1, 2, tzinfo=UTC), "deep": {"a": [1, {"b": None}]}})
+        **KEY,
+        session_id="s1",
+        state={"when": datetime(2026, 1, 2, tzinfo=UTC), "deep": {"a": [1, {"b": None}]}},
+    )
     got = await persistent_sessions.get_session(**KEY, session_id="s1")
     assert got.state["deep"] == {"a": [1, {"b": None}]} and got.state["when"].startswith("2026-01-02")
     assert s.state["deep"] == got.state["deep"]

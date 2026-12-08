@@ -1,4 +1,5 @@
-﻿"""Research agents: standalone and parallel domain specialists for data gathering."""
+"""Research agents: standalone and parallel domain specialists for data gathering."""
+
 from __future__ import annotations
 
 from agentforge import (
@@ -10,7 +11,6 @@ from agentforge import (
     Specialization,
 )
 from examples.hybrid_hitl_workflow.configs.settings import WorkflowConfig, get_agent_model
-
 
 RESEARCHER_INSTRUCTION = (
     "You are a Senior Research Analyst. Gather comprehensive data, structured facts, "

@@ -1,4 +1,5 @@
-﻿"""Native SEL tools for SDLC artifact export and document ingestion."""
+"""Native SEL tools for SDLC artifact export and document ingestion."""
+
 from __future__ import annotations
 
 import logging

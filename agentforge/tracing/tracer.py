@@ -1,9 +1,8 @@
-﻿"""Context-propagating distributed tracer for the agentforge framework."""
+"""Context-propagating distributed tracer for the agentforge framework."""
+
 from __future__ import annotations
 
 import contextvars
-from collections.abc import AsyncGenerator, Generator
-from contextlib import asynccontextmanager, contextmanager
 from typing import Any
 
 from agentforge.logging import set_log_context
@@ -11,7 +10,9 @@ from agentforge.tracing.exporters import BaseSpanExporter, ConsoleSpanExporter
 from agentforge.tracing.span import Span, SpanKind, SpanStatus
 
 # Active span context variable across async tasks & coroutines
-_active_span_var: contextvars.ContextVar[Span | None] = contextvars.ContextVar("agentforge_active_span", default=None)
+_active_span_var: contextvars.ContextVar[Span | None] = contextvars.ContextVar(
+    "agentforge_active_span", default=None
+)
 
 
 class _SpanContextManager:

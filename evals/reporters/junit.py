@@ -1,9 +1,10 @@
-﻿"""JUnit XML reporter for CI/CD pipeline integration (GitHub Actions, GitLab, Jenkins)."""
+"""JUnit XML reporter for CI/CD pipeline integration (GitHub Actions, GitLab, Jenkins)."""
 
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
 from evals.schemas.result import EvaluationReport
 
 

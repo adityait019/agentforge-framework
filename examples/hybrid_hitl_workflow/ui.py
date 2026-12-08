@@ -1,4 +1,5 @@
-﻿"""Enterprise Gradio Web UI for the Hybrid Human-In-The-Loop Multi-Agent Workflow."""
+"""Enterprise Gradio Web UI for the Hybrid Human-In-The-Loop Multi-Agent Workflow."""
+
 from __future__ import annotations
 
 import asyncio
@@ -190,12 +191,12 @@ def render_pipeline_stepper(current_stage: str, status: WorkflowStatus, is_waiti
         chat_done = status == WorkflowStatus.COMPLETED
         return f"""
         <div class="stepper-container">
-            <span class="step-node {'step-completed' if chat_done else ('step-active' if chat_active else '')}">
+            <span class="step-node {"step-completed" if chat_done else ("step-active" if chat_active else "")}">
                 💬 Casual Chat & Knowledge Q&A
             </span>
             <span class="step-arrow">➔</span>
-            <span class="step-node {'step-completed' if chat_done else ''}">
-                {'✅ Response Delivered' if chat_done else '⏳ Processing'}
+            <span class="step-node {"step-completed" if chat_done else ""}">
+                {"✅ Response Delivered" if chat_done else "⏳ Processing"}
             </span>
         </div>
         """
@@ -235,7 +236,7 @@ def render_pipeline_stepper(current_stage: str, status: WorkflowStatus, is_waiti
         active_idx = -1
 
     nodes_html = []
-    for idx, (key, label) in enumerate(stages):
+    for idx, (_key, label) in enumerate(stages):
         if status == WorkflowStatus.COMPLETED or idx < active_idx:
             cls = "step-node step-completed"
             lbl = f"✓ {label}"
@@ -310,7 +311,10 @@ def build_gradio_ui() -> gr.Blocks:
                         mode_selector = gr.Dropdown(
                             label="Orchestration Architecture",
                             choices=[
-                                ("Hybrid Orchestrator (Router -> Planner -> Parallel Research -> Writer -> Reviewer)", "hybrid"),
+                                (
+                                    "Hybrid Orchestrator (Router -> Planner -> Parallel Research -> Writer -> Reviewer)",
+                                    "hybrid",
+                                ),
                                 ("Parallel Research Fan-Out (Market & Tech Specialists Merged)", "parallel"),
                                 ("Iterative Writer Refinement Loop (Authoring with Human Feedback)", "loop"),
                                 ("Sequential Pipeline (4-Stage Linear Gated)", "sequential"),
@@ -391,7 +395,9 @@ def build_gradio_ui() -> gr.Blocks:
 
                             with gr.Row():
                                 approve_btn = gr.Button("✅ Approve & Proceed", variant="primary", size="lg")
-                                modify_btn = gr.Button("🔄 Request Modifications (Loop)", variant="secondary", size="lg")
+                                modify_btn = gr.Button(
+                                    "🔄 Request Modifications (Loop)", variant="secondary", size="lg"
+                                )
                                 reject_btn = gr.Button("❌ Reject & Regenerate", variant="stop", size="lg")
 
                             poll_btn = gr.Button("🔄 Manual Refresh / Checkpoint Check", size="sm")
@@ -448,7 +454,9 @@ def build_gradio_ui() -> gr.Blocks:
                 gr.Markdown("### Real-Time Session Inspection & Governance Trace")
                 inspect_session_input = gr.Textbox(label="Session ID to Inspect", placeholder="ses_...")
                 fetch_events_btn = gr.Button("Fetch Session Events & Audit Logs", variant="primary")
-                timeline_summary = gr.Markdown("Enter a session ID above and click Fetch to inspect live audit trace.")
+                timeline_summary = gr.Markdown(
+                    "Enter a session ID above and click Fetch to inspect live audit trace."
+                )
                 events_json_display = gr.JSON(label="Structured Event Log (Raw)")
 
             # =========================================================================
@@ -518,22 +526,30 @@ def build_gradio_ui() -> gr.Blocks:
 
         # Quick feedback chip click handlers
         chip_concise.click(
-            lambda fb: (fb + " Please make the output more concise and focused on high-level executive takeaways.").strip(),
+            lambda fb: (
+                fb + " Please make the output more concise and focused on high-level executive takeaways."
+            ).strip(),
             inputs=[feedback_input],
             outputs=[feedback_input],
         )
         chip_metrics.click(
-            lambda fb: (fb + " Please include concrete financial metrics, growth projections, and CAGR estimates.").strip(),
+            lambda fb: (
+                fb + " Please include concrete financial metrics, growth projections, and CAGR estimates."
+            ).strip(),
             inputs=[feedback_input],
             outputs=[feedback_input],
         )
         chip_security.click(
-            lambda fb: (fb + " Please emphasize enterprise governance, session isolation, and audit trail compliance.").strip(),
+            lambda fb: (
+                fb + " Please emphasize enterprise governance, session isolation, and audit trail compliance."
+            ).strip(),
             inputs=[feedback_input],
             outputs=[feedback_input],
         )
         chip_executive.click(
-            lambda fb: (fb + " Please add clear executive bullet points and an architectural blueprint callout.").strip(),
+            lambda fb: (
+                fb + " Please add clear executive bullet points and an architectural blueprint callout."
+            ).strip(),
             inputs=[feedback_input],
             outputs=[feedback_input],
         )
@@ -610,10 +626,7 @@ def build_gradio_ui() -> gr.Blocks:
                 rsn = args.get("reason", req.reason)
 
                 chk_msg = f"🔔 **WAITING FOR HUMAN SIGN-OFF**: `{step_name}` (Round {iter_num})"
-                recom_msg = (
-                    f"💡 **Suggested Next Agent**: `{sugg}`\n\n"
-                    f"📋 **Rationale**: {rsn}"
-                )
+                recom_msg = f"💡 **Suggested Next Agent**: `{sugg}`\n\n📋 **Rationale**: {rsn}"
                 status_txt = f"Status: 🟡 **WAITING FOR HUMAN REVIEW ({step_name})**"
                 stepper_html = render_pipeline_stepper(step_name, WorkflowStatus.RUNNING, True, mode)
                 return (
@@ -757,7 +770,10 @@ def build_gradio_ui() -> gr.Blocks:
                 app_name="agentforge", user_id=state.user_id, session_id=session_id
             )
             if not session:
-                return f"ℹ️ No events logged yet for session `{session_id}`.", {"session_id": session_id, "events": []}
+                return f"ℹ️ No events logged yet for session `{session_id}`.", {
+                    "session_id": session_id,
+                    "events": [],
+                }
 
             event_logs = []
             call_count = 0
@@ -768,12 +784,14 @@ def build_gradio_ui() -> gr.Blocks:
                     call_count += 1
                 elif "result" in k.lower():
                     res_count += 1
-                event_logs.append({
-                    "author": evt.author,
-                    "kind": evt.kind.value,
-                    "data": evt.data,
-                    "text_preview": evt.text[:200] if evt.text else None,
-                })
+                event_logs.append(
+                    {
+                        "author": evt.author,
+                        "kind": evt.kind.value,
+                        "data": evt.data,
+                        "text_preview": evt.text[:200] if evt.text else None,
+                    }
+                )
 
             summary_md = (
                 f"### Session Observability Summary: `{session_id}`\n\n"
@@ -783,7 +801,11 @@ def build_gradio_ui() -> gr.Blocks:
                 f"- **Current State**: `{state.status.value}`"
             )
 
-            return summary_md, {"session_id": session_id, "event_count": len(event_logs), "events": event_logs}
+            return summary_md, {
+                "session_id": session_id,
+                "event_count": len(event_logs),
+                "events": event_logs,
+            }
 
         ui_outputs = [
             active_session_id,
@@ -818,13 +840,19 @@ def build_gradio_ui() -> gr.Blocks:
             outputs=ui_outputs,
         )
 
-        async def on_approve(session_id: str, mode: str) -> tuple[str, str, str, str, str, str, str, str, str]:
+        async def on_approve(
+            session_id: str, mode: str
+        ) -> tuple[str, str, str, str, str, str, str, str, str]:
             return await on_decision(session_id, "approve", "", mode)
 
-        async def on_modify(session_id: str, feedback: str, mode: str) -> tuple[str, str, str, str, str, str, str, str, str]:
+        async def on_modify(
+            session_id: str, feedback: str, mode: str
+        ) -> tuple[str, str, str, str, str, str, str, str, str]:
             return await on_decision(session_id, "modify", feedback, mode)
 
-        async def on_reject(session_id: str, feedback: str, mode: str) -> tuple[str, str, str, str, str, str, str, str, str]:
+        async def on_reject(
+            session_id: str, feedback: str, mode: str
+        ) -> tuple[str, str, str, str, str, str, str, str, str]:
             return await on_decision(session_id, "reject", feedback, mode)
 
         approve_btn.click(

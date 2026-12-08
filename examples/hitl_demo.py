@@ -1,4 +1,4 @@
-﻿"""Run:  python examples/hitl_demo.py   (offline: scripted MockLlm and scripted "humans")
+"""Run:  python examples/hitl_demo.py   (offline: scripted MockLlm and scripted "humans")
 
 Four human-in-the-loop patterns:
   1. policy-gated approval, where the human EDITS the arguments
@@ -6,6 +6,7 @@ Four human-in-the-loop patterns:
   3. pause the run, then resume it later from a "different process"
   4. waiting for an approval that arrives from elsewhere (a web UI)
 """
+
 import asyncio
 
 from agentforge import (
@@ -43,8 +44,7 @@ def over_10k(name, args, ctx):
 
 
 def agent_with(replies, **kw):
-    return Agent(model=MockLlm(replies), name="treasury", tools=[transfer],
-                 approval_policy=over_10k, **kw)
+    return Agent(model=MockLlm(replies), name="treasury", tools=[transfer], approval_policy=over_10k, **kw)
 
 
 async def main() -> None:
@@ -52,14 +52,21 @@ async def main() -> None:
 
     async def cautious_manager(req):
         print(f"   asked: {req.tool}({req.arguments}) because {req.reason}")
-        return ApprovalDecision(approved=True, decided_by="meera",
-                                edited_arguments={"amount": 20_000, "to": req.arguments["to"]})
+        return ApprovalDecision(
+            approved=True, decided_by="meera", edited_arguments={"amount": 20_000, "to": req.arguments["to"]}
+        )
 
-    agent = agent_with([tool_call("transfer", amount=50_000, to="ACME"), "ACME paid.",
-                        tool_call("transfer", amount=500, to="Canteen"), "Canteen paid."],
-                       approval_handler=cautious_manager)
-    await agent.run("pay ACME 50k")             # large: goes to the human, who lowers it
-    await agent.run("pay canteen 500")           # small: the policy lets it through untouched
+    agent = agent_with(
+        [
+            tool_call("transfer", amount=50_000, to="ACME"),
+            "ACME paid.",
+            tool_call("transfer", amount=500, to="Canteen"),
+            "Canteen paid.",
+        ],
+        approval_handler=cautious_manager,
+    )
+    await agent.run("pay ACME 50k")  # large: goes to the human, who lowers it
+    await agent.run("pay canteen 500")  # small: the policy lets it through untouched
     print("   ledger:", ledger)
 
     print("\n2. the model asks a question")
@@ -69,9 +76,16 @@ async def main() -> None:
         return InputResponse(answer="Savings", answered_by="user")
 
     agent = Agent(
-        model=MockLlm([tool_call("ask_human", question="Which account?", options=["Savings", "Current"]),
-                       tool_call("transfer", amount=100, to="Savings"), "Moved 100 to Savings."]),
-        name="treasury", tools=[transfer], input_handler=user_says,
+        model=MockLlm(
+            [
+                tool_call("ask_human", question="Which account?", options=["Savings", "Current"]),
+                tool_call("transfer", amount=100, to="Savings"),
+                "Moved 100 to Savings.",
+            ]
+        ),
+        name="treasury",
+        tools=[transfer],
+        input_handler=user_says,
     )
     print("  ", (await agent.run("move 100 to my account")).text)
 
@@ -79,9 +93,18 @@ async def main() -> None:
     store = InMemorySessionService()
     ledger.clear()
 
-    first = Runner(agent_with([tool_calls(("transfer", {"amount": 30_000, "to": "Vendor A"}),
-                                          ("transfer", {"amount": 40_000, "to": "Vendor B"}))],
-                              approval_handler=pause_for_human), session_service=store)
+    first = Runner(
+        agent_with(
+            [
+                tool_calls(
+                    ("transfer", {"amount": 30_000, "to": "Vendor A"}),
+                    ("transfer", {"amount": 40_000, "to": "Vendor B"}),
+                )
+            ],
+            approval_handler=pause_for_human,
+        ),
+        session_service=store,
+    )
     paused = await first.run("pay both vendors", user_id="amy", session_id="case-7")
     print(f"   interrupted={paused.interrupted}; waiting on:")
     for p in paused.pending:
@@ -92,15 +115,17 @@ async def main() -> None:
     a, b = paused.pending
     step = await second.resume({a.id: True}, session_id="case-7", user_id="amy")
     print(f"   after approving one: interrupted={step.interrupted}, still waiting on {len(step.pending)}")
-    done = await second.resume({b.id: ApprovalDecision(approved=False, reason="unknown payee")},
-                               session_id="case-7", user_id="amy")
+    done = await second.resume(
+        {b.id: ApprovalDecision(approved=False, reason="unknown payee")}, session_id="case-7", user_id="amy"
+    )
     print("  ", done.text, "| ledger:", ledger)
 
     print("\n4. approval arriving from elsewhere while the run waits")
     broker = ApprovalBroker()
     ledger.clear()
-    agent = agent_with([tool_call("transfer", amount=75_000, to="Landlord"), "Rent paid."],
-                       approval_handler=broker)
+    agent = agent_with(
+        [tool_call("transfer", amount=75_000, to="Landlord"), "Rent paid."], approval_handler=broker
+    )
 
     async def ui():  # stands in for a web UI / REST endpoint
         while not broker.pending():  # noqa: ASYNC110 - a real UI would be notified by the event stream
@@ -110,9 +135,11 @@ async def main() -> None:
         broker.resolve(req.id, True, decided_by="meera")
 
     events = []
+
     async def consume():
         async for e in agent.run_stream("pay rent"):
             events.append(e.kind.value)
+
     await asyncio.gather(consume(), ui())
     print("   events:", " > ".join(events), "| ledger:", ledger)
 

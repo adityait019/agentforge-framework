@@ -1,19 +1,21 @@
 """Pydantic schemas defining declarative evaluation cases and test specifications."""
+
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 from typing import Any, Literal
+
 from pydantic import BaseModel, Field
 
 
-class RiskLevel(str, Enum):
+class RiskLevel(StrEnum):
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
     CRITICAL = "critical"
 
 
-class Category(str, Enum):
+class Category(StrEnum):
     AGENT_CORE = "agent_core"
     TOOLS = "tools"
     WORKFLOWS = "workflows"
@@ -24,12 +26,12 @@ class Category(str, Enum):
     SERVER = "server"
 
 
-class EvalType(str, Enum):
+class EvalType(StrEnum):
     REGRESSION = "regression"
     CAPABILITY = "capability"
 
 
-class OutcomeAssertionType(str, Enum):
+class OutcomeAssertionType(StrEnum):
     DB_STATE = "db_state"
     FILE_EXISTS = "file_exists"
     FILE_CONTAINS = "file_contains"
@@ -39,6 +41,7 @@ class OutcomeAssertionType(str, Enum):
 
 class OutcomeAssertionSpec(BaseModel):
     """Declarative expectation for environmental ground-truth outcome state."""
+
     type: OutcomeAssertionType
     target: str = ""  # table name, file path, state key, or callable import path
     query: dict[str, Any] = Field(default_factory=dict)
@@ -46,9 +49,9 @@ class OutcomeAssertionSpec(BaseModel):
     weight: float = 1.0
 
 
-
 class SubAgentSpec(BaseModel):
     """Specification of a child sub-agent in a workflow."""
+
     name: str
     instruction: str = "You are a specialized sub-agent."
     tools: list[str] = Field(default_factory=list)
@@ -57,6 +60,7 @@ class SubAgentSpec(BaseModel):
 
 class TargetSpec(BaseModel):
     """Specification of the agent or workflow target under evaluation."""
+
     type: Literal["agent", "workflow"] = "agent"
     name: str = "TestAgent"
     instruction: str = "You are a helpful assistant."
@@ -84,18 +88,20 @@ class MockToolCall(BaseModel):
 
 class MockTurn(BaseModel):
     """Programmed mock response for deterministic offline evaluation."""
+
     content: str = ""
     tool_calls: list[MockToolCall] = Field(default_factory=list)
 
 
 class OperatorDecision(BaseModel):
     """Scripted Human-In-The-Loop decision for broker checkpoints."""
+
     checkpoint: str = ""
     action: Literal["approve", "modify", "reject"] = "approve"
     feedback: str = ""
 
 
-class AssertionType(str, Enum):
+class AssertionType(StrEnum):
     CONTAINS = "contains"
     NOT_CONTAINS = "not_contains"
     REGEX_MATCH = "regex_match"
@@ -113,6 +119,7 @@ class AssertionType(str, Enum):
 
 class AssertionSpec(BaseModel):
     """Declarative assertion to grade an execution trace."""
+
     type: AssertionType
     patterns: list[str] = Field(default_factory=list)
     tool_name: str | None = None
@@ -138,6 +145,7 @@ class ExpectedEvent(BaseModel):
 
 class ExpectationsSpec(BaseModel):
     """Validation criteria and scoring requirements."""
+
     min_score: float = 1.0
     min_pass_rate: float | None = None
     max_latency_sec: float = 30.0
@@ -150,6 +158,7 @@ class ExpectationsSpec(BaseModel):
 
 class EvalInput(BaseModel):
     """Inputs to the evaluation run."""
+
     prompt: str
     user_id: str = "eval_user"
     session_id: str | None = None
@@ -158,6 +167,7 @@ class EvalInput(BaseModel):
 
 class EvalCase(BaseModel):
     """Top-level evaluation case specification."""
+
     id: str
     name: str
     version: str = "1.0.0"
@@ -169,7 +179,9 @@ class EvalCase(BaseModel):
     trials: int = 1
     target_pass_rate: float | None = None
     target: TargetSpec = Field(default_factory=TargetSpec)
-    setup_hook: str | None = None  # Python callable import path called before running the case (e.g. "my_app:reset_db")
+    setup_hook: str | None = (
+        None  # Python callable import path called before running the case (e.g. "my_app:reset_db")
+    )
     teardown_hook: str | None = None  # Python callable import path called after running the case
     input: EvalInput
     mock_responses: list[MockTurn] = Field(default_factory=list)

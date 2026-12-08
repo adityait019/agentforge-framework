@@ -1,4 +1,5 @@
-﻿"""MockLlm: scripted responses for tests and offline demos (no network, no API key)."""
+"""MockLlm: scripted responses for tests and offline demos (no network, no API key)."""
+
 from collections.abc import Callable, Iterable
 from typing import Any
 
@@ -19,9 +20,7 @@ def tool_call(name: str, /, **arguments: Any) -> Message:
 
 def tool_calls(*calls: tuple[str, dict[str, Any]]) -> Message:
     """Several tool calls in one assistant turn: `tool_calls(("a", {...}), ("b", {...}))`."""
-    return Message.assistant(
-        tool_calls=[ToolCall(id=new_id("call_"), name=n, arguments=a) for n, a in calls]
-    )
+    return Message.assistant(tool_calls=[ToolCall(id=new_id("call_"), name=n, arguments=a) for n, a in calls])
 
 
 class MockLlm(BaseLlm):

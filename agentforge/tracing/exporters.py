@@ -1,4 +1,5 @@
 """Pluggable span exporters for agentforge tracing."""
+
 from __future__ import annotations
 
 import io
@@ -20,10 +21,10 @@ class BaseSpanExporter(ABC):
     def export(self, span: Span) -> None:
         """Process and export a single finalized span."""
 
-    def flush(self) -> None:
+    def flush(self) -> None:  # noqa: B027
         """Flush any pending buffered spans."""
 
-    def shutdown(self) -> None:
+    def shutdown(self) -> None:  # noqa: B027
         """Cleanup resources on application termination."""
 
 
@@ -98,7 +99,7 @@ class JsonSpanExporter(BaseSpanExporter):
         """Return lines written if using an in-memory buffer."""
         if hasattr(self.file, "getvalue"):
             val = self.file.getvalue()
-            return [l for l in val.strip().split("\n") if l]
+            return [line for line in val.strip().split("\n") if line]
         return []
 
     def shutdown(self) -> None:
@@ -116,6 +117,7 @@ class OpenTelemetryBridge(BaseSpanExporter):
         if self._otel_tracer is None:
             try:
                 from opentelemetry import trace
+
                 self._otel_tracer = trace.get_tracer("agentforge")
                 self._available = True
             except ImportError:

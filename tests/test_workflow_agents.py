@@ -1,20 +1,17 @@
-﻿"""Tests for SequentialAgent, ParallelAgent, LoopAgent, RouterAgent (Phase 7)."""
+"""Tests for SequentialAgent, ParallelAgent, LoopAgent, RouterAgent (Phase 7)."""
+
 from __future__ import annotations
 
 import pytest
 
 from agentforge import (
     Agent,
-    Event,
     EventKind,
     MockLlm,
     Runner,
-    SubAgentError,
-    tool_call,
 )
 from agentforge.agents.workflow import LoopAgent, ParallelAgent, RouterAgent, SequentialAgent
 from agentforge.sessions import InMemorySessionService
-
 
 # ---- helpers ----------------------------------------------------------------------------------
 
@@ -26,14 +23,19 @@ def echo_agent(name: str, reply: str) -> Agent:
 def failing_agent(name: str) -> Agent:
     """Produces an error event."""
     from agentforge.models.base import BaseLlm, LlmRequest, LlmResponse
+
     class BoomLlm(BaseLlm):
         async def generate(self, request: LlmRequest) -> LlmResponse:
             raise RuntimeError("boom")
+
     return Agent(model=BoomLlm(), name=name, description="Fails.", instruction="")
 
 
-async def _run(agent: "Agent | SequentialAgent | ParallelAgent | LoopAgent | RouterAgent",
-               message: str, user_id: str = "u1") -> str:
+async def _run(
+    agent: Agent | SequentialAgent | ParallelAgent | LoopAgent | RouterAgent,
+    message: str,
+    user_id: str = "u1",
+) -> str:
     """Convenience: run an agent through a Runner and return result text."""
     svc = InMemorySessionService()
     runner = Runner(agent, session_service=svc, validate_config=False)
@@ -64,6 +66,7 @@ async def test_sequential_chains_output() -> None:
     class CaptureLlm(BaseLlm):
         def __init__(self, reply: str) -> None:
             self._reply = reply
+
         async def generate(self, request: LlmRequest) -> LlmResponse:
             # Record the last user message.
             for m in reversed(request.messages):
@@ -97,6 +100,7 @@ async def test_sequential_fail_fast() -> None:
     svc = InMemorySessionService()
     runner = Runner(seq, session_service=svc, validate_config=False)
     from agentforge.errors import AgentRunError
+
     with pytest.raises(AgentRunError):
         await runner.run("go", user_id="u1")
 
@@ -168,6 +172,7 @@ async def test_parallel_fail_fast_mode() -> None:
     svc = InMemorySessionService()
     runner = Runner(par, session_service=svc, validate_config=False)
     from agentforge.errors import AgentRunError
+
     with pytest.raises(AgentRunError):
         await runner.run("go", user_id="u1")
 
@@ -279,6 +284,7 @@ async def test_loop_fails_on_child_error() -> None:
     svc = InMemorySessionService()
     runner = Runner(loop, session_service=svc, validate_config=False)
     from agentforge.errors import AgentRunError
+
     with pytest.raises(AgentRunError):
         await runner.run("go", user_id="u1")
 
@@ -331,6 +337,7 @@ async def test_router_error_without_default() -> None:
     svc = InMemorySessionService()
     runner = Runner(router, session_service=svc, validate_config=False)
     from agentforge.errors import AgentRunError
+
     with pytest.raises(AgentRunError):
         await runner.run("help", user_id="u1")
 

@@ -1,4 +1,5 @@
-﻿"""GET /agent-card — the SEL agent card, generated from the code."""
+"""GET /agent-card — the SEL agent card, generated from the code."""
+
 from __future__ import annotations
 
 from typing import Any

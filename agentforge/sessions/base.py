@@ -1,4 +1,5 @@
-﻿"""Session model and the storage interface. Phase 5 adds Redis/Postgres implementations."""
+"""Session model and the storage interface. Phase 5 adds Redis/Postgres implementations."""
+
 from abc import ABC, abstractmethod
 from datetime import UTC, datetime
 from typing import Any
@@ -74,7 +75,5 @@ class BaseSessionService(ABC):
     async def delete_session(self, *, app_name: str, user_id: str, session_id: str) -> None: ...
 
     @abstractmethod
-    async def list_sessions(
-        self, *, app_name: str, user_id: str, limit: int = 50
-    ) -> list[SessionSummary]:
+    async def list_sessions(self, *, app_name: str, user_id: str, limit: int = 50) -> list[SessionSummary]:
         """The user's sessions, most recently updated first."""

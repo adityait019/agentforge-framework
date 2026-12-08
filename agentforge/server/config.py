@@ -1,4 +1,5 @@
 """ServerConfig: tunable limits and switches for the Phase 6 REST server."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field

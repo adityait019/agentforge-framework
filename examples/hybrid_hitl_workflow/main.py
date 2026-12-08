@@ -1,4 +1,4 @@
-﻿"""Enterprise Hybrid Human-In-The-Loop Multi-Agent Workflow CLI.
+"""Enterprise Hybrid Human-In-The-Loop Multi-Agent Workflow CLI.
 
 Demonstrates:
   1. Router Workflow        : Intelligent triage between casual chat and complex workflows
@@ -16,19 +16,18 @@ Run modes:
   python examples/hybrid_hitl_workflow/main.py --mode loop          # Iterative refinement loop only
   python examples/hybrid_hitl_workflow/main.py --mode sequential    # Sequential pipeline only
 """
+
 from __future__ import annotations
-from typing import Any
 
 import argparse
 import asyncio
-
+from typing import Any
 
 from agentforge import EventKind, Runner
 from agentforge.sessions import InMemorySessionService
 from examples.hybrid_hitl_workflow.agents.approval import ApprovalAgent
 from examples.hybrid_hitl_workflow.configs.settings import HITLMode, WorkflowConfig
 from examples.hybrid_hitl_workflow.workflows.hybrid_orchestrator import (
-    HybridTaskWorkflow,
     create_hybrid_hitl_assistant,
 )
 from examples.hybrid_hitl_workflow.workflows.parallel_research import (
@@ -50,7 +49,7 @@ def print_banner(title: str) -> None:
 
 
 async def run_scenario(
-    agent:Any,
+    agent: Any,
     prompt: str,
     title: str,
     config: WorkflowConfig,
@@ -75,7 +74,9 @@ async def run_scenario(
     if session:
         sub_calls = [e for e in session.events if e.kind == EventKind.SUB_AGENT_CALL]
         sub_results = [e for e in session.events if e.kind == EventKind.SUB_AGENT_RESULT]
-        print(f"\n  [AUDIT] Session Audit : {len(sub_calls)} sub-agent invocation(s), {len(sub_results)} checkpoint result(s)")
+        print(
+            f"\n  [AUDIT] Session Audit : {len(sub_calls)} sub-agent invocation(s), {len(sub_results)} checkpoint result(s)"
+        )
         print(f"  [SESSION] ID          : {result.session_id}")
 
 
@@ -84,12 +85,14 @@ async def run_automated_showcase(config: WorkflowConfig) -> None:
     config.hitl_mode = HITLMode.SCRIPTED
 
     print_banner("agentforge ENTERPRISE HYBRID HITL MULTI-AGENT WORKFLOW DEMO")
-    print("This automated showcase executes each core workflow primitive in sequence:\n"
-          "  1. Router Workflow (Small Talk vs Task Triage)\n"
-          "  2. Parallel Workflow (Concurrent Research Fan-out & Synthesis)\n"
-          "  3. Loop Workflow (Iterative Human Feedback Refinement)\n"
-          "  4. Sequential Workflow (Linear Gated Pipeline)\n"
-          "  5. Hybrid Master Workflow (Router + Planner + Parallel + Loop + Reviewer)\n")
+    print(
+        "This automated showcase executes each core workflow primitive in sequence:\n"
+        "  1. Router Workflow (Small Talk vs Task Triage)\n"
+        "  2. Parallel Workflow (Concurrent Research Fan-out & Synthesis)\n"
+        "  3. Loop Workflow (Iterative Human Feedback Refinement)\n"
+        "  4. Sequential Workflow (Linear Gated Pipeline)\n"
+        "  5. Hybrid Master Workflow (Router + Planner + Parallel + Loop + Reviewer)\n"
+    )
 
     # 1. Router: Casual Chat
     approver = ApprovalAgent(config=config)
@@ -111,10 +114,12 @@ async def run_automated_showcase(config: WorkflowConfig) -> None:
     )
 
     # 3. Refinement Loop with Feedback
-    approver.set_scripted_decisions([
-        {"action": "modify", "feedback": "Make it more concise and emphasize enterprise compliance."},
-        {"action": "approve", "feedback": "Looks great now!"},
-    ])
+    approver.set_scripted_decisions(
+        [
+            {"action": "modify", "feedback": "Make it more concise and emphasize enterprise compliance."},
+            {"action": "approve", "feedback": "Looks great now!"},
+        ]
+    )
     loop_wf = RefinementLoopHITLWorkflow(config=config, approval_agent=approver)
     await run_scenario(
         loop_wf,
@@ -124,12 +129,14 @@ async def run_automated_showcase(config: WorkflowConfig) -> None:
     )
 
     # 4. Sequential Pipeline
-    approver.set_scripted_decisions([
-        {"action": "approve"},  # Planner
-        {"action": "approve"},  # Research
-        {"action": "approve"},  # Writer
-        {"action": "approve"},  # Reviewer
-    ])
+    approver.set_scripted_decisions(
+        [
+            {"action": "approve"},  # Planner
+            {"action": "approve"},  # Research
+            {"action": "approve"},  # Writer
+            {"action": "approve"},  # Reviewer
+        ]
+    )
     seq_wf = SequentialHITLPipeline(config=config, approval_agent=approver)
     await run_scenario(
         seq_wf,
@@ -139,13 +146,18 @@ async def run_automated_showcase(config: WorkflowConfig) -> None:
     )
 
     # 5. Hybrid Master Workflow
-    approver.set_scripted_decisions([
-        {"action": "approve"},  # Planner checkpoint
-        {"action": "approve"},  # Parallel research checkpoint
-        {"action": "modify", "feedback": "Highlight session isolation and token efficiency."},  # Writer round 1
-        {"action": "approve"},  # Writer round 2
-        {"action": "approve"},  # Reviewer audit checkpoint
-    ])
+    approver.set_scripted_decisions(
+        [
+            {"action": "approve"},  # Planner checkpoint
+            {"action": "approve"},  # Parallel research checkpoint
+            {
+                "action": "modify",
+                "feedback": "Highlight session isolation and token efficiency.",
+            },  # Writer round 1
+            {"action": "approve"},  # Writer round 2
+            {"action": "approve"},  # Reviewer audit checkpoint
+        ]
+    )
     master_assistant = create_hybrid_hitl_assistant(config, approval_agent=approver)
     await run_scenario(
         master_assistant,
@@ -165,7 +177,9 @@ async def run_interactive(config: WorkflowConfig) -> None:
     print("  Type 'exit' or 'quit' to terminate.\n")
     print("Examples to try:")
     print("  - 'Hello! Who are you and how do you work?' (routes to GeneralTalkAgent)")
-    print("  - 'Research multi-agent architectures and write an executive brief' (routes to Hybrid Workflow)\n")
+    print(
+        "  - 'Research multi-agent architectures and write an executive brief' (routes to Hybrid Workflow)\n"
+    )
 
     approver = ApprovalAgent(config=config)
     assistant = create_hybrid_hitl_assistant(config, approval_agent=approver)
@@ -192,9 +206,7 @@ async def run_interactive(config: WorkflowConfig) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Enterprise Hybrid Human-In-The-Loop Multi-Agent Workflow"
-    )
+    parser = argparse.ArgumentParser(description="Enterprise Hybrid Human-In-The-Loop Multi-Agent Workflow")
     parser.add_argument(
         "--mode",
         choices=["interactive", "demo", "sequential", "parallel", "loop", "hybrid", "ui", "server"],
@@ -227,6 +239,7 @@ def main() -> None:
 
     if args.mode == "ui":
         from examples.hybrid_hitl_workflow.ui import build_gradio_ui
+
         print("\n[*] Starting Gradio Multi-Agent HITL Studio at http://localhost:7860\n")
         app_ui = build_gradio_ui()
         app_ui.launch(server_name="0.0.0.0", server_port=7860, share=False)
@@ -234,15 +247,17 @@ def main() -> None:
 
     if args.mode == "server":
         import uvicorn
+
         from examples.hybrid_hitl_workflow.server import app, setup_gradio_ui
+
         setup_gradio_ui()
         print("\n[*] Starting FastAPI Backend & Gradio Studio at http://localhost:8000")
         print("[*] OpenAPI Swagger Docs available at http://localhost:8000/docs\n")
         uvicorn.run(app, host="0.0.0.0", port=8000)
         return
 
-    hitl_mode = HITLMode(args.hitl) if args.hitl else (
-        HITLMode.SCRIPTED if args.mode == "demo" else HITLMode.CONSOLE
+    hitl_mode = (
+        HITLMode(args.hitl) if args.hitl else (HITLMode.SCRIPTED if args.mode == "demo" else HITLMode.CONSOLE)
     )
 
     config = WorkflowConfig.from_env()

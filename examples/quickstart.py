@@ -1,8 +1,9 @@
-﻿"""Run:  python examples/quickstart.py
+"""Run:  python examples/quickstart.py
 
 Uses a real model if OPENAI_API_KEY is set (needs: pip install 'agentforge[litellm]'),
 otherwise a scripted MockLlm so the whole loop works offline.
 """
+
 import os
 
 from agentforge import Agent, LlmConfig, MockLlm, ToolContext, tool, tool_call

@@ -1,4 +1,4 @@
-﻿from dataclasses import dataclass
+from dataclasses import dataclass
 
 from agentforge.hitl.requests import ApprovalDecision, InputResponse, PendingRequest
 from agentforge.sessions.base import BaseSessionService, Session

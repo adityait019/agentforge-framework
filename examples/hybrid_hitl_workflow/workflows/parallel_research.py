@@ -1,4 +1,5 @@
-﻿"""Parallel workflow: concurrent execution of Market and Technical research specialists."""
+"""Parallel workflow: concurrent execution of Market and Technical research specialists."""
+
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -67,11 +68,15 @@ class ParallelResearchHITLWorkflow(BaseAgent):
     async def run_async(self, ctx: InvocationContext) -> AsyncIterator[Event]:
         objective = _last_user_message(ctx)
 
-        yield _make_emit_event(self.name, EventKind.SUB_AGENT_CALL, {
-            "sub_agent": self.parallel_agent.name,
-            "step": "fan_out_research",
-            "input": objective[:200],
-        })
+        yield _make_emit_event(
+            self.name,
+            EventKind.SUB_AGENT_CALL,
+            {
+                "sub_agent": self.parallel_agent.name,
+                "step": "fan_out_research",
+                "input": objective[:200],
+            },
+        )
 
         # Run parallel agent in child session
         merged_output, _ = await _run_child(
@@ -81,14 +86,18 @@ class ParallelResearchHITLWorkflow(BaseAgent):
             step="parallel_gather",
         )
 
-        yield _make_emit_event(self.name, EventKind.SUB_AGENT_RESULT, {
-            "sub_agent": self.parallel_agent.name,
-            "step": "fan_out_research",
-            "status": "gathered_and_merged",
-        })
+        yield _make_emit_event(
+            self.name,
+            EventKind.SUB_AGENT_RESULT,
+            {
+                "sub_agent": self.parallel_agent.name,
+                "step": "fan_out_research",
+                "status": "gathered_and_merged",
+            },
+        )
 
         # Gate merged output with Human-In-The-Loop Checkpoint
-        decision = await self.approval.prompt_human(
+        await self.approval.prompt_human(
             step_name="ParallelResearchAgent",
             output_text=merged_output,
             iteration=1,

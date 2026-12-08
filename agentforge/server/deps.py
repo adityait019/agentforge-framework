@@ -1,4 +1,5 @@
-﻿"""FastAPI dependency-injection helpers for the Phase 6 server."""
+"""FastAPI dependency-injection helpers for the Phase 6 server."""
+
 from __future__ import annotations
 
 import logging
@@ -109,12 +110,16 @@ def make_rate_limit(limit: int) -> Callable[..., Awaitable[None]]:
 
 # ---- body-size check middleware --------------------------------------------------------------
 
+
 async def body_size_middleware(request: Request, call_next: Any, max_bytes: int) -> Any:
     content_length = request.headers.get("content-length")
     if content_length and int(content_length) > max_bytes:
         from fastapi.responses import JSONResponse
+
         return JSONResponse(
             status_code=413,
-            content={"error": {"type": "payload_too_large", "message": "Request body too large.", "request_id": ""}},
+            content={
+                "error": {"type": "payload_too_large", "message": "Request body too large.", "request_id": ""}
+            },
         )
     return await call_next(request)

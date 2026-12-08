@@ -1,9 +1,9 @@
-﻿"""Executive Gradio Web UI for the SEL SDLC Autonomous Multi-Agent Platform."""
+"""Executive Gradio Web UI for the SEL SDLC Autonomous Multi-Agent Platform."""
+
 from __future__ import annotations
 
 import asyncio
 import html
-import json
 import re
 import sys
 from pathlib import Path
@@ -16,8 +16,6 @@ if str(_repo_root) not in sys.path:
 
 import gradio as gr
 
-from examples.sdlc_agent.agents.hitl_approval_agent import HITLDecisionAction
-from examples.sdlc_agent.configs.settings import IntakeMode
 from examples.sdlc_agent.server import (
     _run_sdlc_background,
     execution_manager,
@@ -25,7 +23,6 @@ from examples.sdlc_agent.server import (
 from examples.sdlc_agent.tools.mom_parser import MoMParser
 from examples.sdlc_agent.workflows.state import (
     OverallWorkflowStatus,
-    StageStatus,
 )
 
 SAMPLE_MOM_TEXT = """# Executive Meeting Minutes: Digital Withdrawal Modernization
@@ -467,11 +464,11 @@ def clean_markdown_fences(text: str) -> str:
     if match:
         cleaned = match.group(1).strip()
     elif cleaned.startswith("```markdown\n"):
-        cleaned = cleaned[len("```markdown\n"):].strip()
+        cleaned = cleaned[len("```markdown\n") :].strip()
     elif cleaned.startswith("```md\n"):
-        cleaned = cleaned[len("```md\n"):].strip()
+        cleaned = cleaned[len("```md\n") :].strip()
     elif cleaned.startswith("```\n") and not cleaned.startswith("```mermaid"):
-        cleaned = cleaned[len("```\n"):].strip()
+        cleaned = cleaned[len("```\n") :].strip()
     return cleaned
 
 
@@ -519,9 +516,9 @@ def render_events_html(events: list[dict[str, Any]], max_items: int = 80) -> str
     if not events:
         return (
             '<div style="text-align: center; padding: 40px 20px; color: #94a3b8; font-style: italic;">'
-            '⚡ No execution events captured yet. Launch the pipeline to track Agent Calls, Tool Invocations, '
-            'Dynamic Skill Loads, and Governance Gates in real time.'
-            '</div>'
+            "⚡ No execution events captured yet. Launch the pipeline to track Agent Calls, Tool Invocations, "
+            "Dynamic Skill Loads, and Governance Gates in real time."
+            "</div>"
         )
 
     # Show newest events first
@@ -551,12 +548,12 @@ def render_events_html(events: list[dict[str, Any]], max_items: int = 80) -> str
             f'    <div style="display: flex; align-items: center; gap: 8px;">'
             f'      <span class="event-badge badge-kind-{kind}">{icon} {badge}</span>'
             f'      <span class="event-author">{safe_author}</span>'
-            f'    </div>'
+            f"    </div>"
             f'    <span class="event-time">{timestamp}</span>'
-            f'  </div>'
+            f"  </div>"
             f'  <div class="event-title">{safe_title}</div>'
-            f'  {details_block}'
-            f'</div>'
+            f"  {details_block}"
+            f"</div>"
         )
 
     return f'<div class="events-scroll-container">{"".join(items_html)}</div>'
@@ -595,7 +592,7 @@ def create_sdlc_ui() -> gr.Blocks:
             """
         )
 
-        with gr.Tabs() as main_tabs:
+        with gr.Tabs():
             # -------------------------------------------------------------
             # TAB 1: Studio Console
             # -------------------------------------------------------------
@@ -604,7 +601,7 @@ def create_sdlc_ui() -> gr.Blocks:
                     # Left Column: Input and Setup
                     with gr.Column(scale=5):
                         gr.Markdown("### 📋 Intake & Initiation Configuration")
-                        app_selector = gr.Dropdown(
+                        gr.Dropdown(
                             label="Target RAG Application Profile",
                             choices=["digital_withdrawal"],
                             value="digital_withdrawal",
@@ -614,7 +611,10 @@ def create_sdlc_ui() -> gr.Blocks:
                             label="SDLC Intake Mode",
                             choices=[
                                 ("Mode A: MoM Document / Specification Ingestion", "mom_upload"),
-                                ("Mode B: Autonomous RAG Knowledge Exploration (Zero Upload)", "rag_discovery"),
+                                (
+                                    "Mode B: Autonomous RAG Knowledge Exploration (Zero Upload)",
+                                    "rag_discovery",
+                                ),
                             ],
                             value="mom_upload",
                             interactive=True,
@@ -640,7 +640,9 @@ def create_sdlc_ui() -> gr.Blocks:
                                         lines=12,
                                     )
                             with gr.Row():
-                                load_sample_btn = gr.Button("📄 Load Sample MoM", size="sm", variant="secondary")
+                                load_sample_btn = gr.Button(
+                                    "📄 Load Sample MoM", size="sm", variant="secondary"
+                                )
                                 clear_input_btn = gr.Button("🗑️ Clear", size="sm", variant="secondary")
 
                         with gr.Row():
@@ -685,14 +687,16 @@ def create_sdlc_ui() -> gr.Blocks:
                 # Bottom Panel: Active HITL Review & Decision Console
                 with gr.Group():
                     gr.Markdown("---")
-                    with gr.Row(visible=True) as hitl_box:
+                    with gr.Row(visible=True):
                         with gr.Column():
-                            hitl_header = gr.Markdown(
+                            gr.Markdown(
                                 "### ⚖️ Active Human-In-The-Loop Governance Gate\n"
                                 "*The automated Evaluator loop benchmarks the deliverable against strict quality rubrics before pausing here for your explicit sign-off.*"
                             )
-                            hitl_status_text = gr.Markdown("**Status**: *No checkpoint currently awaiting review.*")
-                            
+                            hitl_status_text = gr.Markdown(
+                                "**Status**: *No checkpoint currently awaiting review.*"
+                            )
+
                             with gr.Tabs():
                                 with gr.Tab("👁️ Rendered Deliverable Preview"):
                                     hitl_preview = gr.Markdown(
@@ -716,8 +720,12 @@ def create_sdlc_ui() -> gr.Blocks:
 
                             with gr.Row():
                                 approve_btn = gr.Button("✓ Approve Deliverable", variant="primary", size="lg")
-                                approve_edit_btn = gr.Button("✎ Approve with Edits", variant="secondary", size="lg")
-                                regen_btn = gr.Button("↻ Request Regeneration", variant="secondary", size="lg")
+                                approve_edit_btn = gr.Button(
+                                    "✎ Approve with Edits", variant="secondary", size="lg"
+                                )
+                                regen_btn = gr.Button(
+                                    "↻ Request Regeneration", variant="secondary", size="lg"
+                                )
                                 reject_btn = gr.Button("✕ Reject Stage", variant="stop", size="lg")
 
             # -------------------------------------------------------------
@@ -804,7 +812,9 @@ def create_sdlc_ui() -> gr.Blocks:
             with gr.Tab("Conversational Advisory", id="tab_advisory"):
                 gr.Markdown("### 💬 Cortex SDLC Solutions Consultant (GeneralTalkAgent)")
                 chatbot = gr.Chatbot(label="SDLC Expert Chat", height=450)
-                chat_msg = gr.Textbox(placeholder="Ask a question about BDD, C4 models, agentforge, or Digital Withdrawal architecture...")
+                chat_msg = gr.Textbox(
+                    placeholder="Ask a question about BDD, C4 models, agentforge, or Digital Withdrawal architecture..."
+                )
                 chat_send_btn = gr.Button("Send", variant="primary")
 
         # -------------------------------------------------------------
@@ -865,9 +875,9 @@ def create_sdlc_ui() -> gr.Blocks:
             outputs=[prompt_preview, load_sample_btn, clear_input_btn],
         )
 
-        async def on_launch(prompt: str, mode: str) -> tuple[
-            str, str, str, str, str, str, str, str, str, Any, Any
-        ]:
+        async def on_launch(
+            prompt: str, mode: str
+        ) -> tuple[str, str, str, str, str, str, str, str, str, Any, Any]:
             if not prompt or not prompt.strip():
                 gr.Warning("Please enter or load requirements before launching.")
                 return (
@@ -943,7 +953,11 @@ def create_sdlc_ui() -> gr.Blocks:
         def on_stop(session_id: str) -> tuple[str, Any, Any]:
             if not session_id:
                 gr.Warning("No active pipeline session to stop.")
-                return "No active session.", gr.update(value="▶ Launch SDLC Pipeline"), gr.update(value="⏹ Stop Session")
+                return (
+                    "No active session.",
+                    gr.update(value="▶ Launch SDLC Pipeline"),
+                    gr.update(value="⏹ Stop Session"),
+                )
             handle = execution_manager.get_session(session_id)
             if handle:
                 if handle.task and not handle.task.done():
@@ -973,10 +987,35 @@ def create_sdlc_ui() -> gr.Blocks:
         )
 
         # Sync editor input to rendered preview
-        hitl_editor.change(fn=lambda text: clean_markdown_fences(text) or "*No deliverable content to render.*", inputs=[hitl_editor], outputs=[hitl_preview])
+        hitl_editor.change(
+            fn=lambda text: clean_markdown_fences(text) or "*No deliverable content to render.*",
+            inputs=[hitl_editor],
+            outputs=[hitl_preview],
+        )
 
-        async def poll_session_state(session_id: str) -> tuple[
-            str, str, str, str, str, str, str, str, str, dict, dict, dict, str, str, str, dict, Any, str, str, str
+        async def poll_session_state(
+            session_id: str,
+        ) -> tuple[
+            str,
+            str,
+            str,
+            str,
+            str,
+            str,
+            str,
+            str,
+            str,
+            dict,
+            dict,
+            dict,
+            str,
+            str,
+            str,
+            dict,
+            Any,
+            str,
+            str,
+            str,
         ]:
             if not session_id:
                 return (
@@ -1038,7 +1077,7 @@ def create_sdlc_ui() -> gr.Blocks:
             # Check pending HITL
             pending_desc = "No pending review."
             editor_content = ""
-            for req_id, (req, _fut) in handle.broker._pending.items():
+            for _req_id, (req, _fut) in handle.broker._pending.items():
                 title = req.arguments.get("stage_title", "SDLC Stage")
                 eval_info = req.arguments.get("evaluation", {})
                 score = eval_info.get("score", "N/A")
@@ -1065,9 +1104,14 @@ def create_sdlc_ui() -> gr.Blocks:
 
             # Artifact previews (fences cleaned)
             crd_p = clean_markdown_fences(st.crd_final or st.crd_draft) or "*Awaiting Stage 1 generation...*"
-            sto_p = clean_markdown_fences(st.stories_final or st.stories_draft) or "*Awaiting Stage 2 generation...*"
-            arc_p = clean_markdown_fences(st.arch_final or st.arch_draft) or "*Awaiting Stage 3 generation...*"
-            
+            sto_p = (
+                clean_markdown_fences(st.stories_final or st.stories_draft)
+                or "*Awaiting Stage 2 generation...*"
+            )
+            arc_p = (
+                clean_markdown_fences(st.arch_final or st.arch_draft) or "*Awaiting Stage 3 generation...*"
+            )
+
             manifest_p = {}
             zip_file = None
             if st.export_bundle:
@@ -1082,7 +1126,9 @@ def create_sdlc_ui() -> gr.Blocks:
                     "zip_package": st.export_bundle.zip_path.name,
                 }
 
-            preview_content = clean_markdown_fences(editor_content) or "*No pending checkpoint deliverable to preview.*"
+            preview_content = (
+                clean_markdown_fences(editor_content) or "*No pending checkpoint deliverable to preview.*"
+            )
 
             # Execution events & KPI metrics
             events = st.events or []
@@ -1249,6 +1295,7 @@ def create_sdlc_ui() -> gr.Blocks:
             history = list(history or [])
             history.append({"role": "user", "content": msg})
             from examples.sdlc_agent.workflows.orchestrator import SDLCOrchestrator
+
             orch = SDLCOrchestrator()
             reply = await orch.chat(msg)
             history.append({"role": "assistant", "content": reply})

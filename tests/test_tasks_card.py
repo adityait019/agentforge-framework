@@ -1,4 +1,4 @@
-﻿import json
+import json
 
 import pytest
 
@@ -19,8 +19,10 @@ from agentforge.spec import Task, TaskConfig
 def make_spec(**kw) -> AgentSpec:
     return AgentSpec(
         identity=AgentIdentity(
-            agent_id="org.acme.testing.reviewer.v1", name="Code Reviewer Agent",
-            description="Reviews code.", agent_type="Testing",
+            agent_id="org.acme.testing.reviewer.v1",
+            name="Code Reviewer Agent",
+            description="Reviews code.",
+            agent_type="Testing",
         ),
         specialization=Specialization(primary="code_review"),
         capabilities=Capabilities(languages=["Python"], frameworks=[], platforms=[]),
@@ -82,29 +84,50 @@ def test_custom_schemas_dir_gets_a_correct_relative_path(tmp_path):
 
 
 def test_declared_but_unimplemented_task_is_an_error():
-    declared = TaskConfig(task=[Task(
-        name="ghost", description="Not implemented.", is_async=False,
-        input_schema="./i.json", output_schema="./o.json",
-    )])
+    declared = TaskConfig(
+        task=[
+            Task(
+                name="ghost",
+                description="Not implemented.",
+                is_async=False,
+                input_schema="./i.json",
+                output_schema="./o.json",
+            )
+        ]
+    )
     agent = Agent(model=MockLlm([]), name="a", tools=[lint], spec=make_spec(tasks=declared))
     with pytest.raises(ConfigurationError, match="ghost"):
         agent.agent_card()
 
 
 def test_hand_declared_tasks_are_kept_when_the_agent_has_no_task_functions():
-    declared = TaskConfig(task=[Task(
-        name="remote_job", description="Runs elsewhere.", is_async=True,
-        input_schema="./i.json", output_schema="./o.json",
-    )])
+    declared = TaskConfig(
+        task=[
+            Task(
+                name="remote_job",
+                description="Runs elsewhere.",
+                is_async=True,
+                input_schema="./i.json",
+                output_schema="./o.json",
+            )
+        ]
+    )
     agent = Agent(model=MockLlm([]), name="a", spec=make_spec(tasks=declared))
     assert agent.agent_card()["tasks"]["task"][0]["name"] == "remote_job"
 
 
 def test_implemented_tasks_replace_partial_declarations():
-    declared = TaskConfig(task=[Task(
-        name="lint", description="Old text.", is_async=True,
-        input_schema="./old.json", output_schema="./old2.json",
-    )])
+    declared = TaskConfig(
+        task=[
+            Task(
+                name="lint",
+                description="Old text.",
+                is_async=True,
+                input_schema="./old.json",
+                output_schema="./old2.json",
+            )
+        ]
+    )
     agent = Agent(model=MockLlm([]), name="a", tools=[lint], spec=make_spec(tasks=declared))
     t = agent.agent_card()["tasks"]["task"][0]
     assert t["description"] == "Lint a file." and t["is_async"] is False  # code wins

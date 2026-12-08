@@ -1,4 +1,5 @@
-﻿"""The two tools that give an agent its skills."""
+"""The two tools that give an agent its skills."""
+
 from agentforge.events import Event, EventKind
 from agentforge.skills.skill import SkillSet, render_loaded
 from agentforge.tools import FunctionTool, ToolContext, tool

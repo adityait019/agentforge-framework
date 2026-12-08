@@ -1,4 +1,4 @@
-﻿"""An approval is saved BEFORE the action it permits runs, so it is auditable and cannot run twice."""
+"""An approval is saved BEFORE the action it permits runs, so it is auditable and cannot run twice."""
 
 import pytest
 
@@ -43,8 +43,11 @@ async def test_the_decision_is_stored_and_audited_before_the_tool_runs(sessions)
     runner = build(sessions, [tool_call("issue_refund", order_id="A", amount=5.0), "done"], seen, audit)
     paused = await runner.run("go", user_id=USER, session_id=SID)
     assert seen == {}  # nothing ran while paused
-    await runner.resume({paused.pending[0].id: ApprovalDecision(approved=True, decided_by="meera")},
-                        session_id=SID, user_id=USER)
+    await runner.resume(
+        {paused.pending[0].id: ApprovalDecision(approved=True, decided_by="meera")},
+        session_id=SID,
+        user_id=USER,
+    )
     assert seen == {"decision_already_saved": True, "decision_already_audited": True, "runs": 1}
 
 
@@ -53,7 +56,10 @@ async def test_resume_yields_the_decision_first_then_the_results(sessions):
     paused = await runner.run("go", user_id=USER, session_id=SID)
     result = await runner.resume({paused.pending[0].id: True}, session_id=SID, user_id=USER)
     assert [e.kind for e in result.events] == [
-        EventKind.APPROVAL_DECISION, EventKind.TOOL_RESULT, EventKind.MESSAGE]
+        EventKind.APPROVAL_DECISION,
+        EventKind.TOOL_RESULT,
+        EventKind.MESSAGE,
+    ]
     assert [e.kind for e in result.events].count(EventKind.APPROVAL_DECISION) == 1  # recorded once, not twice
 
 
@@ -61,8 +67,9 @@ async def test_a_denial_is_claimed_too(sessions):
     seen: dict = {}
     runner = build(sessions, [tool_call("issue_refund", order_id="A", amount=5.0), "ok"], seen)
     paused = await runner.run("go", user_id=USER, session_id=SID)
-    await runner.resume({paused.pending[0].id: ApprovalDecision(approved=False, reason="no")},
-                        session_id=SID, user_id=USER)
+    await runner.resume(
+        {paused.pending[0].id: ApprovalDecision(approved=False, reason="no")}, session_id=SID, user_id=USER
+    )
     assert "runs" not in seen
     with pytest.raises(PendingRequestsError):  # and it cannot be answered a second time
         await runner.resume({paused.pending[0].id: True}, session_id=SID, user_id=USER)
@@ -71,13 +78,16 @@ async def test_a_denial_is_claimed_too(sessions):
 async def test_crash_after_the_decision_is_saved_never_runs_the_tool_on_recovery(sessions):
     """The worst moment: approval saved, process dies before the tool finishes."""
     seen: dict = {}
-    runner = build(sessions, [tool_call("issue_refund", order_id="A", amount=5.0), "I will check the order first."],
-                   seen)
+    runner = build(
+        sessions, [tool_call("issue_refund", order_id="A", amount=5.0), "I will check the order first."], seen
+    )
     paused = await runner.run("go", user_id=USER, session_id=SID)
     request = paused.pending[0]
     # the claim is written, then the process dies (we simply never run the tool)
     session = await sessions.get_session(app_name=APP, user_id=USER, session_id=SID)
-    await runner._record(session, decision_event("eva", request.id, request.tool, ApprovalDecision(approved=True)))
+    await runner._record(
+        session, decision_event("eva", request.id, request.tool, ApprovalDecision(approved=True))
+    )
 
     assert await runner.pending(user_id=USER, session_id=SID) == []  # nobody is "waiting" any more
     assert await runner.needs_recovery(user_id=USER, session_id=SID)
@@ -117,6 +127,7 @@ async def test_losing_the_claim_changes_nothing_in_the_loser(persistent_sessions
 
     stale_runner = Runner(loser.agent, app_name=APP, session_service=_Stale(svc, stale))
     from agentforge import SessionConflictError
+
     with pytest.raises(SessionConflictError):
         await stale_runner.resume({rid: True}, session_id=SID, user_id=USER)
     assert seen["runs"] == 1  # the loser executed nothing

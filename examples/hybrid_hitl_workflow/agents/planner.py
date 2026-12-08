@@ -1,4 +1,5 @@
-﻿"""PlannerAgent: analyzes objectives, breaks down tasks, and formulates execution plans."""
+"""PlannerAgent: analyzes objectives, breaks down tasks, and formulates execution plans."""
+
 from __future__ import annotations
 
 from agentforge import (
@@ -10,7 +11,6 @@ from agentforge import (
     Specialization,
 )
 from examples.hybrid_hitl_workflow.configs.settings import WorkflowConfig, get_agent_model
-
 
 PLANNER_INSTRUCTION = (
     "You are the Strategic Planner Agent for the enterprise workflow colony. "

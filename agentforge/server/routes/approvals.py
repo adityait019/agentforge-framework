@@ -1,16 +1,16 @@
-﻿"""GET /v1/approvals — the approver inbox.
+"""GET /v1/approvals — the approver inbox.
 
 Lists pending approvals across all sessions visible to the store.
 Requires the 'approver' role.
 `complete: false` when the session store cannot enumerate all users (e.g. Redis in-memory).
 """
+
 from __future__ import annotations
 
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from agentforge.hitl import find_pending
 from agentforge.runner import Runner
 from agentforge.server.auth import Principal
 from agentforge.server.models import ApprovalInboxItem, ApprovalInboxOut
@@ -27,7 +27,6 @@ def make_approvals_router(runner: Runner, get_principal: Any) -> APIRouter:
             # 404, not 403: role membership must not be probeable
             raise HTTPException(status_code=404, detail="Not found.")
 
-        svc = runner.session_service
         # Try to enumerate sessions; some stores cannot enumerate all users.
         complete = True
         items: list[ApprovalInboxItem] = []
@@ -36,7 +35,8 @@ def make_approvals_router(runner: Runner, get_principal: Any) -> APIRouter:
             # A production store would have a cross-user approvals view.
             # Here we expose what is in the approval broker if one is attached,
             # or fall back to a best-effort scan.
-            from agentforge.hitl.handlers import ApprovalBroker, InputBroker
+            from agentforge.hitl.handlers import ApprovalBroker
+
             agent = runner.agent
 
             # Try ApprovalBroker if available on the agent
@@ -46,15 +46,17 @@ def make_approvals_router(runner: Runner, get_principal: Any) -> APIRouter:
 
             if approval_broker is not None:
                 for req in approval_broker.pending():
-                    items.append(ApprovalInboxItem(
-                        request_id=req.id,
-                        user_id=req.user_id,
-                        session_id=req.session_id,
-                        tool=req.tool,
-                        summary=f"Approve {req.tool}({req.arguments})? {req.reason}",
-                        status="waiting",
-                        data=req.model_dump(mode="json"),
-                    ))
+                    items.append(
+                        ApprovalInboxItem(
+                            request_id=req.id,
+                            user_id=req.user_id,
+                            session_id=req.session_id,
+                            tool=req.tool,
+                            summary=f"Approve {req.tool}({req.arguments})? {req.reason}",
+                            status="waiting",
+                            data=req.model_dump(mode="json"),
+                        )
+                    )
             else:
                 # Fall back: incomplete, as we can only see one user's sessions
                 complete = False

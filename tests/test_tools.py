@@ -1,4 +1,4 @@
-﻿from typing import Annotated, Any
+from typing import Annotated, Any
 
 import pytest
 from pydantic import BaseModel, Field, ValidationError

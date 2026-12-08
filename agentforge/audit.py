@@ -1,10 +1,11 @@
-﻿"""An append-only record of what happened and who decided it.
+"""An append-only record of what happened and who decided it.
 
 Every event of every run can be recorded: tool calls, approvals (who, when, what they edited),
 questions, skill loads (with content hashes), memories saved or recalled. Conversation text and
 tool output are NOT copied here (they live in the session): the audit keeps lengths and SHA-256
 hashes, and secrets in arguments are redacted.
 """
+
 import hashlib
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
@@ -15,10 +16,25 @@ from pydantic import BaseModel, Field
 
 from agentforge.events import Event, EventKind
 
-DEFAULT_REDACT_KEYS = frozenset({
-    "password", "passwd", "secret", "token", "api_key", "apikey", "authorization", "access_token",
-    "refresh_token", "client_secret", "private_key", "card_number", "cvv", "ssn", "otp",
-})
+DEFAULT_REDACT_KEYS = frozenset(
+    {
+        "password",
+        "passwd",
+        "secret",
+        "token",
+        "api_key",
+        "apikey",
+        "authorization",
+        "access_token",
+        "refresh_token",
+        "client_secret",
+        "private_key",
+        "card_number",
+        "cvv",
+        "ssn",
+        "otp",
+    }
+)
 REDACTED = "[REDACTED]"
 
 
@@ -62,9 +78,11 @@ def summarize(event: Event, redact_keys: Iterable[str] = DEFAULT_REDACT_KEYS) ->
             return {"role": msg.role if msg else None, "chars": len(event.text)}
         case EventKind.TOOL_CALL:
             calls = msg.tool_calls if msg else []
-            return {"calls": [
-                {"id": c.id, "name": c.name, "arguments": redact(c.arguments, redact_keys)} for c in calls
-            ]}
+            return {
+                "calls": [
+                    {"id": c.id, "name": c.name, "arguments": redact(c.arguments, redact_keys)} for c in calls
+                ]
+            }
         case EventKind.TOOL_RESULT:
             text = event.text
             return {
@@ -92,8 +110,13 @@ class AuditLog(ABC):
 
     def make_record(self, *, app_name: str, user_id: str, session_id: str, event: Event) -> AuditRecord:
         return AuditRecord(
-            ts=event.timestamp, app_name=app_name, user_id=user_id, session_id=session_id,
-            agent=event.author, kind=event.kind.value, event_id=event.id,
+            ts=event.timestamp,
+            app_name=app_name,
+            user_id=user_id,
+            session_id=session_id,
+            agent=event.author,
+            kind=event.kind.value,
+            event_id=event.id,
             summary=summarize(event, self.redact_keys),
         )
 
@@ -136,7 +159,8 @@ class InMemoryAuditLog(AuditLog):
     ) -> list[AuditRecord]:
         wanted = set(kinds) if kinds else None
         out = [
-            r for r in self._records
+            r
+            for r in self._records
             if (app_name is None or r.app_name == app_name)
             and (user_id is None or r.user_id == user_id)
             and (session_id is None or r.session_id == session_id)

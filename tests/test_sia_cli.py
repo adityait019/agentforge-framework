@@ -1,4 +1,5 @@
-﻿"""Exercises SIA's terminal workflow without an LLM service or external storage."""
+"""Exercises SIA's terminal workflow without an LLM service or external storage."""
+
 import importlib.util
 import sys
 from pathlib import Path
@@ -7,12 +8,7 @@ import pytest
 
 from agentforge import ApprovalRequest, MockLlm
 
-EXAMPLE = (
-    Path(__file__).resolve().parent.parent
-    / "examples"
-    / "sdlc_agent_colony"
-    / "sia_agent.py"
-)
+EXAMPLE = Path(__file__).resolve().parent.parent / "examples" / "sdlc_agent_colony" / "sia_agent.py"
 
 
 @pytest.fixture
@@ -46,14 +42,14 @@ def keyboard(monkeypatch, lines):
 
 async def test_cli_commands_and_injected_llm(sia, monkeypatch, capsys, tmp_path):
     monkeypatch.chdir(tmp_path)
+
     async def fake_prepare_rag(direct_input, **kwargs):
         return direct_input
+
     monkeypatch.setattr(sia, "prepare_rag_input", fake_prepare_rag)
     storage = await sia.open_storage(embedder="hash")
     assert storage.memory is not None
-    await storage.memory.add(
-        app_name=sia.APP_NAME, user_id="architect-1", content="Test memory entry"
-    )
+    await storage.memory.add(app_name=sia.APP_NAME, user_id="architect-1", content="Test memory entry")
     llm = MockLlm(["CRD intake is ready."])
     bot = sia.build_bot(llm=llm, storage=storage)
     keyboard(

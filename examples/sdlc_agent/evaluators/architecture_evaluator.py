@@ -1,4 +1,5 @@
-﻿"""Architecture Evaluator: Quality gate for SDLC-03 Solution Architecture and Mermaid Diagrams."""
+"""Architecture Evaluator: Quality gate for SDLC-03 Solution Architecture and Mermaid Diagrams."""
+
 from __future__ import annotations
 
 import json
@@ -51,7 +52,10 @@ class ArchitectureEvaluator:
             # Check basic syntax of mermaid blocks
             for idx, block in enumerate(mermaid_blocks, 1):
                 block_clean = block.strip()
-                if not any(block_clean.startswith(kw) for kw in ("flowchart", "sequenceDiagram", "classDiagram", "erDiagram", "graph")):
+                if not any(
+                    block_clean.startswith(kw)
+                    for kw in ("flowchart", "sequenceDiagram", "classDiagram", "erDiagram", "graph")
+                ):
                     defects.append(f"Mermaid diagram #{idx} has unrecognized diagram declaration.")
                     rubric_scores["mermaid_syntax"] -= 15
 
@@ -72,6 +76,7 @@ class ArchitectureEvaluator:
 
         try:
             from agentforge.runner import Runner
+
             runner = Runner(self.agent, validate_config=False)
             res = await runner.run(eval_prompt)
             match = re.search(r"\{.*\}", res.text, re.DOTALL)
@@ -98,7 +103,8 @@ class ArchitectureEvaluator:
         passed = avg_score >= self.config.arch_threshold
         summary = (
             "Architecture and Mermaid diagrams certified for implementation."
-            if passed else "Architecture requires revisions on diagrams or security sections."
+            if passed
+            else "Architecture requires revisions on diagrams or security sections."
         )
         return EvaluationResult(
             score=avg_score,

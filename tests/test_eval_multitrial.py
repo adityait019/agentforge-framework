@@ -5,8 +5,8 @@ Validates alignment with Anthropic's 'Demystifying evals for AI agents' framewor
 
 from __future__ import annotations
 
-import asyncio
 from pathlib import Path
+
 import pytest
 
 from evals.graders.outcome import OutcomeGrader
@@ -25,9 +25,8 @@ from evals.schemas.case import (
     RiskLevel,
     TargetSpec,
 )
-from evals.schemas.result import CaseResult, TrialResult
 from evals.schemas.taxonomy import ErrorCategory, classify_error
-from evals.schemas.trace import ExecutionTrace, RecordedEvent, RecordedToolCall
+from evals.schemas.trace import ExecutionTrace
 
 
 @pytest.fixture
@@ -213,4 +212,3 @@ def test_error_taxonomy_classification() -> None:
         verdict_rationales=["Score 0.4 below threshold 0.75"],
     )
     assert cat5 == ErrorCategory.ERR_LLM_JUDGE_REJECTED
-

@@ -1,10 +1,11 @@
-﻿"""Run:  python examples/tasks_demo.py   (offline: uses a scripted MockLlm)
+"""Run:  python examples/tasks_demo.py   (offline: uses a scripted MockLlm)
 
 Three kinds of task:
   * lookup_customer   - flaky dependency, safe to retry
   * drop_old_partitions - destructive, needs a human to approve
   * build_report      - slow (> 60 s), runs as a background job
 """
+
 import asyncio
 import json
 import tempfile
@@ -67,8 +68,10 @@ async def human_reviewer(request):
 
 spec = AgentSpec(
     identity=AgentIdentity(
-        agent_id="org.acme.ops.data_steward.v1", name="Data Steward Agent",
-        description="Operates on customer data and reports.", agent_type="Operations",
+        agent_id="org.acme.ops.data_steward.v1",
+        name="Data Steward Agent",
+        description="Operates on customer data and reports.",
+        agent_type="Operations",
     ),
     specialization=Specialization(primary="etl_pipeline_generation"),
 )
@@ -76,12 +79,14 @@ spec = AgentSpec(
 
 async def main() -> None:
     agent = Agent(
-        model=MockLlm([
-            tool_call("lookup_customer", customer_id="C-42"),
-            tool_call("drop_old_partitions", table="events", older_than_days=400),
-            tool_call("build_report", quarter="2026-Q3"),
-            "All three done.",
-        ]),
+        model=MockLlm(
+            [
+                tool_call("lookup_customer", customer_id="C-42"),
+                tool_call("drop_old_partitions", table="events", older_than_days=400),
+                tool_call("build_report", quarter="2026-Q3"),
+                "All three done.",
+            ]
+        ),
         name="data_steward",
         tools=[lookup_customer, drop_old_partitions, build_report],
         approval_handler=human_reviewer,

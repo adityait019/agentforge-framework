@@ -1,8 +1,9 @@
-﻿"""HashEmbedder: a deterministic, offline "bag of words" embedder.
+"""HashEmbedder: a deterministic, offline "bag of words" embedder.
 
 NOT semantic: "car" and "automobile" are unrelated to it. Texts that share words are similar.
 Use it for tests, demos and CI, never for production memory quality.
 """
+
 import hashlib
 import re
 

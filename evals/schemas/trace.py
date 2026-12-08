@@ -1,23 +1,27 @@
 """Schemas capturing full runtime execution traces for evaluation and replay."""
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
+
 from pydantic import BaseModel, Field
 
 
 class RecordedEvent(BaseModel):
     """Captured framework Event representation."""
+
     kind: str
     author: str
     text: str | None = None
     data: dict[str, Any] = Field(default_factory=dict)
     is_final: bool = False
-    timestamp: float = Field(default_factory=lambda: datetime.now(timezone.utc).timestamp())
+    timestamp: float = Field(default_factory=lambda: datetime.now(UTC).timestamp())
 
 
 class RecordedToolCall(BaseModel):
     """Captured tool execution details."""
+
     tool: str
     arguments: dict[str, Any] = Field(default_factory=dict)
     result: Any = None
@@ -27,10 +31,11 @@ class RecordedToolCall(BaseModel):
 
 class ExecutionTrace(BaseModel):
     """Complete captured timeline and telemetry for a single evaluation case run."""
+
     trace_id: str
     case_id: str
     session_id: str
-    started_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    started_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     completed_at: datetime | None = None
     latency_sec: float = 0.0
     final_output: str = ""

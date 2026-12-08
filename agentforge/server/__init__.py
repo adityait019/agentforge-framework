@@ -1,4 +1,4 @@
-﻿"""agentforge.server — Phase 6 FastAPI REST + WebSocket server.
+"""agentforge.server — Phase 6 FastAPI REST + WebSocket server.
 
 Quick start::
 
@@ -19,6 +19,7 @@ Quick start::
     # If you opened Postgres/Redis connections before serving (SAME event loop):
     # await serve_async(app)
 """
+
 from agentforge.server.app import create_app, serve, serve_async
 from agentforge.server.auth import ApiKeyAuth, Authenticator, DevAuth, Principal
 from agentforge.server.config import ServerConfig

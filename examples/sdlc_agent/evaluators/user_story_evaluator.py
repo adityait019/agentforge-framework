@@ -1,4 +1,5 @@
-﻿"""User Story Evaluator: Quality gate for SDLC-02 User Stories and BDD Criteria."""
+"""User Story Evaluator: Quality gate for SDLC-02 User Stories and BDD Criteria."""
+
 from __future__ import annotations
 
 import json
@@ -63,6 +64,7 @@ class UserStoryEvaluator:
 
         try:
             from agentforge.runner import Runner
+
             runner = Runner(self.agent, validate_config=False)
             res = await runner.run(eval_prompt)
             match = re.search(r"\{.*\}", res.text, re.DOTALL)
@@ -89,7 +91,8 @@ class UserStoryEvaluator:
         passed = avg_score >= self.config.story_threshold
         summary = (
             "User stories conform to INVEST and Given-When-Then BDD criteria."
-            if passed else "User stories require additional edge cases or formatting fixes."
+            if passed
+            else "User stories require additional edge cases or formatting fixes."
         )
         return EvaluationResult(
             score=avg_score,

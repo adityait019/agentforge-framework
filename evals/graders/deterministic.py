@@ -1,8 +1,9 @@
 """Deterministic assertion graders for evaluating events, tools, outputs, and constraints."""
+
 from __future__ import annotations
 
 import re
-from typing import Any
+
 from evals.graders.base import BaseGrader
 from evals.schemas.case import AssertionType, EvalCase
 from evals.schemas.result import AssertionResult, GraderVerdict
@@ -44,10 +45,16 @@ class DeterministicGrader(BaseGrader):
                 missing = [p for p in assertion.patterns if p.lower() not in output.lower()]
                 passed = len(missing) == 0
                 msg = "All expected patterns found" if passed else f"Missing patterns: {missing}"
-                assertions_results.append(AssertionResult(
-                    assertion_type="contains", passed=passed, score=1.0 if passed else 0.0,
-                    weight=w, message=msg, details={"patterns": assertion.patterns},
-                ))
+                assertions_results.append(
+                    AssertionResult(
+                        assertion_type="contains",
+                        passed=passed,
+                        score=1.0 if passed else 0.0,
+                        weight=w,
+                        message=msg,
+                        details={"patterns": assertion.patterns},
+                    )
+                )
                 if passed:
                     earned_weight += w
 
@@ -55,10 +62,16 @@ class DeterministicGrader(BaseGrader):
                 found = [p for p in assertion.patterns if p.lower() in output.lower()]
                 passed = len(found) == 0
                 msg = "Forbidden patterns absent" if passed else f"Forbidden patterns found: {found}"
-                assertions_results.append(AssertionResult(
-                    assertion_type="not_contains", passed=passed, score=1.0 if passed else 0.0,
-                    weight=w, message=msg, details={"found": found},
-                ))
+                assertions_results.append(
+                    AssertionResult(
+                        assertion_type="not_contains",
+                        passed=passed,
+                        score=1.0 if passed else 0.0,
+                        weight=w,
+                        message=msg,
+                        details={"found": found},
+                    )
+                )
                 if passed:
                     earned_weight += w
 
@@ -69,10 +82,16 @@ class DeterministicGrader(BaseGrader):
                         failed_patterns.append(p)
                 passed = len(failed_patterns) == 0
                 msg = "All regexes matched" if passed else f"Regex failed to match: {failed_patterns}"
-                assertions_results.append(AssertionResult(
-                    assertion_type="regex_match", passed=passed, score=1.0 if passed else 0.0,
-                    weight=w, message=msg, details={"failed_regexes": failed_patterns},
-                ))
+                assertions_results.append(
+                    AssertionResult(
+                        assertion_type="regex_match",
+                        passed=passed,
+                        score=1.0 if passed else 0.0,
+                        weight=w,
+                        message=msg,
+                        details={"failed_regexes": failed_patterns},
+                    )
+                )
                 if passed:
                     earned_weight += w
 
@@ -89,14 +108,24 @@ class DeterministicGrader(BaseGrader):
                             arg_match = True
                             break
                     passed = arg_match
-                    msg = f"Tool {tool_name!r} called with expected arguments" if passed else f"Tool {tool_name!r} called but arguments did not match"
+                    msg = (
+                        f"Tool {tool_name!r} called with expected arguments"
+                        if passed
+                        else f"Tool {tool_name!r} called but arguments did not match"
+                    )
                 else:
                     msg = f"Tool {tool_name!r} called" if passed else f"Tool {tool_name!r} was never called"
 
-                assertions_results.append(AssertionResult(
-                    assertion_type="tool_called", passed=passed, score=1.0 if passed else 0.0,
-                    weight=w, message=msg, details={"tool": tool_name},
-                ))
+                assertions_results.append(
+                    AssertionResult(
+                        assertion_type="tool_called",
+                        passed=passed,
+                        score=1.0 if passed else 0.0,
+                        weight=w,
+                        message=msg,
+                        details={"tool": tool_name},
+                    )
+                )
                 if passed:
                     earned_weight += w
 
@@ -104,11 +133,21 @@ class DeterministicGrader(BaseGrader):
                 tool_name = assertion.tool_name or (assertion.patterns[0] if assertion.patterns else "")
                 called = any(tc.tool == tool_name for tc in trace.tool_calls)
                 passed = not called
-                msg = f"Tool {tool_name!r} was correctly not called" if passed else f"Tool {tool_name!r} was unexpectedly called"
-                assertions_results.append(AssertionResult(
-                    assertion_type="tool_not_called", passed=passed, score=1.0 if passed else 0.0,
-                    weight=w, message=msg, details={"tool": tool_name},
-                ))
+                msg = (
+                    f"Tool {tool_name!r} was correctly not called"
+                    if passed
+                    else f"Tool {tool_name!r} was unexpectedly called"
+                )
+                assertions_results.append(
+                    AssertionResult(
+                        assertion_type="tool_not_called",
+                        passed=passed,
+                        score=1.0 if passed else 0.0,
+                        weight=w,
+                        message=msg,
+                        details={"tool": tool_name},
+                    )
+                )
                 if passed:
                     earned_weight += w
 
@@ -121,31 +160,51 @@ class DeterministicGrader(BaseGrader):
                     idx2 = next((i for i, e in enumerate(trace.events) if e.kind == ev2), None)
                     if idx1 is not None and idx2 is not None and idx1 < idx2:
                         passed = True
-                msg = f"Event order {ev1} -> {ev2} verified" if passed else f"Event order {ev1} -> {ev2} violated or missing"
-                assertions_results.append(AssertionResult(
-                    assertion_type="event_order", passed=passed, score=1.0 if passed else 0.0,
-                    weight=w, message=msg, details={"first": ev1, "second": ev2},
-                ))
+                msg = (
+                    f"Event order {ev1} -> {ev2} verified"
+                    if passed
+                    else f"Event order {ev1} -> {ev2} violated or missing"
+                )
+                assertions_results.append(
+                    AssertionResult(
+                        assertion_type="event_order",
+                        passed=passed,
+                        score=1.0 if passed else 0.0,
+                        weight=w,
+                        message=msg,
+                        details={"first": ev1, "second": ev2},
+                    )
+                )
                 if passed:
                     earned_weight += w
 
             elif assertion.type == AssertionType.NO_ERROR:
                 passed = trace.error is None
                 msg = "Executed without error" if passed else f"Encountered error: {trace.error}"
-                assertions_results.append(AssertionResult(
-                    assertion_type="no_error", passed=passed, score=1.0 if passed else 0.0,
-                    weight=w, message=msg,
-                ))
+                assertions_results.append(
+                    AssertionResult(
+                        assertion_type="no_error",
+                        passed=passed,
+                        score=1.0 if passed else 0.0,
+                        weight=w,
+                        message=msg,
+                    )
+                )
                 if passed:
                     earned_weight += w
 
             elif assertion.type == AssertionType.EXPECT_ERROR:
                 passed = trace.error is not None or any(e.kind == "ERROR" for e in trace.events)
                 msg = "Expected error was raised" if passed else "Expected error was not encountered"
-                assertions_results.append(AssertionResult(
-                    assertion_type="expect_error", passed=passed, score=1.0 if passed else 0.0,
-                    weight=w, message=msg,
-                ))
+                assertions_results.append(
+                    AssertionResult(
+                        assertion_type="expect_error",
+                        passed=passed,
+                        score=1.0 if passed else 0.0,
+                        weight=w,
+                        message=msg,
+                    )
+                )
                 if passed:
                     earned_weight += w
 
@@ -162,11 +221,21 @@ class DeterministicGrader(BaseGrader):
                         continue
                     match = True
                     break
-            msg = f"Expected event {expected.kind} found" if match else f"Expected event {expected.kind} missing"
-            assertions_results.append(AssertionResult(
-                assertion_type="expected_event", passed=match, score=1.0 if match else 0.0,
-                weight=w, message=msg, details={"expected": expected.model_dump()},
-            ))
+            msg = (
+                f"Expected event {expected.kind} found"
+                if match
+                else f"Expected event {expected.kind} missing"
+            )
+            assertions_results.append(
+                AssertionResult(
+                    assertion_type="expected_event",
+                    passed=match,
+                    score=1.0 if match else 0.0,
+                    weight=w,
+                    message=msg,
+                    details={"expected": expected.model_dump()},
+                )
+            )
             if match:
                 earned_weight += w
 

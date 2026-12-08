@@ -1,4 +1,4 @@
-﻿"""OpenTelemetry GenAI Semantic Conventions & agentforge trace attribute keys."""
+"""OpenTelemetry GenAI Semantic Conventions & agentforge trace attribute keys."""
 
 # OpenTelemetry GenAI Semantic Conventions (v1.27.0+)
 GEN_AI_SYSTEM = "gen_ai.system"

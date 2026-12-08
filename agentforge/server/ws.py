@@ -15,6 +15,7 @@ Server -> Client
     pong:   {"type": "pong"}
     error:  {"type": "error", "message": "...", "error_id": "..."}
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -73,7 +74,7 @@ async def ws_handler(
         while True:
             try:
                 raw = await asyncio.wait_for(websocket.receive_text(), timeout=60.0)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 await send({"type": "ping"})
                 continue
             except WebSocketDisconnect:
@@ -104,7 +105,7 @@ async def ws_handler(
 
             # -- require auth for everything else --
             if principal is None:
-                await send_error("Not authenticated. Send {\"type\": \"auth\", \"token\": \"...\"} first.")
+                await send_error('Not authenticated. Send {"type": "auth", "token": "..."} first.')
                 continue
 
             # -- run --
@@ -177,15 +178,18 @@ async def _do_run(
     effective_session_id: str | None = session_id
     try:
         from agentforge._ids import new_id as _new_id
+
         effective_session_id = effective_session_id or _new_id("ses_")
         async for event in runner.run_stream(
             message, user_id=principal.user_id, session_id=effective_session_id
         ):
-            await send({
-                "type": "event",
-                "session_id": effective_session_id,
-                "event": _event_out(event),
-            })
+            await send(
+                {
+                    "type": "event",
+                    "session_id": effective_session_id,
+                    "event": _event_out(event),
+                }
+            )
         await send({"type": "done", "session_id": effective_session_id})
     except Exception as exc:
         error_id = new_id("err_")
@@ -206,14 +210,14 @@ async def _do_resume(
 ) -> None:
     try:
         normalized = _normalize_responses(raw_responses)
-        async for event in runner.resume_stream(
-            normalized, session_id=session_id, user_id=principal.user_id
-        ):
-            await send({
-                "type": "event",
-                "session_id": session_id,
-                "event": _event_out(event),
-            })
+        async for event in runner.resume_stream(normalized, session_id=session_id, user_id=principal.user_id):
+            await send(
+                {
+                    "type": "event",
+                    "session_id": session_id,
+                    "event": _event_out(event),
+                }
+            )
         await send({"type": "done", "session_id": session_id})
     except Exception as exc:
         error_id = new_id("err_")

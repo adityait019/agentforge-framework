@@ -1,8 +1,9 @@
 """Parser for raw Meeting Minutes (MoM), change request documents, and Jira exports."""
+
 from __future__ import annotations
 
 import re
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,7 @@ from typing import Any
 @dataclass
 class ParsedMoM:
     """Structured extraction of raw meeting minutes or specification documents."""
+
     title: str = "Untitled Initiative / MoM"
     source_type: str = "text"
     raw_content: str = ""
@@ -87,7 +89,7 @@ class MoMParser:
             except UnicodeDecodeError:
                 content = path.read_text(encoding="latin-1")
             return MoMParser.parse_text(content, title=path.stem, source_type=ext.lstrip("."))
-        
+
         # For docx/pdf or other formats, read text or extract strings
         try:
             content = path.read_text(encoding="utf-8", errors="ignore")
@@ -174,5 +176,8 @@ class MoMParser:
             stakeholders=["Product Owner", "Tech Lead", "Compliance Officer", "Security Architect"],
             jira_tickets=jira_tickets,
             constraints=["P99 Latency < 850ms", "PCI-DSS Level 1", "Real-Time AML Scoring"],
-            assumptions=["Double-entry ledger supports reservation holds", "Upstream fraud engine latency < 150ms"],
+            assumptions=[
+                "Double-entry ledger supports reservation holds",
+                "Upstream fraud engine latency < 150ms",
+            ],
         )

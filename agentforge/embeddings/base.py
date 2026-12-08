@@ -1,4 +1,5 @@
-﻿"""BaseEmbedder: turn text into vectors, whatever provides the model."""
+"""BaseEmbedder: turn text into vectors, whatever provides the model."""
+
 import math
 from abc import ABC, abstractmethod
 

@@ -1,4 +1,5 @@
-﻿"""RedisSessionService: fast live sessions, with optional expiry."""
+"""RedisSessionService: fast live sessions, with optional expiry."""
+
 import json
 from datetime import UTC, datetime
 from typing import Any
@@ -72,8 +73,13 @@ class RedisSessionService(BaseSessionService):
     @staticmethod
     def _meta_json(state_json: str, created: datetime, updated: datetime) -> str:
         return (
-            '{"state":' + state_json + ',"created_at":' + json.dumps(_iso(created))
-            + ',"updated_at":' + json.dumps(_iso(updated)) + "}"
+            '{"state":'
+            + state_json
+            + ',"created_at":'
+            + json.dumps(_iso(created))
+            + ',"updated_at":'
+            + json.dumps(_iso(updated))
+            + "}"
         )
 
     async def create_session(
@@ -107,7 +113,10 @@ class RedisSessionService(BaseSessionService):
             return None
         meta = json.loads(meta_raw)
         return Session(
-            id=session_id, app_name=app_name, user_id=user_id, state=meta["state"],
+            id=session_id,
+            app_name=app_name,
+            user_id=user_id,
+            state=meta["state"],
             created_at=datetime.fromisoformat(meta["created_at"]),
             updated_at=datetime.fromisoformat(meta["updated_at"]),
             events=[Event.model_validate_json(e) for e in events_raw],
@@ -136,9 +145,7 @@ class RedisSessionService(BaseSessionService):
         await self._r.delete(f"{tag}:meta", f"{tag}:events")
         await self._r.zrem(self._index(app_name, user_id), session_id)
 
-    async def list_sessions(
-        self, *, app_name: str, user_id: str, limit: int = 50
-    ) -> list[SessionSummary]:
+    async def list_sessions(self, *, app_name: str, user_id: str, limit: int = 50) -> list[SessionSummary]:
         index = self._index(app_name, user_id)
         ids = await self._r.zrevrange(index, 0, limit - 1)
         out: list[SessionSummary] = []
@@ -152,8 +159,12 @@ class RedisSessionService(BaseSessionService):
                 await self._r.zrem(index, sid)
                 continue
             meta = json.loads(meta_raw)
-            out.append(SessionSummary(
-                session_id=sid, created_at=datetime.fromisoformat(meta["created_at"]),
-                updated_at=datetime.fromisoformat(meta["updated_at"]), events=n,
-            ))
+            out.append(
+                SessionSummary(
+                    session_id=sid,
+                    created_at=datetime.fromisoformat(meta["created_at"]),
+                    updated_at=datetime.fromisoformat(meta["updated_at"]),
+                    events=n,
+                )
+            )
         return out

@@ -1,4 +1,4 @@
-﻿"""LLM-as-a-Judge grader evaluating complex outputs against qualitative rubrics.
+"""LLM-as-a-Judge grader evaluating complex outputs against qualitative rubrics.
 
 Supports evaluating clarity, correctness, domain relevance, and faithfulness.
 Works in offline mock mode or with live LLM judge models (Azure OpenAI / Gemini).
@@ -8,14 +8,13 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Optional
+from typing import Any
 
+from agentforge.models.base import BaseLlm, LlmRequest, Message
 from evals.graders.base import BaseGrader
 from evals.schemas.case import AssertionType, EvalCase
 from evals.schemas.result import AssertionResult, GraderVerdict
 from evals.schemas.trace import ExecutionTrace
-from agentforge.models.base import BaseLlm, LlmRequest, Message
-
 
 DEFAULT_JUDGE_PROMPT = """You are an impartial, highly rigorous AI evaluation judge.
 Evaluate the following Assistant Response against the User Prompt and the specified Grading Rubric.
@@ -52,10 +51,13 @@ class MockJudgeLlm(BaseLlm):
 
     async def generate(self, request: LlmRequest) -> Any:
         from agentforge.models.base import LlmResponse
+
         payload = {
             "score": self.default_score,
             "passed": self.default_passed,
-            "rationale": "Offline mock judge: Response satisfies all rubric criteria and addresses user prompt.",
+            "rationale": (
+                "Offline mock judge: Response satisfies all rubric criteria and addresses user prompt."
+            ),
             "strengths": ["Clear structure", "Coherent reasoning"],
             "weaknesses": [],
         }
@@ -69,27 +71,29 @@ class LLMJudgeGrader(BaseGrader):
 
     name: str = "LLMJudgeGrader"
 
-    def __init__(self, judge_model: Optional[BaseLlm] = None) -> None:
+    def __init__(self, judge_model: BaseLlm | None = None) -> None:
         self.judge_model = judge_model
 
     async def _get_judge(self) -> BaseLlm:
         if self.judge_model is not None:
             return self.judge_model
         try:
-            from agentforge.models.settings import load_llm_config
             from agentforge.models.custom_adapter import register_custom_providers
+            from agentforge.models.settings import load_llm_config
+
             register_custom_providers()
             config = load_llm_config(purpose="eval")
             from agentforge.models.custom_adapter import CustomLlm
-            return CustomLlm(config, backend=config.provider.removeprefix("custom_"), api_key=config.resolve_api_key())
+
+            return CustomLlm(
+                config, backend=config.provider.removeprefix("custom_"), api_key=config.resolve_api_key()
+            )
         except Exception:
             # Fall back to deterministic mock judge if no live environment is available
             return MockJudgeLlm()
 
     async def grade(self, case: EvalCase, trace: ExecutionTrace) -> GraderVerdict:
-        judge_assertions = [
-            a for a in case.expectations.assertions if a.type == AssertionType.LLM_JUDGE
-        ]
+        judge_assertions = [a for a in case.expectations.assertions if a.type == AssertionType.LLM_JUDGE]
 
         if not judge_assertions:
             return GraderVerdict(
@@ -139,7 +143,10 @@ class LLMJudgeGrader(BaseGrader):
                         passed=passed,
                         score=round(score, 4),
                         weight=w,
-                        message=f"Judge verdict: {'PASS' if passed else 'FAIL'} (Score: {score:.2f}, Threshold: {threshold:.2f}) - {rationale}",
+                        message=(
+                            f"Judge verdict: {'PASS' if passed else 'FAIL'} "
+                            f"(Score: {score:.2f}, Threshold: {threshold:.2f}) - {rationale}"
+                        ),
                         details=parsed,
                     )
                 )
@@ -165,7 +172,10 @@ class LLMJudgeGrader(BaseGrader):
             grader_name=self.name,
             passed=all_passed,
             score=round(final_score, 4),
-            rationale=f"LLM Judge: {earned_weight:.2f}/{total_weight:.2f} score achieved across {len(judge_assertions)} rubric(s).",
+            rationale=(
+                f"LLM Judge: {earned_weight:.2f}/{total_weight:.2f} score achieved "
+                f"across {len(judge_assertions)} rubric(s)."
+            ),
             details={"assertions": [a.model_dump() for a in assertions_results]},
             assertions=assertions_results,
         )

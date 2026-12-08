@@ -1,12 +1,12 @@
-﻿"""Stage 3 Companion: Security & Compliance Architect Agent (SDLC-04).
+"""Stage 3 Companion: Security & Compliance Architect Agent (SDLC-04).
 
 Executes in parallel with SDLC-03 to audit ledger safety, idempotency guarantees,
 PII encryption, zero-trust tenancy, and regulatory compliance.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 from agentforge import (
     Agent,

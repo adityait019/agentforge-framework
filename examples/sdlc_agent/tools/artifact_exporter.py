@@ -1,9 +1,10 @@
 """Artifact exporter for packaging and persisting SDLC deliverables."""
+
 from __future__ import annotations
 
 import json
 import zipfile
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,7 @@ from typing import Any
 @dataclass
 class ExportBundle:
     """Paths to generated SDLC artifacts."""
+
     session_id: str
     output_dir: Path
     crd_md_path: Path

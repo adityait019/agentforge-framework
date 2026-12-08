@@ -1,4 +1,5 @@
 """Entrypoint for python -m evals."""
+
 from evals.cli import main
 
 if __name__ == "__main__":

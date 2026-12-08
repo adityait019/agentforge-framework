@@ -1,4 +1,5 @@
 """GET /health and GET /ready — no authentication required."""
+
 from __future__ import annotations
 
 from typing import Any

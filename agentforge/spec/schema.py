@@ -1,10 +1,11 @@
-﻿"""SEL Std Agent Meta Data Schema.
+"""SEL Std Agent Meta Data Schema.
 
 Cleaned-up version of sel_schema.py. JSON key names are unchanged, so existing agent cards still
 load. What changed: optional fields really are optional, values are validated (agent_id, semver,
 dates, enums, URLs, ports, env-var names), unknown keys are rejected (catches typos), and
 `runtime`/`config` have sensible defaults.
 """
+
 import platform
 import re
 import sys
@@ -152,7 +153,9 @@ class SemanticVersioning(_Model):
         default=None, description="Release date, DD-MM-YYYY.", examples=["01-01-2025"]
     )
     changelog_url: str | None = Field(
-        default=None, description="URL or path of CHANGELOG.md.", examples=["https://example.com/CHANGELOG.md"]
+        default=None,
+        description="URL or path of CHANGELOG.md.",
+        examples=["https://example.com/CHANGELOG.md"],
     )
     status: ReleaseStatus | None = Field(default=None, description="Production readiness.")
 
@@ -179,7 +182,9 @@ _CATEGORIES: dict[str, tuple[str, ...]] = {
     "DevOps": ("ci_cd_automation", "devops_automation", "monitoring_integration", "iac_generation"),
     "Data": ("data_modeling", "migration", "etl_pipeline_generation"),
     "Requirements": (
-        "requirement_interpretation", "user_story_generation", "acceptance_criteria_generation",
+        "requirement_interpretation",
+        "user_story_generation",
+        "acceptance_criteria_generation",
     ),
     "API": ("api_design", "api_generation", "api_testing"),
     "Release": ("release_engineering", "deployment_automation", "rollback_automation"),
@@ -408,7 +413,9 @@ class DeploymentConfiguration(_Model):
     """Where and how a live agent is exposed. Descriptive only."""
 
     live_url: str = Field(
-        pattern=_HTTP_URL, description="Base URL of the deployment.", examples=["http://agent.sel.internal:8080"]
+        pattern=_HTTP_URL,
+        description="Base URL of the deployment.",
+        examples=["http://agent.sel.internal:8080"],
     )
     health_check_path: str = Field(pattern=r"^/\S*$", examples=["/health"])
     readiness_check_path: str = Field(pattern=r"^/\S*$", examples=["/ready"])
@@ -425,7 +432,9 @@ class SkillRef(_Model):
     """A skill the agent carries (instructions it reads on demand). Generated from the code."""
 
     name: str = Field(
-        pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=64, examples=["refund-policy"],
+        pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$",
+        max_length=64,
+        examples=["refund-policy"],
         description="Skill name: lowercase letters, digits and hyphens.",
     )
     description: str = Field(min_length=1, max_length=1024, description="When to use the skill.")

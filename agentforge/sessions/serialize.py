@@ -1,4 +1,5 @@
-﻿"""JSON helpers shared by the persistent session stores."""
+"""JSON helpers shared by the persistent session stores."""
+
 from typing import Any
 
 from pydantic_core import PydanticSerializationError, to_json

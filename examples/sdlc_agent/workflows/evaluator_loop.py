@@ -1,8 +1,9 @@
-﻿"""Generator-Evaluator Refinement Loop.
+"""Generator-Evaluator Refinement Loop.
 
 Executes autonomous refinement cycles using native LoopAgent or automated evaluator
 loops until the artifact satisfies quality gate thresholds or reaches maximum retries.
 """
+
 from __future__ import annotations
 
 import logging
@@ -32,9 +33,9 @@ def clean_markdown_fences(text: str) -> str:
     if match:
         cleaned = match.group(1).strip()
     elif cleaned.startswith("```markdown\n"):
-        cleaned = cleaned[len("```markdown\n"):].strip()
+        cleaned = cleaned[len("```markdown\n") :].strip()
     elif cleaned.startswith("```md\n"):
-        cleaned = cleaned[len("```md\n"):].strip()
+        cleaned = cleaned[len("```md\n") :].strip()
     return cleaned
 
 
@@ -74,18 +75,30 @@ class EvaluatorLoopAgent(LoopAgent):
 
         for i in range(self._max_iter):
             self.iterations_taken = i + 1
-            yield _make_emit_event(self.name, EventKind.SUB_AGENT_CALL, {
-                "sub_agent": self._agent.name, "iteration": i, "input": current_input[:200],
-            })
+            yield _make_emit_event(
+                self.name,
+                EventKind.SUB_AGENT_CALL,
+                {
+                    "sub_agent": self._agent.name,
+                    "iteration": i,
+                    "input": current_input[:200],
+                },
+            )
             try:
                 output, _ = await _run_child(ctx, self._agent, current_input, i)
             except SubAgentError as exc:
                 yield Event(author=self.name, kind=EventKind.ERROR, error=str(exc), is_final=True)
                 return
 
-            yield _make_emit_event(self.name, EventKind.SUB_AGENT_RESULT, {
-                "sub_agent": self._agent.name, "iteration": i, "status": "ok",
-            })
+            yield _make_emit_event(
+                self.name,
+                EventKind.SUB_AGENT_RESULT,
+                {
+                    "sub_agent": self._agent.name,
+                    "iteration": i,
+                    "status": "ok",
+                },
+            )
 
             cleaned_output = clean_markdown_fences(output)
 
@@ -99,7 +112,10 @@ class EvaluatorLoopAgent(LoopAgent):
             if getattr(eval_res, "passed", False) or getattr(eval_res, "score", 0) >= self.threshold:
                 logger.info(
                     "[%s] Passed quality gate on iteration %d with score %d/%d",
-                    self.name, i + 1, eval_res.score, self.threshold
+                    self.name,
+                    i + 1,
+                    eval_res.score,
+                    self.threshold,
                 )
                 output = cleaned_output
                 break

@@ -1,4 +1,5 @@
-﻿"""Tests for AgentTool and as_tool (Phase 7)."""
+"""Tests for AgentTool and as_tool (Phase 7)."""
+
 from __future__ import annotations
 
 import pytest
@@ -16,7 +17,6 @@ from agentforge import (
     tool_call,
 )
 from agentforge.sessions import InMemorySessionService
-
 
 # ---- helpers ----------------------------------------------------------------------------------
 
@@ -79,12 +79,17 @@ async def test_agent_tool_run_returns_child_output() -> None:
     t = as_tool(child, description="Ask the child.")
     svc = InMemorySessionService()
     # Create a parent session that the ToolContext will reference.
-    parent_session = await svc.create_session(app_name="test", user_id="u1", session_id="par1")
+    await svc.create_session(app_name="test", user_id="u1", session_id="par1")
     from agentforge.tools.base import ToolContext
 
     ctx = ToolContext(
-        state={}, app_name="test", user_id="u1", session_id="par1",
-        agent_name="parent", tool_call_id="call1", _session_service=svc
+        state={},
+        app_name="test",
+        user_id="u1",
+        session_id="par1",
+        agent_name="parent",
+        tool_call_id="call1",
+        _session_service=svc,
     )
     result = await t.run({"input": "hello child"}, ctx)
     assert result == "the answer"
@@ -99,10 +104,16 @@ async def test_agent_tool_emits_audit_events() -> None:
 
     emitted: list[Event] = []
     from agentforge.tools.base import ToolContext
+
     ctx = ToolContext(
-        state={}, app_name="test", user_id="u1", session_id="par1",
-        agent_name="parent", tool_call_id="call1",
-        emit=emitted.append, _session_service=svc,
+        state={},
+        app_name="test",
+        user_id="u1",
+        session_id="par1",
+        agent_name="parent",
+        tool_call_id="call1",
+        emit=emitted.append,
+        _session_service=svc,
     )
     await t.run({"input": "go"}, ctx)
     kinds = [e.kind for e in emitted]
@@ -112,8 +123,7 @@ async def test_agent_tool_emits_audit_events() -> None:
 
 @pytest.mark.asyncio
 async def test_agent_tool_raises_on_child_error() -> None:
-    from agentforge.models.base import LlmResponse, Message, Usage
-    from agentforge.models.base import BaseLlm, LlmRequest
+    from agentforge.models.base import BaseLlm, LlmRequest, LlmResponse
 
     class ErrorLlm(BaseLlm):
         async def generate(self, request: LlmRequest) -> LlmResponse:
@@ -124,9 +134,15 @@ async def test_agent_tool_raises_on_child_error() -> None:
     svc = InMemorySessionService()
     await svc.create_session(app_name="test", user_id="u1", session_id="par1")
     from agentforge.tools.base import ToolContext
+
     ctx = ToolContext(
-        state={}, app_name="test", user_id="u1", session_id="par1",
-        agent_name="parent", tool_call_id="call1", _session_service=svc,
+        state={},
+        app_name="test",
+        user_id="u1",
+        session_id="par1",
+        agent_name="parent",
+        tool_call_id="call1",
+        _session_service=svc,
     )
     with pytest.raises(SubAgentError):
         await t.run({"input": "hi"}, ctx)
@@ -142,10 +158,12 @@ async def test_agent_as_tool_inside_parent_agent() -> None:
     specialist_tool = as_tool(child, description="Ask the specialist.")
 
     parent = Agent(
-        model=MockLlm([
-            tool_call("specialist", input="tell me the answer"),
-            "I got: the final answer",
-        ]),
+        model=MockLlm(
+            [
+                tool_call("specialist", input="tell me the answer"),
+                "I got: the final answer",
+            ]
+        ),
         name="orchestrator",
         description="Orchestrator.",
         instruction="Use tools.",
@@ -164,10 +182,12 @@ async def test_child_session_is_stored_separately() -> None:
     analyst_tool = as_tool(child, description="Run analysis.")
 
     parent = Agent(
-        model=MockLlm([
-            tool_call("analyst", input="analyse this"),
-            "Done.",
-        ]),
+        model=MockLlm(
+            [
+                tool_call("analyst", input="analyse this"),
+                "Done.",
+            ]
+        ),
         name="manager",
         description="Manager.",
         instruction="",
@@ -209,10 +229,12 @@ async def test_shared_state_false_does_not_share() -> None:
     )
     child_tool = as_tool(child, description="Check state.", shared_state=False)
     parent = Agent(
-        model=MockLlm([
-            tool_call("state_checker", input="check"),
-            "finished",
-        ]),
+        model=MockLlm(
+            [
+                tool_call("state_checker", input="check"),
+                "finished",
+            ]
+        ),
         name="boss",
         description="Boss.",
         instruction="",

@@ -1,4 +1,5 @@
-﻿"""GeneralTalkAgent: Conversational assistant answering questions about SDLC, BDD, and architecture."""
+"""GeneralTalkAgent: Conversational assistant answering questions about SDLC, BDD, and architecture."""
+
 from __future__ import annotations
 
 from agentforge import Agent, AgentIdentity, AgentSpec, Capabilities, PrimarySpecialization, Specialization

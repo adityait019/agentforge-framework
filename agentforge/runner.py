@@ -1,4 +1,5 @@
-﻿"""Runner: owns the session lifecycle and drives an agent for one user turn."""
+"""Runner: owns the session lifecycle and drives an agent for one user turn."""
+
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Mapping
@@ -112,13 +113,9 @@ class Runner:
         svc = self.session_service
         session = None
         if session_id is not None:
-            session = await svc.get_session(
-                app_name=self.app_name, user_id=user_id, session_id=session_id
-            )
+            session = await svc.get_session(app_name=self.app_name, user_id=user_id, session_id=session_id)
         if session is None:
-            session = await svc.create_session(
-                app_name=self.app_name, user_id=user_id, session_id=session_id
-            )
+            session = await svc.create_session(app_name=self.app_name, user_id=user_id, session_id=session_id)
 
         waiting = find_pending(session.events)
         if waiting:
@@ -135,10 +132,10 @@ class Runner:
 
         from agentforge.logging import log_context
         from agentforge.tracing import (
+            SpanKind,
             agentforge_AGENT_NAME,
             agentforge_SESSION_ID,
             agentforge_USER_ID,
-            SpanKind,
             trace,
         )
 
@@ -180,9 +177,7 @@ class Runner:
         events = [e async for e in self.run_stream(message, user_id=user_id, session_id=session_id)]
         return self._result(events, session_id)
 
-    def run_sync(
-        self, message: str, *, user_id: str = "default", session_id: str | None = None
-    ) -> RunResult:
+    def run_sync(self, message: str, *, user_id: str = "default", session_id: str | None = None) -> RunResult:
         return asyncio.run(self.run(message, user_id=user_id, session_id=session_id))
 
     # ---- human in the loop: pending requests and resuming a paused run -----------------------------
@@ -243,10 +238,10 @@ class Runner:
 
         from agentforge.logging import log_context
         from agentforge.tracing import (
+            SpanKind,
             agentforge_AGENT_NAME,
             agentforge_SESSION_ID,
             agentforge_USER_ID,
-            SpanKind,
             trace,
         )
 
@@ -302,10 +297,7 @@ class Runner:
         session_id: str,
         user_id: str = "default",
     ) -> RunResult:
-        events = [
-            e
-            async for e in self.resume_stream(responses, session_id=session_id, user_id=user_id)
-        ]
+        events = [e async for e in self.resume_stream(responses, session_id=session_id, user_id=user_id)]
         return self._result(events, session_id)
 
     # ---- internals ---------------------------------------------------------------------------------
@@ -323,14 +315,16 @@ class Runner:
                 usage = usage + e.usage
         last = events[-1] if events else None
         if last is None or last.kind is EventKind.ERROR:
-            raise AgentRunError(
-                last.error if last and last.error else "Run produced no events.", events
-            )
+            raise AgentRunError(last.error if last and last.error else "Run produced no events.", events)
         if last.kind is EventKind.INTERRUPT:
             pending = [PendingRequest.model_validate(p) for p in (last.data or {}).get("pending", [])]
             return RunResult(
-                text="", session_id=session_id, events=events, usage=usage,
-                interrupted=True, pending=pending,
+                text="",
+                session_id=session_id,
+                events=events,
+                usage=usage,
+                interrupted=True,
+                pending=pending,
             )
         return RunResult(text=last.text, session_id=session_id, events=events, usage=usage)
 

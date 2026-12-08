@@ -1,4 +1,5 @@
-﻿"""TaskExecutor: the one place task policy lives (validate -> approve -> run or start a job)."""
+"""TaskExecutor: the one place task policy lives (validate -> approve -> run or start a job)."""
+
 import json
 from dataclasses import dataclass
 from enum import StrEnum

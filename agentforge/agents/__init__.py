@@ -1,4 +1,5 @@
-﻿"""Public surface of the agents package."""
+"""Public surface of the agents package."""
+
 from agentforge.agents.base import BaseAgent
 from agentforge.agents.context import InvocationContext
 from agentforge.agents.llm_agent import Agent

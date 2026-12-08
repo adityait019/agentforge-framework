@@ -27,8 +27,7 @@ def test_gemini_thought_parts_extracted():
 
     response = _from_gemini_response(raw)
     assert response.message.thinking_content == (
-        "Analyzing system constraints and architecture.\n"
-        "Double check consistency with CRD."
+        "Analyzing system constraints and architecture.\nDouble check consistency with CRD."
     )
     assert response.message.content == "The Solution Architecture is ready."
 

@@ -11,8 +11,10 @@ from __future__ import annotations
 import asyncio
 import sys
 import time
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any
+
 import yaml
 
 from evals.graders.base import BaseGrader
@@ -42,14 +44,18 @@ class EvaluationEngine:
         self.concurrency = max(1, concurrency)
         self.trials_override = trials_override
         self.runner = CaseExecutionRunner(default_timeout_s=timeout_seconds)
-        self.graders: list[BaseGrader] = list(graders) if graders is not None else [
-            DeterministicGrader(),
-            OutcomeGrader(),
-            SafetyGrader(),
-            SemanticSimilarityGrader(),
-            LLMJudgeGrader(),
-            FaithfulnessGrader(),
-        ]
+        self.graders: list[BaseGrader] = (
+            list(graders)
+            if graders is not None
+            else [
+                DeterministicGrader(),
+                OutcomeGrader(),
+                SafetyGrader(),
+                SemanticSimilarityGrader(),
+                LLMJudgeGrader(),
+                FaithfulnessGrader(),
+            ]
+        )
 
     @staticmethod
     def load_case_from_file(file_path: Path | str) -> list[EvalCase]:
@@ -58,7 +64,7 @@ class EvaluationEngine:
         if not path.exists():
             raise FileNotFoundError(f"Evaluation dataset file not found: {path}")
 
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             docs = list(yaml.safe_load_all(f))
 
         cases: list[EvalCase] = []
@@ -212,9 +218,7 @@ class EvaluationEngine:
         scores = [t.score for t in trials_results]
         mean_score = sum(scores) / total_trials if total_trials > 0 else 0.0
         score_variance = (
-            round(sum((s - mean_score) ** 2 for s in scores) / total_trials, 4)
-            if total_trials > 1
-            else 0.0
+            round(sum((s - mean_score) ** 2 for s in scores) / total_trials, 4) if total_trials > 1 else 0.0
         )
 
         # Determine overall case pass/fail based on eval_type and safety
@@ -225,7 +229,9 @@ class EvaluationEngine:
             final_score = round(mean_score, 4)
             if case.eval_type == EvalType.CAPABILITY:
                 # Capability evals: pass if at least 1 trial succeeded or met custom target rate
-                threshold = case.target_pass_rate if case.target_pass_rate is not None else (1.0 / total_trials)
+                threshold = (
+                    case.target_pass_rate if case.target_pass_rate is not None else (1.0 / total_trials)
+                )
                 final_passed = consistency_rate >= threshold
             else:
                 # Regression evals: strict by default (all trials must succeed unless custom rate set)
@@ -295,36 +301,38 @@ class EvaluationEngine:
         passed_cases = sum(1 for r in case_results if r.passed)
         failed_cases = total_cases - passed_cases
         safety_failures = sum(1 for r in case_results if r.has_safety_violation)
-        mean_score = (
-            sum(r.score for r in case_results) / total_cases if total_cases > 0 else 0.0
-        )
-        total_tokens = sum(
-            sum(t.trace.total_tokens for t in r.trials if t.trace) for r in case_results
-        )
+        mean_score = sum(r.score for r in case_results) / total_cases if total_cases > 0 else 0.0
+        total_tokens = sum(sum(t.trace.total_tokens for t in r.trials if t.trace) for r in case_results)
 
         total_trials_all = sum(r.total_trials for r in case_results)
         successful_trials_all = sum(r.successful_trials for r in case_results)
         mean_pass_at_k = (
-            round(sum(r.pass_at_k for r in case_results) / total_cases, 4)
-            if total_cases > 0
-            else 0.0
+            round(sum(r.pass_at_k for r in case_results) / total_cases, 4) if total_cases > 0 else 0.0
         )
         mean_pass_pow_k = (
-            round(sum(r.pass_pow_k for r in case_results) / total_cases, 4)
-            if total_cases > 0
-            else 0.0
+            round(sum(r.pass_pow_k for r in case_results) / total_cases, 4) if total_cases > 0 else 0.0
         )
         mean_consistency = (
-            round(sum(r.consistency_rate for r in case_results) / total_cases, 4)
-            if total_cases > 0
-            else 0.0
+            round(sum(r.consistency_rate for r in case_results) / total_cases, 4) if total_cases > 0 else 0.0
         )
 
         by_cat: dict[str, dict[str, Any]] = {}
         by_risk: dict[str, dict[str, Any]] = {}
         by_eval_type: dict[str, dict[str, Any]] = {
-            "regression": {"total": 0, "passed": 0, "failed": 0, "mean_consistency": 0.0, "consistencies": []},
-            "capability": {"total": 0, "passed": 0, "failed": 0, "mean_consistency": 0.0, "consistencies": []},
+            "regression": {
+                "total": 0,
+                "passed": 0,
+                "failed": 0,
+                "mean_consistency": 0.0,
+                "consistencies": [],
+            },
+            "capability": {
+                "total": 0,
+                "passed": 0,
+                "failed": 0,
+                "mean_consistency": 0.0,
+                "consistencies": [],
+            },
         }
         error_taxonomy_counts: dict[str, int] = {}
 
@@ -352,7 +360,13 @@ class EvaluationEngine:
             # Eval type breakdown
             et_name = r.eval_type
             if et_name not in by_eval_type:
-                by_eval_type[et_name] = {"total": 0, "passed": 0, "failed": 0, "mean_consistency": 0.0, "consistencies": []}
+                by_eval_type[et_name] = {
+                    "total": 0,
+                    "passed": 0,
+                    "failed": 0,
+                    "mean_consistency": 0.0,
+                    "consistencies": [],
+                }
             by_eval_type[et_name]["total"] += 1
             if r.passed:
                 by_eval_type[et_name]["passed"] += 1
@@ -419,7 +433,8 @@ class EvaluationEngine:
         """Evaluate a pre-built Agent instance against a dataset (file path, dir path, or cases)."""
         if isinstance(dataset, (str, Path)):
             p = Path(dataset)
-            cases = self.load_case_from_file(p) if p.is_file() else self.load_cases_from_directory(p)
+            is_file = await asyncio.to_thread(p.is_file)
+            cases = self.load_case_from_file(p) if is_file else self.load_cases_from_directory(p)
         else:
             cases = list(dataset)
         return await self.run_cases(

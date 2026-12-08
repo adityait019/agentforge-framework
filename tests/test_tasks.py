@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import json
 
 import pytest
@@ -46,7 +46,10 @@ def test_decorator_forms_and_defaults():
 
     assert isinstance(plain, TaskTool)
     assert (plain.is_async, plain.requires_human_approval, plain.idempotent, plain.retries) == (
-        False, False, False, 0,
+        False,
+        False,
+        False,
+        0,
     )
     assert other.name == "renamed" and other.retries == 2 and other.estimated_duration_sec == 30
     assert plain(5) == 5  # still callable
@@ -58,6 +61,7 @@ def test_is_async_follows_the_60_second_rule_unless_overridden():
         def t() -> str:
             """T."""
             return "x"
+
         return t
 
     assert mk(estimated_duration_sec=61).is_async is True
@@ -276,8 +280,11 @@ async def test_approved_task_runs_and_audit_events_are_recorded():
     result = await agent.run("clean tmp")
     assert ran == ["tmp"]
     assert [e.kind for e in result.events] == [
-        EventKind.TOOL_CALL, EventKind.APPROVAL_REQUEST, EventKind.APPROVAL_DECISION,
-        EventKind.TOOL_RESULT, EventKind.MESSAGE,
+        EventKind.TOOL_CALL,
+        EventKind.APPROVAL_REQUEST,
+        EventKind.APPROVAL_DECISION,
+        EventKind.TOOL_RESULT,
+        EventKind.MESSAGE,
     ]
     req, dec = result.events[1], result.events[2]
     assert req.data["tool"] == "delete_records" and req.data["arguments"] == {"table": "tmp"}
@@ -292,9 +299,7 @@ async def test_denial_reason_reaches_the_model():
     async def reviewer(req):
         return ApprovalDecision(approved=False, reason="change freeze", decided_by="alice")
 
-    agent, llm = make_agent(
-        [tool_call("delete_records", table="x"), "ok"], [t], approval_handler=reviewer
-    )
+    agent, llm = make_agent([tool_call("delete_records", table="x"), "ok"], [t], approval_handler=reviewer)
     await agent.run("go")
     assert ran == []
     assert "change freeze" in [m for m in llm.requests[1].messages if m.role == "tool"][0].content
@@ -336,8 +341,10 @@ async def test_approval_timeout_and_handler_crash_fail_closed():
 
     for handler, expected in [(never, "no decision within"), (crash, "approval handler failed")]:
         agent, llm = make_agent(
-            [tool_call("delete_records", table="x"), "ok"], [t],
-            approval_handler=handler, approval_timeout_sec=0.05,
+            [tool_call("delete_records", table="x"), "ok"],
+            [t],
+            approval_handler=handler,
+            approval_timeout_sec=0.05,
         )
         await agent.run("go")
         assert expected in [m for m in llm.requests[1].messages if m.role == "tool"][0].content
@@ -381,7 +388,8 @@ async def test_two_parallel_gated_calls_wait_independently():
     broker = ApprovalBroker()
     agent, _ = make_agent(
         [tool_calls(("delete_records", {"table": "a"}), ("delete_records", {"table": "b"})), "ok"],
-        [t], approval_handler=broker,
+        [t],
+        approval_handler=broker,
     )
     consumer = asyncio.create_task(agent.run("go"))
     for _ in range(100):
@@ -562,8 +570,10 @@ async def test_task_timeouts_do_not_count_approval_wait_time():
         return True
 
     agent, _ = make_agent(
-        [tool_call("delete_records", table="x"), "ok"], [t],
-        approval_handler=slow_human, tool_timeout_sec=0.05,
+        [tool_call("delete_records", table="x"), "ok"],
+        [t],
+        approval_handler=slow_human,
+        tool_timeout_sec=0.05,
     )
     await agent.run("go")
     assert ran == ["x"]

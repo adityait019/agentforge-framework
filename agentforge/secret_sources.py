@@ -5,6 +5,7 @@ A secret NAME is looked up, in order, in:
   2. the file named by the environment variable NAME_FILE (Docker/Kubernetes convention)
   3. the file <secrets_dir>/NAME (default /run/secrets, Docker secrets)
 """
+
 import os
 import re
 from collections.abc import Mapping

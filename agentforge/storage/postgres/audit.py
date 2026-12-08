@@ -1,4 +1,4 @@
-﻿from collections.abc import Iterable
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Any
 
@@ -20,7 +20,14 @@ class PostgresAuditLog(AuditLog):
         await self._pool.execute(
             "INSERT INTO agentforge_audit_log (ts, app_name, user_id, session_id, agent, kind, event_id, "
             "summary) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-            r.ts, r.app_name, r.user_id, r.session_id, r.agent, r.kind, r.event_id, r.summary,
+            r.ts,
+            r.app_name,
+            r.user_id,
+            r.session_id,
+            r.agent,
+            r.kind,
+            r.event_id,
+            r.summary,
         )
 
     async def query(

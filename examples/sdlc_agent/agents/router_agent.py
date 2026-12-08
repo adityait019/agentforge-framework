@@ -1,11 +1,11 @@
-﻿"""RouterAgent: Intent triage delegating between conversational advisory and the SDLC pipeline."""
+"""RouterAgent: Intent triage delegating between conversational advisory and the SDLC pipeline."""
+
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
 from agentforge.agents.base import BaseAgent
 from agentforge.agents.workflow import RouterAgent
-from agentforge.models.config import LlmConfig
 from examples.sdlc_agent.configs.settings import SDLCConfig, get_sdlc_agent_model
 
 
@@ -30,7 +30,14 @@ def create_sdlc_router(
 # Backwards compatibility alias
 def create_router_agent(config: SDLCConfig | None = None) -> BaseAgent:
     """Fallback router agent definition."""
-    from agentforge import Agent, AgentIdentity, AgentSpec, Capabilities, PrimarySpecialization, Specialization
+    from agentforge import (
+        Agent,
+        AgentIdentity,
+        AgentSpec,
+        Capabilities,
+        PrimarySpecialization,
+        Specialization,
+    )
 
     cfg = config or SDLCConfig()
     model = get_sdlc_agent_model("router", cfg)

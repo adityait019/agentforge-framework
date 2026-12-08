@@ -1,9 +1,10 @@
-﻿"""Ready-made handlers. A handler is `async def h(request) -> decision | answer | DEFER`.
+"""Ready-made handlers. A handler is `async def h(request) -> decision | answer | DEFER`.
 
-  * answer now, in-process  : auto_approve, auto_deny, console_approval, console_input
-  * answer from elsewhere   : ApprovalBroker / InputBroker (the run waits; a web UI resolves it)
-  * answer later (pause)    : pause_for_human (the run stops; `resume()` continues it)
+* answer now, in-process  : auto_approve, auto_deny, console_approval, console_input
+* answer from elsewhere   : ApprovalBroker / InputBroker (the run waits; a web UI resolves it)
+* answer later (pause)    : pause_for_human (the run stops; `resume()` continues it)
 """
+
 import asyncio
 import json
 from collections.abc import Awaitable, Callable
@@ -117,7 +118,9 @@ class ApprovalBroker(_Broker[ApprovalRequest, ApprovalDecision]):
         return self._resolve(
             approval_id,
             ApprovalDecision(
-                approved=approved, reason=reason, decided_by=decided_by,
+                approved=approved,
+                reason=reason,
+                decided_by=decided_by,
                 edited_arguments=edited_arguments,
             ),
         )

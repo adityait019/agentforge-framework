@@ -1,27 +1,35 @@
-﻿"""Configuration and model provider resolution for the Hybrid HITL Multi-Agent Workflow."""
+"""Configuration and model provider resolution for the Hybrid HITL Multi-Agent Workflow."""
+
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from typing import Any
+
+from dotenv import load_dotenv
 
 from agentforge.models.base import BaseLlm, LlmRequest, LlmResponse, Message, Usage
 from agentforge.models.config import LlmConfig
-from dotenv import load_dotenv
+
 load_dotenv(override=True)
 
-class HITLMode(str, Enum):
+
+class HITLMode(StrEnum):
     """Execution mode for Human-In-The-Loop checkpoints."""
-    CONSOLE = "console"      # Prompts the operator directly in terminal
-    SCRIPTED = "scripted"    # Uses deterministic pre-programmed responses (ideal for testing/CI)
-    BROKER = "broker"        # Uses async ApprovalBroker for external approval UI integration
+
+    CONSOLE = "console"  # Prompts the operator directly in terminal
+    SCRIPTED = "scripted"  # Uses deterministic pre-programmed responses (ideal for testing/CI)
+    BROKER = "broker"  # Uses async ApprovalBroker for external approval UI integration
 
 
 @dataclass
 class WorkflowConfig:
     """Configuration options for hybrid HITL workflows."""
-    provider: str = "framework"  # "framework" (uses agentforge framework model config), "azure", "openai", "mock", etc.
+
+    provider: str = (
+        "framework"  # "framework" (uses agentforge framework model config), "azure", "openai", "mock", etc.
+    )
     model_name: str = "gpt-4o-mini"
     hitl_mode: HITLMode = HITLMode.CONSOLE
     max_loop_iterations: int = 4
@@ -92,8 +100,28 @@ class SmartAgentMockLlm(BaseLlm):
                 target_msg = prompt_lower
 
             # Routing triage logic
-            casual_words = ["hi", "hello", "hey", "how are you", "who are you", "joke", "weather", "chat", "talk"]
-            task_words = ["research", "blog", "report", "article", "analyze", "create", "plan", "publish", "pipeline"]
+            casual_words = [
+                "hi",
+                "hello",
+                "hey",
+                "how are you",
+                "who are you",
+                "joke",
+                "weather",
+                "chat",
+                "talk",
+            ]
+            task_words = [
+                "research",
+                "blog",
+                "report",
+                "article",
+                "analyze",
+                "create",
+                "plan",
+                "publish",
+                "pipeline",
+            ]
 
             is_casual = any(g in target_msg for g in casual_words)
             is_task = any(t in target_msg for t in task_words)
@@ -229,6 +257,7 @@ def get_agent_model(*args: Any, **kwargs: Any) -> BaseLlm | LlmConfig:
         # 1. Primary: Use agentforge-framework's native load_llm_config
         try:
             from agentforge.models.settings import load_llm_config
+
             llm_cfg = load_llm_config(purpose="chat")
             if cfg and cfg.temperature is not None:
                 llm_cfg = llm_cfg.model_copy(update={"temperature": cfg.temperature})
@@ -241,7 +270,9 @@ def get_agent_model(*args: Any, **kwargs: Any) -> BaseLlm | LlmConfig:
         api_base = os.getenv("AZURE_API_BASE") or os.getenv("AZURE_OPENAI_ENDPOINT")
         if deployment and api_base:
             api_key_env = "AZURE_API_KEY" if os.getenv("AZURE_API_KEY") else "AZURE_OPENAI_API_KEY"
-            api_version = os.getenv("AZURE_API_VERSION") or os.getenv("AZURE_OPENAI_API_VERSION", "2024-08-01-preview")
+            api_version = os.getenv("AZURE_API_VERSION") or os.getenv(
+                "AZURE_OPENAI_API_VERSION", "2024-08-01-preview"
+            )
             return LlmConfig(
                 provider="custom_azure",
                 model=f"azure/{deployment}" if not deployment.startswith("azure/") else deployment,

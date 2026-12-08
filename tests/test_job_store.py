@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -23,13 +23,26 @@ async def store(request):
 
 
 def ctx(user="amy", session="s1"):
-    return ToolContext(state={}, app_name="shop", user_id=user, session_id=session, agent_name="eva", tool_call_id="c1")
+    return ToolContext(
+        state={}, app_name="shop", user_id=user, session_id=session, agent_name="eva", tool_call_id="c1"
+    )
 
 
-def orphan(job_id="job_dead", task_name="slow", worker="dead-worker", status="running", args=None, expired=True):
-    return Job(id=job_id, task=task_name, user_id="amy", session_id="s1", app_name="shop",
-               arguments=args or {"n": 1}, status=JobStatus(status), worker_id=worker,
-               lease_until=NOW() + timedelta(seconds=-30 if expired else 30), started_at=NOW())
+def orphan(
+    job_id="job_dead", task_name="slow", worker="dead-worker", status="running", args=None, expired=True
+):
+    return Job(
+        id=job_id,
+        task=task_name,
+        user_id="amy",
+        session_id="s1",
+        app_name="shop",
+        arguments=args or {"n": 1},
+        status=JobStatus(status),
+        worker_id=worker,
+        lease_until=NOW() + timedelta(seconds=-30 if expired else 30),
+        started_at=NOW(),
+    )
 
 
 # ---- the store's own rules -----------------------------------------------------------------------
@@ -39,7 +52,13 @@ async def test_save_roundtrip_and_ownership_guard(store):
     job = orphan(worker="w1", expired=False)
     assert await store.save(job) is True
     got = await store.get("job_dead")
-    assert (got.task, got.user_id, got.arguments, got.status, got.worker_id) == ("slow", "amy", {"n": 1}, JobStatus.RUNNING, "w1")
+    assert (got.task, got.user_id, got.arguments, got.status, got.worker_id) == (
+        "slow",
+        "amy",
+        {"n": 1},
+        JobStatus.RUNNING,
+        "w1",
+    )
     job.status, job.result_text = JobStatus.SUCCEEDED, "42"
     assert await store.save(job) is True and (await store.get("job_dead")).result_text == "42"
     intruder = orphan(worker="w2")  # same id, different worker: must not overwrite
@@ -73,7 +92,9 @@ async def test_claim_takes_only_expired_active_jobs_and_changes_the_owner(store)
     old.status = JobStatus.FAILED
     assert await store.save(old) is False
     assert await store.renew_lease("job_dead", worker_id="dead-worker", lease_until=NOW()) is False
-    assert await store.renew_lease("job_dead", worker_id="me", lease_until=NOW() + timedelta(seconds=9)) is True
+    assert (
+        await store.renew_lease("job_dead", worker_id="me", lease_until=NOW() + timedelta(seconds=9)) is True
+    )
 
 
 async def test_two_workers_claiming_at_once_never_share_a_job(store):
@@ -81,7 +102,8 @@ async def test_two_workers_claiming_at_once_never_share_a_job(store):
         await store.save(orphan(f"job_{i:02}"))
     a, b = await asyncio.gather(
         store.claim_orphans(worker_id="A", now=NOW(), lease_sec=30, limit=12),
-        store.claim_orphans(worker_id="B", now=NOW(), lease_sec=30, limit=12))
+        store.claim_orphans(worker_id="B", now=NOW(), lease_sec=30, limit=12),
+    )
     ids_a, ids_b = {j.id for j in a}, {j.id for j in b}
     assert not ids_a & ids_b and len(ids_a | ids_b) == 12
 
@@ -137,8 +159,10 @@ async def test_recovery_reruns_idempotent_fails_the_rest(store):
     await store.save(orphan("job_unsafe", "charge", args={"n": 9}))
     await store.save(orphan("job_gone", "deleted_task"))
     manager = TaskManager(store=store, worker_id="new")
+
     async def context_for(job):
         return ctx()
+
     report = await manager.recover({"slow": slow, "charge": charge}, context_for=context_for)
     assert report.rerun == ["job_idem"] and sorted(report.failed) == ["job_gone", "job_unsafe"]
     await manager.wait("job_idem", 2)
@@ -153,9 +177,13 @@ async def test_recovery_reruns_idempotent_fails_the_rest(store):
 async def test_rerun_can_be_switched_off(store):
     slow, _, ran = make_tasks()
     await store.save(orphan("job_idem", "slow"))
+
     async def context_for(job):
         return ctx()
-    report = await TaskManager(store=store).recover({"slow": slow}, context_for=context_for, rerun_idempotent=False)
+
+    report = await TaskManager(store=store).recover(
+        {"slow": slow}, context_for=context_for, rerun_idempotent=False
+    )
     assert report.rerun == [] and report.failed == ["job_idem"] and ran == []
 
 
@@ -168,8 +196,10 @@ async def test_a_live_worker_keeps_its_job_with_heartbeats(store):
     await asyncio.sleep(0.9)  # three lease lengths
     assert (await store.get(job.id)).lease_until > first  # renewed while running
     b = TaskManager(store=store, worker_id="B", lease_sec=0.3)
+
     async def context_for(j):
         return ctx()
+
     report = await b.recover({"slow": slow}, context_for=context_for)
     assert report.rerun == [] and report.failed == []  # B must not steal a healthy job
     gate.set()
@@ -208,8 +238,10 @@ async def test_graceful_shutdown_can_hand_jobs_to_the_next_process(store):
     left = await store.get(job.id)
     assert left.status is JobStatus.RUNNING and left.lease_until < NOW()  # unfinished, immediately claimable
     b = TaskManager(store=store, worker_id="B")
+
     async def context_for(j):
         return ctx()
+
     gate.set()
     report = await b.recover({"slow": slow}, context_for=context_for)
     assert report.rerun == [job.id]
@@ -253,14 +285,22 @@ async def test_get_task_status_tool_reads_jobs_from_before_the_restart(store):
     job = await first.asubmit(slow, {"n": 11}, ctx())
     await first.wait(job.id, 2)
 
-    agent = Agent(model=MockLlm([tool_call("get_task_status", job_id=job.id), "It finished."]),
-                  name="eva", tools=[slow], task_manager=TaskManager(store=store, worker_id="w2"))
+    agent = Agent(
+        model=MockLlm([tool_call("get_task_status", job_id=job.id), "It finished."]),
+        name="eva",
+        tools=[slow],
+        task_manager=TaskManager(store=store, worker_id="w2"),
+    )
     result = await agent.run("how is my job?", user_id="amy")
     tool_msg = next(e for e in result.events if e.kind.value == "tool_result")
     assert '"status": "succeeded"' in tool_msg.text and '{\\"n\\": 11}' in tool_msg.text
 
-    other = Agent(model=MockLlm([tool_call("get_task_status", job_id=job.id), "x"]),
-                  name="eva", tools=[slow], task_manager=TaskManager(store=store))
+    other = Agent(
+        model=MockLlm([tool_call("get_task_status", job_id=job.id), "x"]),
+        name="eva",
+        tools=[slow],
+        task_manager=TaskManager(store=store),
+    )
     r2 = await other.run("peek", user_id="eve")  # someone else's job
     assert "not_found" in next(e for e in r2.events if e.kind.value == "tool_result").text
 

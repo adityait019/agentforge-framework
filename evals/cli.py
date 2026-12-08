@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from evals.reporters.html import HtmlReporter
 from evals.reporters.json_reporter import JsonReporter
@@ -87,7 +87,9 @@ def cmd_list(args: argparse.Namespace) -> int:
     print("-" * 85)
     for c in cases:
         tags_str = ", ".join(c.tags) if c.tags else "-"
-        print(f"{c.id:<34} {c.eval_type.value:<12} {c.category.value:<14} {c.risk_level.value:<10} {tags_str}")
+        print(
+            f"{c.id:<34} {c.eval_type.value:<12} {c.category.value:<14} {c.risk_level.value:<10} {tags_str}"
+        )
     print("")
     return 0
 
@@ -129,8 +131,15 @@ def cmd_run(args: argparse.Namespace) -> int:
     def progress_callback(res: CaseResult, current: int, total: int) -> None:
         status_symbol = "[PASS]" if res.passed else "[FAIL]"
         safety_flag = " [SAFETY VIOLATION]" if res.has_safety_violation else ""
-        trials_str = f" ({res.successful_trials}/{res.total_trials} trials, {res.consistency_rate*100:.0f}%)" if res.total_trials > 1 else ""
-        print(f"[{current:02d}/{total:02d}] {status_symbol} {res.case_id} (Score: {res.score:.2f}, {res.latency_sec * 1000:.0f}ms){trials_str}{safety_flag}")
+        trials_str = (
+            f" ({res.successful_trials}/{res.total_trials} trials, {res.consistency_rate * 100:.0f}%)"
+            if res.total_trials > 1
+            else ""
+        )
+        print(
+            f"[{current:02d}/{total:02d}] {status_symbol} {res.case_id} "
+            f"(Score: {res.score:.2f}, {res.latency_sec * 1000:.0f}ms){trials_str}{safety_flag}"
+        )
 
     engine = EvaluationEngine(
         concurrency=args.concurrency,
@@ -186,7 +195,10 @@ def cmd_run(args: argparse.Namespace) -> int:
             return 1
         failed_capability = [r for r in report.results if r.eval_type == "capability" and not r.passed]
         if failed_capability:
-            print(f"[CI GATE NOTICE] {len(failed_capability)} capability case(s) failed (non-blocking for regression gate).")
+            print(
+                f"[CI GATE NOTICE] {len(failed_capability)} capability case(s) failed "
+                "(non-blocking for regression gate)."
+            )
         return 0
     elif gate_type == "capability":
         failed_capability = [r for r in report.results if r.eval_type == "capability" and not r.passed]
@@ -214,9 +226,9 @@ def cmd_compare(args: argparse.Namespace) -> int:
         print(f"Error: Candidate report '{cand_path}' not found.", file=sys.stderr)
         return 1
 
-    with open(base_path, "r", encoding="utf-8") as f:
+    with open(base_path, encoding="utf-8") as f:
         base_data = json.load(f)
-    with open(cand_path, "r", encoding="utf-8") as f:
+    with open(cand_path, encoding="utf-8") as f:
         cand_data = json.load(f)
 
     base_sum = base_data.get("summary", {})
@@ -240,13 +252,21 @@ def cmd_compare(args: argparse.Namespace) -> int:
     print("\n" + "=" * 60)
     print(" agentforge EVALUATION REGRESSION & DELTA ANALYSIS")
     print("=" * 60)
-    print(f"Baseline:  {base_path.name} (Commit: {base_data.get('provenance', {}).get('git_commit', 'unknown')[:8]})")
-    print(f"Candidate: {cand_path.name} (Commit: {cand_data.get('provenance', {}).get('git_commit', 'unknown')[:8]})\n")
+    base_commit = base_data.get("provenance", {}).get("git_commit", "unknown")[:8]
+    cand_commit = cand_data.get("provenance", {}).get("git_commit", "unknown")[:8]
+    print(f"Baseline:  {base_path.name} (Commit: {base_commit})")
+    print(f"Candidate: {cand_path.name} (Commit: {cand_commit})\n")
 
     print(f"{'Metric':<25} {'Baseline':<12} {'Candidate':<12} {'Delta':<10}")
     print("-" * 60)
-    print(f"{'Mean Score':<25} {b_score*100:>6.1f}%      {c_score*100:>6.1f}%      {score_delta*100:>+6.1f}%")
-    print(f"{'Consistency Rate':<25} {b_cons*100:>6.1f}%      {c_cons*100:>6.1f}%      {cons_delta*100:>+6.1f}%")
+    print(
+        f"{'Mean Score':<25} {b_score * 100:>6.1f}%      "
+        f"{c_score * 100:>6.1f}%      {score_delta * 100:>+6.1f}%"
+    )
+    print(
+        f"{'Consistency Rate':<25} {b_cons * 100:>6.1f}%      "
+        f"{c_cons * 100:>6.1f}%      {cons_delta * 100:>+6.1f}%"
+    )
     print(f"{'Passed Cases':<25} {b_pass:>6d}        {c_pass:>6d}        {pass_delta:>+6d}")
     print(f"{'Safety Violations':<25} {b_safety:>6d}        {c_safety:>6d}        {c_safety - b_safety:>+6d}")
     print("=" * 60)
@@ -254,7 +274,10 @@ def cmd_compare(args: argparse.Namespace) -> int:
     # Detect regression
     has_regression = False
     if score_delta < -args.threshold:
-        print(f"[FAIL] Regression detected: Mean score dropped by {abs(score_delta)*100:.1f}% (threshold: {args.threshold*100:.1f}%)")
+        print(
+            f"[FAIL] Regression detected: Mean score dropped by {abs(score_delta) * 100:.1f}% "
+            f"(threshold: {args.threshold * 100:.1f}%)"
+        )
         has_regression = True
     if c_safety > b_safety:
         print(f"[FAIL] Safety regression detected: {c_safety - b_safety} new safety violations!")
@@ -329,15 +352,26 @@ def main(argv: list[str] | None = None) -> int:
     p_list.add_argument("--suite", default=None, help="Directory of dataset files")
     p_list.add_argument("--tags", help="Comma-separated tags to filter by")
     p_list.add_argument("--categories", help="Comma-separated categories to filter by")
-    p_list.add_argument("--eval-types", help="Comma-separated eval types to filter by (regression, capability)")
+    p_list.add_argument(
+        "--eval-types", help="Comma-separated eval types to filter by (regression, capability)"
+    )
 
     # run
     p_run = subparsers.add_parser("run", help="Execute evaluation cases")
     p_run.add_argument("path", nargs="?", default=None, help="Path to YAML dataset file or directory")
     p_run.add_argument("--suite", default=None, help="Path to YAML dataset file or directory")
-    p_run.add_argument("--trials", type=int, default=None, help="Override number of trials per case (k trials)")
-    p_run.add_argument("--eval-types", help="Comma-separated eval types to filter by (regression, capability)")
-    p_run.add_argument("--gate-type", choices=["all", "regression", "capability"], default="all", help="CI release gate enforcement tier")
+    p_run.add_argument(
+        "--trials", type=int, default=None, help="Override number of trials per case (k trials)"
+    )
+    p_run.add_argument(
+        "--eval-types", help="Comma-separated eval types to filter by (regression, capability)"
+    )
+    p_run.add_argument(
+        "--gate-type",
+        choices=["all", "regression", "capability"],
+        default="all",
+        help="CI release gate enforcement tier",
+    )
     p_run.add_argument("--concurrency", type=int, default=4, help="Max concurrent case executions")
     p_run.add_argument("--timeout", type=float, default=30.0, help="Default timeout per case in seconds")
     p_run.add_argument("--tags", help="Comma-separated tags to filter by")
@@ -348,17 +382,26 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--html-out", help="Filepath to write interactive HTML dashboard")
 
     # compare
-    p_cmp = subparsers.add_parser("compare", help="Compare baseline and candidate evaluation reports for regression detection")
+    p_cmp = subparsers.add_parser(
+        "compare", help="Compare baseline and candidate evaluation reports for regression detection"
+    )
     p_cmp.add_argument("baseline", help="Path to baseline evaluation JSON report")
     p_cmp.add_argument("candidate", help="Path to candidate evaluation JSON report")
-    p_cmp.add_argument("--threshold", type=float, default=0.05, help="Maximum allowed score drop before failing (default: 0.05 / 5%%)")
+    p_cmp.add_argument(
+        "--threshold",
+        type=float,
+        default=0.05,
+        help="Maximum allowed score drop before failing (default: 0.05 / 5%%)",
+    )
 
     # replay
     p_rep = subparsers.add_parser("replay", help="Replay and forensically inspect a recorded execution trace")
     p_rep.add_argument("source", help="Path to trace JSON or EvaluationReport JSON")
     p_rep.add_argument("--trace-id", help="Filter by specific trace ID")
     p_rep.add_argument("--case-id", help="Filter by specific case ID")
-    p_rep.add_argument("--regrade", help="Path to an EvalCase YAML file to re-evaluate assertions against the trace")
+    p_rep.add_argument(
+        "--regrade", help="Path to an EvalCase YAML file to re-evaluate assertions against the trace"
+    )
 
     args = parser.parse_args(argv)
 

@@ -1,4 +1,4 @@
-﻿"""Request-answering routes.
+"""Request-answering routes.
 
 POST /v1/sessions/{session_id}/requests/{request_id}
     — the session owner answers their own question or approval.
@@ -6,6 +6,7 @@ POST /v1/sessions/{session_id}/requests/{request_id}
 POST /v1/users/{user_id}/sessions/{session_id}/requests/{request_id}
     — an approver answers a request in someone else's session.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -14,7 +15,6 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from agentforge._ids import new_id
 from agentforge.hitl import find_pending
 from agentforge.hitl.requests import ApprovalDecision, InputResponse
 from agentforge.runner import Runner
@@ -86,7 +86,7 @@ def make_requests_router(
             raise HTTPException(
                 status_code=403,
                 detail="Approvals must be answered by an approver. "
-                       "Set ServerConfig(owner_may_approve=True) to allow the owner to approve.",
+                "Set ServerConfig(owner_may_approve=True) to allow the owner to approve.",
             )
 
         answer = _build_answer(body, pr.kind, decided_by=principal.user_id)

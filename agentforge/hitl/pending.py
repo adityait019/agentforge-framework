@@ -1,5 +1,6 @@
-﻿"""Which human requests are still unanswered? Derived purely from stored events, so it works
+"""Which human requests are still unanswered? Derived purely from stored events, so it works
 after a restart and with any session store."""
+
 from collections.abc import Iterable
 
 from agentforge.events import Event, EventKind

@@ -1,4 +1,5 @@
-﻿"""HumanGate: decides when a human is needed, asks, and fails safe."""
+"""HumanGate: decides when a human is needed, asks, and fails safe."""
+
 import asyncio
 import logging
 from collections.abc import Callable
@@ -17,10 +18,9 @@ from agentforge.hitl.requests import (
 )
 from agentforge.tools.base import BaseTool, ToolContext
 from agentforge.tracing import (
-    agentforge_AGENT_NAME,
-    agentforge_HITL_CHECKPOINT,
-    agentforge_TOOL_NAME,
     SpanKind,
+    agentforge_AGENT_NAME,
+    agentforge_TOOL_NAME,
     trace,
 )
 
@@ -95,7 +95,11 @@ class HumanGate:
                 "agentforge.hitl.reason": reason,
             },
         ) as hitl_span:
-            emit(Event(author=agent_name, kind=EventKind.APPROVAL_REQUEST, data=request.model_dump(mode="json")))
+            emit(
+                Event(
+                    author=agent_name, kind=EventKind.APPROVAL_REQUEST, data=request.model_dump(mode="json")
+                )
+            )
             log.info("Approval requested for tool '%s' by agent '%s'", tool.name, agent_name)
 
             handler = self.approval_handler
@@ -177,9 +181,7 @@ class HumanGate:
                 response = InputResponse(declined=True, reason=f"no answer within {self.input_timeout_sec}s")
             except Exception as exc:
                 log.exception("input handler failed")
-                response = InputResponse(
-                    declined=True, reason=f"input handler failed ({type(exc).__name__})"
-                )
+                response = InputResponse(declined=True, reason=f"input handler failed ({type(exc).__name__})")
             else:
                 if isinstance(raw, Deferred):
                     return PendingRequest.from_input(request)

@@ -1,7 +1,8 @@
-﻿"""Run:  python examples/agent_with_spec.py
+"""Run:  python examples/agent_with_spec.py
 
 Shows SEL metadata on an agent: card export and fail-fast config validation.
 """
+
 import tempfile
 from pathlib import Path
 

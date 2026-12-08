@@ -1,4 +1,5 @@
-﻿"""Tools that give an agent a long-term memory of its user."""
+"""Tools that give an agent a long-term memory of its user."""
+
 from agentforge.events import Event, EventKind
 from agentforge.memory.base import BaseMemory
 from agentforge.tools import FunctionTool, ToolContext, tool
@@ -24,13 +25,18 @@ def make_memory_tools(
             text: One short, self-contained sentence, e.g. "Prefers thin crust and no onions".
         """
         rec = await memory.add(
-            app_name=ctx.app_name, user_id=ctx.user_id, content=text,
+            app_name=ctx.app_name,
+            user_id=ctx.user_id,
+            content=text,
             metadata={"session_id": ctx.session_id, "agent": ctx.agent_name},
         )
-        ctx.emit(Event(
-            author=ctx.agent_name, kind=EventKind.MEMORY_SAVED,
-            data={"memory_id": rec.id, "chars": len(rec.content), "duplicate": rec.duplicate},
-        ))
+        ctx.emit(
+            Event(
+                author=ctx.agent_name,
+                kind=EventKind.MEMORY_SAVED,
+                data={"memory_id": rec.id, "chars": len(rec.content), "duplicate": rec.duplicate},
+            )
+        )
         return "Already remembered." if rec.duplicate else f"Saved (id {rec.id})."
 
     @tool
@@ -43,11 +49,17 @@ def make_memory_tools(
         found = await memory.search(
             app_name=ctx.app_name, user_id=ctx.user_id, query=query, limit=search_limit, min_score=min_score
         )
-        ctx.emit(Event(
-            author=ctx.agent_name, kind=EventKind.MEMORY_RECALLED,
-            data={"source": "tool", "memory_ids": [r.id for r in found],
-                  "scores": [round(r.score or 0.0, 4) for r in found]},
-        ))
+        ctx.emit(
+            Event(
+                author=ctx.agent_name,
+                kind=EventKind.MEMORY_RECALLED,
+                data={
+                    "source": "tool",
+                    "memory_ids": [r.id for r in found],
+                    "scores": [round(r.score or 0.0, 4) for r in found],
+                },
+            )
+        )
         if not found:
             return "Nothing relevant is remembered."
         return "\n".join(f"- [{r.id}] {r.content}  (match {r.score:.2f})" for r in found)

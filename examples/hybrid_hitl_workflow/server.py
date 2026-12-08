@@ -1,25 +1,24 @@
-﻿"""FastAPI Backend Server providing REST endpoints for the Hybrid HITL Multi-Agent Workflow."""
+"""FastAPI Backend Server providing REST endpoints for the Hybrid HITL Multi-Agent Workflow."""
+
 from __future__ import annotations
 
 import asyncio
-import os
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from agentforge import EventKind, Runner
-from agentforge.hitl import ApprovalBroker, ApprovalDecision
+from agentforge import Runner
+from agentforge.hitl import ApprovalBroker
 from agentforge.sessions import InMemorySessionService
-from examples.hybrid_hitl_workflow.agents.approval import ApprovalAction, ApprovalAgent
+from examples.hybrid_hitl_workflow.agents.approval import ApprovalAgent
 from examples.hybrid_hitl_workflow.configs.settings import HITLMode, WorkflowConfig
 from examples.hybrid_hitl_workflow.workflows.hybrid_orchestrator import (
-    HybridTaskWorkflow,
     create_hybrid_hitl_assistant,
 )
 from examples.hybrid_hitl_workflow.workflows.parallel_research import (
@@ -33,7 +32,7 @@ from examples.hybrid_hitl_workflow.workflows.sequential_pipeline import (
 )
 
 
-class WorkflowStatus(str, Enum):
+class WorkflowStatus(StrEnum):
     IDLE = "idle"
     RUNNING = "running"
     CHECKPOINT_PENDING = "checkpoint_pending"
@@ -133,6 +132,7 @@ async def _run_workflow_background(state: WorkflowExecutionState) -> None:
         agent = RefinementLoopHITLWorkflow(config=cfg, approval_agent=state.approver)
     elif state.mode == "chat":
         from examples.hybrid_hitl_workflow.agents.general_talk import create_general_talk_agent
+
         agent = create_general_talk_agent(cfg)
     else:  # default "hybrid"
         agent = create_hybrid_hitl_assistant(cfg, approval_agent=state.approver)
@@ -242,7 +242,9 @@ async def submit_checkpoint_decision(session_id: str, req: WorkflowDecisionReque
             decided_by="operator",
         )
     else:
-        raise HTTPException(status_code=400, detail=f"Invalid action '{req.action}'. Use approve, modify, or reject.")
+        raise HTTPException(
+            status_code=400, detail=f"Invalid action '{req.action}'. Use approve, modify, or reject."
+        )
 
     return {
         "session_id": session_id,
@@ -265,12 +267,14 @@ async def get_session_events(session_id: str) -> dict[str, Any]:
     events_data = []
     if session:
         for evt in session.events:
-            events_data.append({
-                "kind": evt.kind.value,
-                "author": evt.author,
-                "data": evt.data,
-                "text": evt.text[:200] if evt.text else None,
-            })
+            events_data.append(
+                {
+                    "kind": evt.kind.value,
+                    "author": evt.author,
+                    "data": evt.data,
+                    "text": evt.text[:200] if evt.text else None,
+                }
+            )
 
     return {
         "session_id": session_id,
@@ -285,6 +289,7 @@ async def direct_chat(req: DirectChatRequest) -> dict[str, str]:
     cfg = WorkflowConfig.from_env()
     cfg.hitl_mode = HITLMode.SCRIPTED
     from examples.hybrid_hitl_workflow.agents.general_talk import create_general_talk_agent
+
     chat_agent = create_general_talk_agent(cfg)
 
     svc = InMemorySessionService()
@@ -296,8 +301,9 @@ async def direct_chat(req: DirectChatRequest) -> dict[str, str]:
 # Mount Gradio Web UI onto FastAPI
 def setup_gradio_ui() -> None:
     """Mount Gradio app onto FastAPI app."""
-    from examples.hybrid_hitl_workflow.ui import build_gradio_ui
     import gradio as gr
+
+    from examples.hybrid_hitl_workflow.ui import build_gradio_ui
 
     gradio_app = build_gradio_ui()
     gr.mount_gradio_app(app, gradio_app, path="/")
@@ -306,6 +312,7 @@ def setup_gradio_ui() -> None:
 if __name__ == "__main__":
     setup_gradio_ui()
     import uvicorn
+
     print("\n" + "=" * 76)
     print("  [*] Starting agentforge Multi-Agent FastAPI Server & Gradio Studio")
     print("  [*] REST API & Swagger Docs : http://localhost:8000/docs")

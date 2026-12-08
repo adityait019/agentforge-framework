@@ -1,4 +1,5 @@
-﻿"""BaseAgent: identity plus the run/stream/run_sync conveniences every agent shares."""
+"""BaseAgent: identity plus the run/stream/run_sync conveniences every agent shares."""
+
 import asyncio
 import os
 import re
@@ -29,9 +30,7 @@ _NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 class BaseAgent(ABC):
-    def __init__(
-        self, *, name: str, description: str = "", spec: AgentSpec | None = None
-    ) -> None:
+    def __init__(self, *, name: str, description: str = "", spec: AgentSpec | None = None) -> None:
         if not _NAME.match(name):
             raise ConfigurationError(
                 f"Invalid agent name {name!r}: use letters, digits and '_', not starting with a digit."
@@ -72,9 +71,7 @@ class BaseAgent(ABC):
         """
         if self.spec is None:
             return ConfigCheck()
-        check = check_config(
-            self.spec.config, environ=environ, base_dir=base_dir, secrets_dir=secrets_dir
-        )
+        check = check_config(self.spec.config, environ=environ, base_dir=base_dir, secrets_dir=secrets_dir)
         if raise_on_error:
             check.raise_if_failed(self.name)
         return check
@@ -169,13 +166,9 @@ class BaseAgent(ABC):
         user_id: str = "default",
     ) -> "RunResult":
         """Answer the humans' pending requests (by id) and continue a paused run."""
-        return await self._default_runner().resume(
-            responses, session_id=session_id, user_id=user_id
-        )
+        return await self._default_runner().resume(responses, session_id=session_id, user_id=user_id)
 
-    async def pending(
-        self, *, session_id: str, user_id: str = "default"
-    ) -> "list[PendingRequest]":
+    async def pending(self, *, session_id: str, user_id: str = "default") -> "list[PendingRequest]":
         """Requests in this session that are still waiting for a human."""
         return await self._default_runner().pending(session_id=session_id, user_id=user_id)
 

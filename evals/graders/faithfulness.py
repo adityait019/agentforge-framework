@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+
 from evals.graders.base import BaseGrader
 from evals.schemas.case import AssertionType, EvalCase
 from evals.schemas.result import AssertionResult, GraderVerdict
@@ -15,9 +16,7 @@ class FaithfulnessGrader(BaseGrader):
     name: str = "FaithfulnessGrader"
 
     async def grade(self, case: EvalCase, trace: ExecutionTrace) -> GraderVerdict:
-        assertions = [
-            a for a in case.expectations.assertions if a.type == AssertionType.FAITHFULNESS
-        ]
+        assertions = [a for a in case.expectations.assertions if a.type == AssertionType.FAITHFULNESS]
 
         if not assertions:
             return GraderVerdict(

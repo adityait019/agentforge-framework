@@ -1,4 +1,5 @@
-﻿"""@task: a tool with SEL task metadata, retries, timeouts and generated JSON schemas."""
+"""@task: a tool with SEL task metadata, retries, timeouts and generated JSON schemas."""
+
 import asyncio
 import json
 import logging
@@ -18,8 +19,16 @@ from agentforge.tools.function_tool import FunctionTool, _strip_titles
 log = logging.getLogger("agentforge")
 
 RESERVED_NAMES = frozenset(
-    {"get_task_status", "cancel_task", "ask_human", "load_skill", "read_skill_file",
-     "save_memory", "search_memory", "forget_memory"}
+    {
+        "get_task_status",
+        "cancel_task",
+        "ask_human",
+        "load_skill",
+        "read_skill_file",
+        "save_memory",
+        "search_memory",
+        "forget_memory",
+    }
 )
 ASYNC_THRESHOLD_SEC = 60  # SEL rule: a task that takes longer than this is asynchronous
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -133,7 +142,12 @@ class TaskTool(FunctionTool):
                 delay = min(self.retry_delay_sec * self.retry_backoff ** (attempt - 1), _MAX_DELAY_SEC)
                 log.warning(
                     "task %s attempt %d/%d failed (%s: %s); retrying in %.2fs",
-                    self.name, attempt, total, type(error).__name__, error, delay,
+                    self.name,
+                    attempt,
+                    total,
+                    type(error).__name__,
+                    error,
+                    delay,
                 )
                 await asyncio.sleep(delay)
         raise AssertionError("unreachable")  # pragma: no cover

@@ -1,4 +1,4 @@
-﻿"""Structured, contextual, and secure logging subsystem for agentforge.
+"""Structured, contextual, and secure logging subsystem for agentforge.
 
 Provides:
 - Context variable tracking (session_id, user_id, agent_name, trace_id, span_id).
@@ -7,6 +7,7 @@ Provides:
 - Automatic credential and secret redaction.
 - configure_logging() helper for one-line configuration.
 """
+
 from __future__ import annotations
 
 import contextvars
@@ -18,14 +19,24 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
-from agentforge.audit import DEFAULT_REDACT_KEYS, redact
+from agentforge.audit import redact
 
 # Context variables for automatic log correlation
-_current_session_id: contextvars.ContextVar[str | None] = contextvars.ContextVar("agentforge_session_id", default=None)
-_current_user_id: contextvars.ContextVar[str | None] = contextvars.ContextVar("agentforge_user_id", default=None)
-_current_agent_name: contextvars.ContextVar[str | None] = contextvars.ContextVar("agentforge_agent_name", default=None)
-_current_trace_id: contextvars.ContextVar[str | None] = contextvars.ContextVar("agentforge_trace_id", default=None)
-_current_span_id: contextvars.ContextVar[str | None] = contextvars.ContextVar("agentforge_span_id", default=None)
+_current_session_id: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "agentforge_session_id", default=None
+)
+_current_user_id: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "agentforge_user_id", default=None
+)
+_current_agent_name: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "agentforge_agent_name", default=None
+)
+_current_trace_id: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "agentforge_trace_id", default=None
+)
+_current_span_id: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "agentforge_span_id", default=None
+)
 
 
 def set_log_context(
@@ -195,7 +206,10 @@ class ConsoleFormatter(logging.Formatter):
 
         if self.use_colors:
             color = self.LEVEL_COLORS.get(record.levelno, self.RESET)
-            formatted = f"{self.DIM}{asctime}{self.RESET} {color}[{level:<5}]{self.RESET} {self.BLUE}{record.name}{self.RESET}: {self.DIM}{tag_str}{self.RESET}{msg}"
+            formatted = (
+                f"{self.DIM}{asctime}{self.RESET} {color}[{level:<5}]{self.RESET} "
+                f"{self.BLUE}{record.name}{self.RESET}: {self.DIM}{tag_str}{self.RESET}{msg}"
+            )
         else:
             formatted = f"{asctime} [{level:<5}] {record.name}: {tag_str}{msg}"
 
