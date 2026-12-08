@@ -9,9 +9,11 @@ import importlib.util
 import inspect
 import json
 import os
+import re
 import sys
 import threading
 import webbrowser
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
@@ -31,6 +33,7 @@ from agentforge.sessions import InMemorySessionService
 from agentforge.tasks import console_approval
 from agentforge.tracing import (
     DEFAULT_STORE_PATH,
+    SpanStore,
     configure_content_capture,
     install_span_store,
     load_model_prices,
@@ -338,6 +341,48 @@ def _cmd_dev(args: argparse.Namespace) -> int:
     return 0
 
 
+def parse_older_than(spec: str) -> datetime:
+    """Parse a relative age (``30m``, ``12h``, ``7d``, ``2w``) or ISO-8601 timestamp into UTC datetime."""
+    raw = spec.strip()
+    m = re.fullmatch(r"(\d+)\s*([smhdw])", raw.lower())
+    if m:
+        qty = int(m.group(1))
+        unit = m.group(2)
+        deltas = {
+            "s": timedelta(seconds=qty),
+            "m": timedelta(minutes=qty),
+            "h": timedelta(hours=qty),
+            "d": timedelta(days=qty),
+            "w": timedelta(weeks=qty),
+        }
+        return datetime.now(UTC) - deltas[unit]
+    dt = datetime.fromisoformat(raw)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    return dt
+
+
+def _cmd_traces_prune(args: argparse.Namespace) -> int:
+    try:
+        cutoff = parse_older_than(args.older_than)
+    except ValueError as exc:
+        print(f"Invalid --older-than value {args.older_than!r}: {exc}", file=sys.stderr)
+        return 2
+    store = SpanStore(args.db)
+    removed = store.prune(cutoff)
+    remaining = store.count_spans()
+    print(
+        f"Pruned {removed} span(s) older than {cutoff.isoformat()} from {store.path} ({remaining} remaining)."
+    )
+    return 0
+
+
+def _cmd_traces_stats(args: argparse.Namespace) -> int:
+    store = SpanStore(args.db)
+    print(f"SpanStore: {store.path} ({store.count_spans()} span(s))")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agentforge", description="agentforge developer CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -368,6 +413,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="Allow binding DevAuth server to non-loopback hosts",
     )
     dev.set_defaults(fn=_cmd_dev)
+
+    traces = sub.add_parser("traces", help="Manage local SpanStore traces")
+    traces_sub = traces.add_subparsers(dest="traces_cmd", required=True)
+
+    prune = traces_sub.add_parser("prune", help="Delete spans older than a cutoff age")
+    prune.add_argument("--older-than", default="7d", help="Relative age (e.g. 7d, 24h) or ISO timestamp")
+    prune.add_argument(
+        "--db", default=DEFAULT_STORE_PATH, help=f"SpanStore path (default: {DEFAULT_STORE_PATH})"
+    )
+    prune.set_defaults(fn=_cmd_traces_prune)
+
+    stats = traces_sub.add_parser("stats", help="Show SpanStore span count")
+    stats.add_argument(
+        "--db", default=DEFAULT_STORE_PATH, help=f"SpanStore path (default: {DEFAULT_STORE_PATH})"
+    )
+    stats.set_defaults(fn=_cmd_traces_stats)
+
     return parser
 
 

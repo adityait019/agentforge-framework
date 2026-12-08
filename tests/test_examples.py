@@ -31,6 +31,12 @@ EXPECTED = {
         "Vendor A paid; Vendor B was declined. | ledger: ['30,000 -> Vendor A']",
         "tool_call > approval_request > approval_decision > tool_result > message",
     ],
+    "devui_demo.py": [
+        "Order turn:",
+        "Refund paused=True pending=1",
+        "Refund resumed:",
+        "agentforge dev examples/devui_demo.py",
+    ],
 }
 
 
