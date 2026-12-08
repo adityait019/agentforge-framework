@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -12,6 +13,8 @@ from agentforge.agents.base import BaseAgent
 from agentforge.agents.llm_agent import Agent
 from agentforge.agents.sub import AgentTool
 from agentforge.agents.workflow import LoopAgent, ParallelAgent, RouterAgent, SequentialAgent
+from agentforge.devui.evals_api import make_evals_router
+from agentforge.devui.evalstore import EvalStore
 from agentforge.devui.fork import fork_session, valid_fork_points
 from agentforge.models.base import BaseLlm
 from agentforge.models.config import LlmConfig
@@ -311,10 +314,20 @@ def make_dev_router(
     get_principal: Any,
     *,
     span_store: SpanStore | None = None,
+    eval_store: EvalStore | None = None,
+    datasets_dir: Path | str = "evals/datasets",
     runtime_meta: dict[str, Any] | None = None,
 ) -> APIRouter:
     """Create the ``/dev/api`` router for developer console endpoints."""
     router = APIRouter(prefix="/dev/api", tags=["devui"])
+    router.include_router(
+        make_evals_router(
+            runner,
+            get_principal,
+            eval_store=eval_store,
+            datasets_dir=datasets_dir,
+        )
+    )
 
     @router.get("/config", summary="Dev console runtime configuration & warnings")
     async def get_dev_config(

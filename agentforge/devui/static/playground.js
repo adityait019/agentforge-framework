@@ -31,11 +31,16 @@ export class PlaygroundView {
     this.sending = false;
     this.newSessionModal = false;
     this.editForkTarget = null;
+    this.evalDraftModal = null;
   }
 
   async init() {
     await this.refreshSessions();
-    if (this.sessions.length > 0) {
+    if (this.ctx.preferredSessionId) {
+      const target = this.ctx.preferredSessionId;
+      this.ctx.preferredSessionId = null;
+      await this.selectSession(target);
+    } else if (this.sessions.length > 0) {
       await this.selectSession(this.sessions[0].session_id);
     } else {
       this.render();
@@ -444,6 +449,19 @@ export class PlaygroundView {
         </div>`
       : "";
 
+    const draftModalHtml = this.evalDraftModal
+      ? `<div class="modal-backdrop">
+          <div class="modal">
+            <h3>Save Session as Eval Case (YAML)</h3>
+            <textarea id="pg-eval-yaml" rows="12">${esc(this.evalDraftModal.yaml)}</textarea>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+              <button id="close-pg-eval">Close</button>
+              <button class="primary" id="copy-pg-eval">Copy YAML</button>
+            </div>
+          </div>
+        </div>`
+      : "";
+
     this.root.innerHTML = `<div class="playground">
       <aside class="sidebar">
         <div class="pane-head">
@@ -459,6 +477,7 @@ export class PlaygroundView {
             <span class="session-id">${esc(this.activeSessionId || "No session selected")}</span>
           </div>
           <div style="display:flex;gap:6px;">
+            <button class="mini" id="btn-save-eval" ${!this.activeSessionId || this.sending ? "disabled" : ""}>Save as Eval Case</button>
             <button class="mini" id="btn-rerun" ${!this.activeSessionId || this.sending ? "disabled" : ""}>Re-run last turn</button>
             <button class="mini" id="btn-refresh" ${!this.activeSessionId ? "disabled" : ""}>Refresh</button>
           </div>
@@ -489,7 +508,7 @@ export class PlaygroundView {
         </div>
         <div class="scroll">${this._renderInspector()}</div>
       </aside>
-    </div>${modalHtml}${editModalHtml}`;
+    </div>${modalHtml}${editModalHtml}${draftModalHtml}`;
 
     this._bindEvents();
   }
@@ -516,6 +535,28 @@ export class PlaygroundView {
 
     this.root.querySelector("#btn-rerun")?.addEventListener("click", () => this.rerunLastTurn());
     this.root.querySelector("#btn-refresh")?.addEventListener("click", () => this.reloadActiveSession());
+    this.root.querySelector("#btn-save-eval")?.addEventListener("click", async () => {
+      if (!this.activeSessionId) return;
+      try {
+        const res = await apiJson("/dev/api/evals/cases/from-session", {
+          method: "POST",
+          body: JSON.stringify({ session_id: this.activeSessionId }),
+        });
+        this.evalDraftModal = { yaml: res.yaml };
+        this.render();
+      } catch (err) {
+        this.ctx.toast(`Failed to draft eval case: ${err.message}`);
+      }
+    });
+    this.root.querySelector("#close-pg-eval")?.addEventListener("click", () => {
+      this.evalDraftModal = null;
+      this.render();
+    });
+    this.root.querySelector("#copy-pg-eval")?.addEventListener("click", async () => {
+      const txt = this.root.querySelector("#pg-eval-yaml").value;
+      await navigator.clipboard?.writeText(txt);
+      this.ctx.toast("EvalCase YAML copied");
+    });
 
     this.root.querySelectorAll("[data-select-session]").forEach((el) => {
       el.addEventListener("click", (ev) => {

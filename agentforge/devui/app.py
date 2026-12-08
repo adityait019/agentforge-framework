@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from agentforge.devui.api import make_dev_router
+from agentforge.devui.evalstore import EvalStore
 from agentforge.runner import Runner
 from agentforge.server.app import create_app
 from agentforge.server.auth import Authenticator, DevAuth
@@ -27,12 +28,21 @@ def mount_devui(
     *,
     auth: Authenticator,
     span_store: SpanStore | None = None,
+    eval_store: EvalStore | None = None,
+    datasets_dir: Path | str = "evals/datasets",
     runtime_meta: dict[str, Any] | None = None,
 ) -> FastAPI:
     """Mount the ``/dev/api`` router and static SPA (``/dev``) onto an existing FastAPI ``app``."""
     get_principal = make_get_principal(auth)
     app.include_router(
-        make_dev_router(runner, get_principal, span_store=span_store, runtime_meta=runtime_meta)
+        make_dev_router(
+            runner,
+            get_principal,
+            span_store=span_store,
+            eval_store=eval_store,
+            datasets_dir=datasets_dir,
+            runtime_meta=runtime_meta,
+        )
     )
 
     if STATIC_DIR.is_dir():
@@ -60,6 +70,8 @@ def create_dev_app(
     auth: Authenticator | None = None,
     config: ServerConfig | None = None,
     span_store: SpanStore | None = None,
+    eval_store: EvalStore | None = None,
+    datasets_dir: Path | str = "evals/datasets",
     runtime_meta: dict[str, Any] | None = None,
     closers: Sequence[Callable[[], Any]] = (),
 ) -> FastAPI:
@@ -71,5 +83,7 @@ def create_dev_app(
         runner,
         auth=effective_auth,
         span_store=span_store,
+        eval_store=eval_store,
+        datasets_dir=datasets_dir,
         runtime_meta=runtime_meta,
     )

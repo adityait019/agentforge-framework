@@ -1,4 +1,5 @@
 import { apiJson, getToken, setToken } from "/dev/static/api.js";
+import { EvalsView } from "/dev/static/evals.js";
 import { PlaygroundView } from "/dev/static/playground.js";
 import { TracesView } from "/dev/static/traces.js";
 
@@ -134,10 +135,8 @@ class DevConsoleApp {
       const tv = new TracesView(viewRoot, this, this.route.hash);
       await tv.init();
     } else {
-      viewRoot.innerHTML = `<div class="placeholder-page">
-        <h2>Eval Console (Phase 8.5)</h2>
-        <p class="muted" style="margin-top:8px;">The interactive evaluation runner &amp; run comparison UI lands in Phase 8.5.</p>
-      </div>`;
+      const ev = new EvalsView(viewRoot, this);
+      await ev.init();
     }
   }
 }
