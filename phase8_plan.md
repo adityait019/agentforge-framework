@@ -24,7 +24,7 @@ small number of additions to make that data queryable. The pattern stays true to
 | 8.2 | Dev API (`/dev/api`) | **Done** (`v0.8.1`) |
 | 8.3 | Playground | **Done** (`v0.8.2`, includes `agentforge dev` skeleton) |
 | 8.4 | Trace viewer | **Done** (`v0.8.3`) |
-| 8.5 | Eval console | Planned |
+| 8.5 | Eval console | **Done** (`v0.8.4`) |
 | 8.6 | Packaging, hardening, docs | Planned |
 
 ---

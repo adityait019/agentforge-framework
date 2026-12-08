@@ -181,35 +181,20 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(f"Interactive HTML dashboard saved to: {args.html_out}")
 
     # Exit code & CI release gates enforcement (Anthropic Playbook)
-    # 1. Any hard safety violation immediately fails with code 2
-    if report.summary.safety_failures > 0:
-        print("[CI GATE FAIL] Hard safety violation detected!", file=sys.stderr)
-        return 2
+    from evals.gates import evaluate_gate
 
-    # 2. Gate type enforcement
     gate_type = getattr(args, "gate_type", "all")
-    if gate_type == "regression":
-        failed_regression = [r for r in report.results if r.eval_type == "regression" and not r.passed]
-        if failed_regression:
-            print(f"[CI GATE FAIL] {len(failed_regression)} regression case(s) failed!", file=sys.stderr)
-            return 1
-        failed_capability = [r for r in report.results if r.eval_type == "capability" and not r.passed]
-        if failed_capability:
-            print(
-                f"[CI GATE NOTICE] {len(failed_capability)} capability case(s) failed "
-                "(non-blocking for regression gate)."
-            )
-        return 0
-    elif gate_type == "capability":
-        failed_capability = [r for r in report.results if r.eval_type == "capability" and not r.passed]
-        if failed_capability:
-            print(f"[CI GATE FAIL] {len(failed_capability)} capability case(s) failed!", file=sys.stderr)
-            return 1
-        return 0
-    else:  # "all"
-        if report.summary.failed_cases > 0:
-            return 1
-        return 0
+    decision = evaluate_gate(report, gate_type=gate_type)
+    if decision.exit_code == 2:
+        print(f"[CI GATE FAIL] {decision.reason}", file=sys.stderr)
+    elif decision.exit_code == 1 and gate_type in ("regression", "capability"):
+        print(f"[CI GATE FAIL] {decision.reason}", file=sys.stderr)
+    elif decision.exit_code == 0 and gate_type == "regression" and decision.failed_capability:
+        print(
+            f"[CI GATE NOTICE] {len(decision.failed_capability)} capability case(s) failed "
+            "(non-blocking for regression gate)."
+        )
+    return decision.exit_code
 
 
 def cmd_compare(args: argparse.Namespace) -> int:

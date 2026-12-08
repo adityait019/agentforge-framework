@@ -22,6 +22,7 @@ from agentforge.agents.llm_agent import Agent
 from agentforge.agents.sub import AgentTool
 from agentforge.agents.workflow import LoopAgent, ParallelAgent, RouterAgent, SequentialAgent
 from agentforge.devui.app import create_dev_app
+from agentforge.devui.evalstore import EvalStore
 from agentforge.hitl import console_input, pause_for_human
 from agentforge.runner import Runner
 from agentforge.server.auth import DevAuth
@@ -225,11 +226,13 @@ def build_dev_app(
         else Runner(resolved, session_service=InMemorySessionService())
     )
     hitl_warnings = prepare_agent_for_dev(runner.agent, hitl_mode=hitl_mode)
+    eval_store = EvalStore(Path(traces_db).with_name("evals.db"))
     app = create_dev_app(
         runner,
         auth=DevAuth(),
         config=ServerConfig(expose_error_details=True),
         span_store=exporter.store,
+        eval_store=eval_store,
         runtime_meta={
             "traces_db": str(exporter.store.path),
             "hitl_warnings": hitl_warnings,
