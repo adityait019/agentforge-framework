@@ -305,9 +305,27 @@ def make_dev_router(
     get_principal: Any,
     *,
     span_store: SpanStore | None = None,
+    runtime_meta: dict[str, Any] | None = None,
 ) -> APIRouter:
     """Create the ``/dev/api`` router for developer console endpoints."""
     router = APIRouter(prefix="/dev/api", tags=["devui"])
+
+    @router.get("/config", summary="Dev console runtime configuration & warnings")
+    async def get_dev_config(
+        principal: Principal = Depends(get_principal),  # noqa: ARG001
+    ) -> dict[str, Any]:
+        from agentforge.tracing import content_capture_enabled
+
+        store_enabled = span_store is not None or any(
+            isinstance(e, StoreSpanExporter) for e in get_tracer().exporters
+        )
+        meta = dict(runtime_meta or {})
+        return {
+            "agent_name": runner.agent.name,
+            "content_capture_enabled": content_capture_enabled(),
+            "span_store_enabled": store_enabled,
+            **meta,
+        }
 
     @router.get("/agent", summary="Introspect the hosted agent or workflow")
     async def get_agent_info(
@@ -386,6 +404,20 @@ def make_dev_router(
             if spans:
                 traces.append(_summarize_spans(tid, spans))
         return {"session_id": session_id, "trace_ids": trace_ids, "traces": traces}
+
+    @router.get("/sessions/{session_id}/state", summary="Get current session state JSON")
+    async def get_session_state(
+        session_id: str,
+        principal: Principal = Depends(get_principal),
+    ) -> dict[str, Any]:
+        session = await runner.session_service.get_session(
+            app_name=runner.app_name,
+            user_id=principal.user_id,
+            session_id=session_id,
+        )
+        if session is None or session.user_id != principal.user_id:
+            raise HTTPException(status_code=404, detail="Session not found.")
+        return {"session_id": session_id, "state": session.state}
 
     @router.get("/sessions/{session_id}/fork-points", summary="List valid fork boundaries for a session")
     async def get_fork_points(
