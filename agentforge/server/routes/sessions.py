@@ -12,7 +12,6 @@ POST /v1/sessions/{session_id}/messages – run a turn (JSON or SSE)
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 from typing import Any
 
@@ -35,6 +34,7 @@ from agentforge.server.models import (
     SessionOut,
     event_to_out,
 )
+from agentforge.server.sse import sse_event_stream
 
 log = logging.getLogger("agentforge.server")
 
@@ -192,14 +192,15 @@ def make_sessions_router(
 
         if wants_sse:
             return StreamingResponse(
-                _sse_stream(
-                    runner,
-                    principal.user_id,
-                    session_id,
-                    body.message,
-                    run_sem,
-                    expose_error_details,
-                    keepalive_interval_sec,
+                sse_event_stream(
+                    lambda: runner.run_stream(
+                        body.message,
+                        user_id=principal.user_id,
+                        session_id=session_id,
+                    ),
+                    run_sem=run_sem,
+                    expose_error_details=expose_error_details,
+                    keepalive_interval_sec=keepalive_interval_sec,
                 ),
                 media_type="text/event-stream",
                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
@@ -210,51 +211,6 @@ def make_sessions_router(
             )
 
     return router
-
-
-async def _sse_stream(
-    runner: Runner,
-    user_id: str,
-    session_id: str,
-    message: str,
-    run_sem: asyncio.Semaphore,
-    expose_error_details: bool,
-    keepalive_interval_sec: float,
-) -> Any:
-    """Generator that yields SSE chunks."""
-    error_id = new_id("err_")
-
-    async def _events() -> Any:
-        try:
-            async with run_sem:
-                async for event in runner.run_stream(message, user_id=user_id, session_id=session_id):
-                    data = json.dumps(_event_out(event), default=str)
-                    yield f"event: {event.kind}\ndata: {data}\n\n"
-            yield "event: done\ndata: {}\n\n"
-        except PendingRequestsError as exc:
-            err_data = json.dumps({"type": "pending_requests", "message": str(exc), "request_id": error_id})
-            yield f"event: stream_error\ndata: {err_data}\n\n"
-        except Exception as exc:
-            log.exception("SSE run error (%s)", error_id)
-            msg = str(exc) if expose_error_details else "Internal server error."
-            err_data = json.dumps({"type": "internal_error", "message": msg, "error_id": error_id})
-            yield f"event: stream_error\ndata: {err_data}\n\n"
-
-    # interleave keepalive comments
-    keepalive_task: asyncio.Task[Any] | None = None
-
-    async def keepalive_gen() -> Any:
-        nonlocal keepalive_task
-        event_gen = _events()
-        keepalive_task = asyncio.current_task()
-        try:
-            async for chunk in event_gen:
-                yield chunk
-        finally:
-            pass
-
-    async for chunk in keepalive_gen():
-        yield chunk
 
 
 async def _run_json(

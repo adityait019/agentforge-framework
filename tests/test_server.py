@@ -371,3 +371,108 @@ def test_approvals_accessible_for_approver() -> None:
     r = client.get("/v1/approvals", headers=_headers())
     assert r.status_code == 200
     assert "approvals" in r.json()
+
+
+# ---- SSE resume, SERVER span lifecycle & keepalive ----------------------------------------------
+
+
+def test_resume_sse_streaming() -> None:
+    from agentforge import pause_for_human, tool, tool_call
+
+    @tool(requires_human_approval=True)
+    def delete_item(item_id: str) -> str:
+        """Delete an item."""
+        return f"deleted:{item_id}"
+
+    ag = Agent(
+        model=MockLlm([tool_call("delete_item", item_id="X-9"), "Item X-9 deleted."]),
+        name="hitl_agent",
+        tools=[delete_item],
+        approval_handler=pause_for_human,
+    )
+    client = _make_app(ag)
+    h = _headers()
+    sid = client.post("/v1/sessions", json={}, headers=h).json()["session_id"]
+
+    turn1 = client.post(f"/v1/sessions/{sid}/messages", json={"message": "delete X-9"}, headers=h).json()
+    assert turn1["interrupted"] is True
+    req_id = turn1["pending"][0]["id"]
+
+    with client.stream(
+        "POST",
+        f"/v1/sessions/{sid}/resume",
+        json={"responses": {req_id: True}},
+        headers={**h, "Accept": "text/event-stream"},
+    ) as resp:
+        assert resp.status_code == 200
+        body = "".join(resp.iter_text())
+
+    assert "event: tool_result" in body
+    assert "event: message" in body
+    assert "event: done" in body
+    assert "Item X-9 deleted." in body
+
+
+def test_sse_server_span_wraps_agent_run() -> None:
+    from agentforge.tracing import InMemorySpanExporter, SpanKind, get_tracer
+
+    exp = InMemorySpanExporter()
+    tr = get_tracer()
+    tr.add_exporter(exp)
+    try:
+        client = _make_app(_simple_agent(["Streamed!"]))
+        h = _headers()
+        sid = client.post("/v1/sessions", json={}, headers=h).json()["session_id"]
+        exp.clear()
+
+        with client.stream(
+            "POST",
+            f"/v1/sessions/{sid}/messages",
+            json={"message": "hi"},
+            headers={**h, "Accept": "text/event-stream"},
+        ) as resp:
+            assert resp.status_code == 200
+            _ = "".join(resp.iter_text())
+
+        server_spans = [s for s in exp.spans if s.kind is SpanKind.SERVER]
+        agent_spans = [s for s in exp.spans if s.kind is SpanKind.AGENT]
+        assert len(server_spans) == 1
+        assert len(agent_spans) == 1
+        srv = server_spans[0]
+        ag = agent_spans[0]
+        assert ag.trace_id == srv.trace_id
+        assert ag.parent_span_id == srv.span_id
+        assert srv.duration_ms is not None and ag.duration_ms is not None
+        assert srv.duration_ms >= ag.duration_ms
+    finally:
+        tr.remove_exporter(exp)
+
+
+def test_sse_emits_keepalive_comments() -> None:
+    import asyncio
+
+    from agentforge.models.base import LlmRequest, LlmResponse, Message
+    from agentforge.models.mock import BaseLlm
+
+    class SlowLlm(BaseLlm):
+        async def generate(self, request: LlmRequest) -> LlmResponse:
+            await asyncio.sleep(0.08)
+            return LlmResponse(message=Message.assistant("Slow reply"))
+
+    ag = Agent(model=SlowLlm(), name="slow_agent")
+    cfg = ServerConfig(keepalive_interval_sec=0.02)
+    client = _make_app(ag, config=cfg)
+    h = _headers()
+    sid = client.post("/v1/sessions", json={}, headers=h).json()["session_id"]
+
+    with client.stream(
+        "POST",
+        f"/v1/sessions/{sid}/messages",
+        json={"message": "hello"},
+        headers={**h, "Accept": "text/event-stream"},
+    ) as resp:
+        assert resp.status_code == 200
+        body = "".join(resp.iter_text())
+
+    assert ": keepalive" in body
+    assert "Slow reply" in body

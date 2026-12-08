@@ -6,13 +6,15 @@ import asyncio
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 
 from agentforge.errors import PendingRequestsError, SessionError
 from agentforge.hitl.requests import ApprovalDecision, InputResponse
 from agentforge.runner import Runner
 from agentforge.server.auth import Principal
 from agentforge.server.models import ResumeRequest
+from agentforge.server.sse import sse_event_stream
 
 log = logging.getLogger("agentforge.server")
 
@@ -22,6 +24,7 @@ def make_resume_router(
     get_principal: Any,
     run_sem: asyncio.Semaphore,
     expose_error_details: bool,
+    keepalive_interval_sec: float = 15.0,
 ) -> APIRouter:
     router = APIRouter(tags=["sessions"])
 
@@ -32,6 +35,7 @@ def make_resume_router(
     async def resume_session(
         session_id: str,
         body: ResumeRequest,
+        request: Request,
         principal: Principal = Depends(get_principal),
     ) -> Any:
         session = await runner.session_service.get_session(
@@ -54,6 +58,23 @@ def make_resume_router(
                     normalized[k] = InputResponse(**{**v, "answered_by": principal.user_id})
             else:
                 normalized[k] = v
+
+        wants_sse = "text/event-stream" in request.headers.get("accept", "")
+        if wants_sse:
+            return StreamingResponse(
+                sse_event_stream(
+                    lambda: runner.resume_stream(
+                        normalized,
+                        session_id=session_id,
+                        user_id=principal.user_id,
+                    ),
+                    run_sem=run_sem,
+                    expose_error_details=expose_error_details,
+                    keepalive_interval_sec=keepalive_interval_sec,
+                ),
+                media_type="text/event-stream",
+                headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+            )
 
         try:
             async with run_sem:

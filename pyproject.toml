@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agentforge"
-version = "0.8.0"
+version = "0.8.1"
 description = "A small, async-first agent framework (Python 3.12+)."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -52,6 +52,7 @@ select = ["E", "F", "I", "B", "UP", "ASYNC"]
 "examples/**" = ["E501", "E402"]  # prompt templates, UI strings, and sys.path script headers
 "evals/reporters/*.py" = ["E501"]  # HTML/CSS/Markdown report templates
 "agentforge/server/routes/*.py" = ["B008"]  # FastAPI Depends(...) in route signatures
+"agentforge/devui/*.py" = ["B008"]  # FastAPI Depends(...) in route signatures
 
 [tool.mypy]
 python_version = "3.12"
