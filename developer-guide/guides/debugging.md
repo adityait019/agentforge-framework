@@ -1,4 +1,4 @@
-﻿# How-To: Debugging, Logging & Distributed Tracing
+# How-To: Debugging, Logging & Distributed Tracing
 
 This guide covers diagnostic techniques, structured logging, distributed tracing, and event streaming for applications built on `agentforge-framework`.
 
@@ -202,3 +202,16 @@ records = await audit_log.query(session_id="ses_abc", limit=20)
 for rec in records:
     print(f"[{rec.ts}] Agent: {rec.agent} | Kind: {rec.kind} | Summary: {rec.summary}")
 ```
+
+---
+
+## 7. Interactive Debugging with `agentforge dev`
+
+To inspect sessions, span waterfalls, and evaluations visually in your browser:
+
+```bash
+pip install "agentforge[devui]"
+agentforge dev examples/devui_demo.py
+```
+
+See the [Developer Web UI Guide](../devui.md) for Playground forking, Trace Viewer diffing, Eval Console debugging, and `agentforge traces prune`.

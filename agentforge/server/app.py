@@ -104,7 +104,7 @@ def create_app(
     app = FastAPI(
         title=f"agentforge — {runner.agent.name}",
         description="agentforge REST + WebSocket API (Phase 6)",
-        version="0.8.4",
+        version="0.8.5",
         lifespan=lifespan,
     )
 

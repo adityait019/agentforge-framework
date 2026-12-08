@@ -8,15 +8,17 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from agentforge import Agent, MockLlm, console_approval, console_input, pause_for_human
+from agentforge.devui.app import STATIC_DIR
 from agentforge.devui.cli import (
     build_dev_app,
     is_loopback_host,
     load_env_file,
     load_target,
     main,
+    parse_older_than,
     prepare_agent_for_dev,
 )
-from agentforge.tracing import get_tracer, model_price, reset_content_capture
+from agentforge.tracing import Span, SpanStore, get_tracer, model_price, reset_content_capture
 from agentforge.tracing.pricing import clear_model_prices
 from agentforge.tracing.store import StoreSpanExporter
 
@@ -141,3 +143,35 @@ def test_build_dev_app_serves_static_ui_config_and_session_state(tmp_path: Path)
         assert st.json()["state"] == {"step": 1}
     finally:
         _cleanup_tracing()
+
+
+def test_traces_prune_and_stats_cli(tmp_path: Path) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    db_path = tmp_path / "traces.db"
+    store = SpanStore(db_path)
+
+    old_span = Span(name="old_op")
+    old_span.end()
+    old_dict = old_span.to_dict()
+    old_dt = datetime.now(UTC) - timedelta(days=10)
+    old_dict["start_time"] = old_dt.isoformat()
+    old_dict["end_time"] = (old_dt + timedelta(seconds=1)).isoformat()
+    store.add(old_dict)
+
+    new_span = Span(name="new_op")
+    new_span.end()
+    store.add(new_span)
+    assert store.count_spans() == 2
+
+    assert main(["traces", "stats", "--db", str(db_path)]) == 0
+    assert main(["traces", "prune", "--older-than", "7d", "--db", str(db_path)]) == 0
+    assert store.count_spans() == 1
+    assert main(["traces", "prune", "--older-than", "bad-spec", "--db", str(db_path)]) == 2
+    assert parse_older_than("24h") < datetime.now(UTC)
+
+
+def test_static_assets_present_for_wheel_packaging() -> None:
+    expected = {"index.html", "styles.css", "api.js", "app.js", "playground.js", "traces.js", "evals.js"}
+    actual = {p.name for p in STATIC_DIR.iterdir() if p.is_file()}
+    assert expected.issubset(actual)

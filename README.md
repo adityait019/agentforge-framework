@@ -1,4 +1,4 @@
-﻿# agentforge
+# agentforge
 
 Small, async-first agent framework for Python 3.12+. **Status: Core runtime (Phases 1-7) + HITL + skills + sub-agents & workflows + FastAPI server + Enterprise Evaluation Platform (`agentforge-evals`)** (core ReAct loop, tools, SEL metadata, tasks, approval broker, skills, persistence & pgvector memory, multi-agent orchestration, REST/SSE/WebSocket server, declarative evaluation suites, hard safety overrides, forensic trace replay).
 
@@ -494,6 +494,17 @@ with log_context(session_id="sess_123", user_id="usr_abc"):
 
 See the [Developer Guide: Debugging, Logging & Distributed Tracing](developer-guide/guides/debugging.md) for deep-dive examples.
 
+## Developer Web UI (`agentforge dev`)
+
+Inspect conversations, HITL approvals, span waterfalls, and evaluation runs locally in your browser:
+
+```bash
+pip install "agentforge[devui]"
+agentforge dev examples/devui_demo.py   # offline demo with MockLlm + HITL
+```
+
+See [Developer Guide: Developer Web UI](developer-guide/devui.md) for full details on Playground session forking, Trace Viewer diffing, Eval Console, and `agentforge traces prune`.
+
 ## Install / develop
 ```bash
 python3.12 -m venv .venv && . .venv/bin/activate
@@ -522,6 +533,8 @@ python examples/quickstart.py      # works offline with the built-in MockLlm
 | `LoopAgent` | Iterative refiner: repeats sub-agent until `stop_condition` met. |
 | `RouterAgent` | Intent triage: routes to specialist sub-agent based on intent. |
 | `create_app` / `serve` | FastAPI application factory and production uvicorn server runner. |
+| `create_dev_app` / `agentforge dev` | Local Developer Web UI (Playground, Trace Viewer, Eval Console) over `/v1` and `/dev/api`. |
+| `SpanStore` | SQLite-backed queryable span store (`install_span_store`, `agentforge traces prune`). |
 | `ApiKeyAuth` | Token authentication mapping keys to Principals and roles (SHA-256 hashed). |
 | `ServerConfig` | Tunable runtime configuration for concurrency, rate limits, timeouts, and CORS. |
 | `EvaluationEngine` | Concurrency-controlled evaluation runner for declarative YAML benchmark suites. |
