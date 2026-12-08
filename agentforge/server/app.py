@@ -22,7 +22,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from agentforge._ids import new_id
-from agentforge.logging import log_context
 from agentforge.runner import Runner
 from agentforge.server.auth import Authenticator
 from agentforge.server.config import ServerConfig
@@ -36,7 +35,7 @@ from agentforge.server.routes.resume import make_resume_router
 from agentforge.server.routes.sessions import make_sessions_router
 from agentforge.server.routes.tasks import make_tasks_router
 from agentforge.server.ws import ws_handler
-from agentforge.tracing import Span, SpanKind, tracer
+from agentforge.tracing import Span, SpanKind, SpanStatus, tracer
 
 log = logging.getLogger("agentforge.server")
 
@@ -105,7 +104,7 @@ def create_app(
     app = FastAPI(
         title=f"agentforge — {runner.agent.name}",
         description="agentforge REST + WebSocket API (Phase 6)",
-        version="0.8.0",
+        version="0.8.1",
         lifespan=lifespan,
     )
 
@@ -148,7 +147,7 @@ def create_app(
         traceparent = request.headers.get("traceparent")
         parent_trace_id, parent_span_id, _ = Span.from_traceparent(traceparent)
 
-        with tracer.span(
+        span = tracer.start_span(
             f"{request.method} {request.url.path}",
             kind=SpanKind.SERVER,
             trace_id=parent_trace_id,
@@ -159,15 +158,32 @@ def create_app(
                 "http.target": request.url.path,
                 "http.request_id": rid,
             },
-        ) as span:
-            with log_context(trace_id=span.trace_id, span_id=span.span_id):
+        )
+        ended_in_stream = False
+        try:
+            with tracer.use_span(span):
                 response = await call_next(request)
                 span.set_attribute("http.status_code", response.status_code)
                 response.headers["traceparent"] = span.to_traceparent()
                 response.headers["X-Request-ID"] = rid
                 response.headers["X-Content-Type-Options"] = "nosniff"
-                response.headers["Cache-Control"] = "no-store"
+                if not request.url.path.startswith("/dev/static/"):
+                    response.headers["Cache-Control"] = "no-store"
+
+                content_type = response.headers.get("content-type", "")
+                body_iter = getattr(response, "body_iterator", None)
+                if content_type.startswith("text/event-stream") and body_iter is not None:
+                    response.body_iterator = _wrap_sse_span(body_iter, span)
+                    ended_in_stream = True
                 return response
+        except BaseException as exc:
+            span.record_exception(exc)
+            span.end(status=SpanStatus.ERROR)
+            ended_in_stream = True
+            raise
+        finally:
+            if not ended_in_stream:
+                span.end(status=SpanStatus.OK)
 
     # --- error handler ---------------------------------------------------------------
 
@@ -215,6 +231,7 @@ def create_app(
             get_principal,
             run_sem,
             cfg.expose_error_details,
+            cfg.keepalive_interval_sec,
         )
     )
 
@@ -310,6 +327,31 @@ def _check_auth_address(app: FastAPI, host: str) -> None:
             "Ensure you are using ApiKeyAuth (not DevAuth) for any public address.",
             stacklevel=3,
         )
+
+
+async def _wrap_sse_span(body_iter: Any, span: Span) -> AsyncGenerator[Any, None]:
+    """Keep the SERVER span active until the SSE stream finishes or fails."""
+    completed = False
+    try:
+        with tracer.use_span(span):
+            async for chunk in body_iter:
+                yield chunk
+        span.end(status=SpanStatus.OK)
+        completed = True
+    except BaseException as exc:
+        span.record_exception(exc)
+        span.end(status=SpanStatus.ERROR)
+        completed = True
+        raise
+    finally:
+        aclose = getattr(body_iter, "aclose", None)
+        if callable(aclose):
+            try:
+                await aclose()
+            except Exception:
+                pass
+        if not completed and span.is_recording:
+            span.end(status=SpanStatus.OK)
 
 
 async def _wait_for_semaphore(sem: asyncio.Semaphore, total: int) -> None:

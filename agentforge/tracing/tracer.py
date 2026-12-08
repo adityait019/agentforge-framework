@@ -18,9 +18,10 @@ _active_span_var: contextvars.ContextVar[Span | None] = contextvars.ContextVar(
 class _SpanContextManager:
     """Supports both `with tracer.span(...):` and `async with tracer.span(...):`."""
 
-    def __init__(self, tracer: Tracer, span: Span) -> None:
+    def __init__(self, tracer: Tracer, span: Span, *, end_on_exit: bool = True) -> None:
         self.tracer = tracer
         self.span = span
+        self._end_on_exit = end_on_exit
         self._token: contextvars.Token[Span | None] | None = None
 
     def __enter__(self) -> Span:
@@ -30,11 +31,12 @@ class _SpanContextManager:
         return self.span
 
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
-        if exc_val is not None:
-            self.span.record_exception(exc_val)
-            self.span.end(status=SpanStatus.ERROR)
-        else:
-            self.span.end(status=SpanStatus.OK)
+        if self._end_on_exit:
+            if exc_val is not None:
+                self.span.record_exception(exc_val)
+                self.span.end(status=SpanStatus.ERROR)
+            else:
+                self.span.end(status=SpanStatus.OK)
 
         if self._token is not None:
             _active_span_var.reset(self._token)
@@ -137,6 +139,10 @@ class Tracer:
             attributes=attributes,
         )
         return _SpanContextManager(self, s)
+
+    def use_span(self, span: Span, *, end_on_exit: bool = False) -> _SpanContextManager:
+        """Activate an already-started ``Span`` in the current context without ending it by default."""
+        return _SpanContextManager(self, span, end_on_exit=end_on_exit)
 
     def _on_span_end(self, span: Span) -> None:
         """Internal callback invoked when a span finishes."""
