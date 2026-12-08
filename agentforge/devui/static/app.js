@@ -1,5 +1,6 @@
 import { apiJson, getToken, setToken } from "/dev/static/api.js";
 import { PlaygroundView } from "/dev/static/playground.js";
+import { TracesView } from "/dev/static/traces.js";
 
 class DevConsoleApp {
   constructor() {
@@ -130,10 +131,8 @@ class DevConsoleApp {
       const pg = new PlaygroundView(viewRoot, this);
       await pg.init();
     } else if (this.route.tab === "traces") {
-      viewRoot.innerHTML = `<div class="placeholder-page">
-        <h2>Trace Viewer (Phase 8.4)</h2>
-        <p class="muted" style="margin-top:8px;">Backend trace endpoints (<code>/dev/api/traces</code>) are live; the interactive waterfall &amp; diff UI lands in Phase 8.4.</p>
-      </div>`;
+      const tv = new TracesView(viewRoot, this, this.route.hash);
+      await tv.init();
     } else {
       viewRoot.innerHTML = `<div class="placeholder-page">
         <h2>Eval Console (Phase 8.5)</h2>

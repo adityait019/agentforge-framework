@@ -125,6 +125,7 @@ def test_build_dev_app_serves_static_ui_config_and_session_state(tmp_path: Path)
         js_resp = client.get("/dev/static/app.js")
         assert js_resp.status_code == 200
         assert js_resp.headers.get("cache-control") != "no-store"
+        assert client.get("/dev/static/traces.js").status_code == 200
 
         h = {"Authorization": "Bearer dev"}
         cfg = client.get("/dev/api/config", headers=h)

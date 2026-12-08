@@ -17,11 +17,13 @@ from agentforge.models.base import BaseLlm
 from agentforge.models.config import LlmConfig
 from agentforge.runner import Runner
 from agentforge.server.auth import Principal
+from agentforge.server.models import event_to_out
 from agentforge.tracing.semantic import (
     GEN_AI_USAGE_COMPLETION_TOKENS,
     GEN_AI_USAGE_COST_USD,
     GEN_AI_USAGE_PROMPT_TOKENS,
     GEN_AI_USAGE_TOTAL_TOKENS,
+    agentforge_SESSION_ID,
     agentforge_TOOL_NAME,
 )
 from agentforge.tracing.store import SpanStore, StoreSpanExporter
@@ -210,10 +212,13 @@ def _summarize_spans(trace_id: str, spans: list[dict[str, Any]]) -> dict[str, An
     completion_tokens = 0
     total_tokens = 0
     cost_usd: float | None = None
+    session_id: str | None = None
     tool_calls: list[dict[str, Any]] = []
 
     for s in spans:
         attrs = s.get("attributes") or {}
+        if session_id is None and attrs.get(agentforge_SESSION_ID):
+            session_id = str(attrs[agentforge_SESSION_ID])
         if s.get("kind") == "llm":
             prompt_tokens += int(attrs.get(GEN_AI_USAGE_PROMPT_TOKENS) or 0)
             completion_tokens += int(attrs.get(GEN_AI_USAGE_COMPLETION_TOKENS) or 0)
@@ -243,6 +248,7 @@ def _summarize_spans(trace_id: str, spans: list[dict[str, Any]]) -> dict[str, An
 
     return {
         "trace_id": trace_id,
+        "session_id": session_id,
         "root_name": roots[0]["name"] if roots else spans[0]["name"],
         "root_span_ids": [r["span_id"] for r in roots],
         "span_count": len(spans),
@@ -404,6 +410,35 @@ def make_dev_router(
             if spans:
                 traces.append(_summarize_spans(tid, spans))
         return {"session_id": session_id, "trace_ids": trace_ids, "traces": traces}
+
+    @router.get("/sessions/{session_id}/child-events", summary="Get events for a child sub-agent session")
+    async def get_child_session_events(
+        session_id: str,
+        child_agent: str | None = None,
+        principal: Principal = Depends(get_principal),
+    ) -> dict[str, Any]:
+        # Child sessions live under "{parent_app}:{child_name}..." and carry ":child:<name>:<seq>"
+        app_name = runner.app_name
+        if ":child:" in session_id:
+            parts = session_id.split(":child:")[1:]
+            child_names = [seg.split(":", 1)[0] for seg in parts if seg]
+            if child_names:
+                app_name = ":".join([runner.app_name, *child_names])
+        elif child_agent:
+            app_name = f"{runner.app_name}:{child_agent}"
+
+        session = await runner.session_service.get_session(
+            app_name=app_name,
+            user_id=principal.user_id,
+            session_id=session_id,
+        )
+        if session is None or session.user_id != principal.user_id:
+            raise HTTPException(status_code=404, detail="Child session not found.")
+        return {
+            "session_id": session_id,
+            "app_name": app_name,
+            "events": [event_to_out(e).model_dump(mode="json") for e in session.events],
+        }
 
     @router.get("/sessions/{session_id}/state", summary="Get current session state JSON")
     async def get_session_state(

@@ -209,3 +209,38 @@ def test_trace_endpoints_enforce_session_ownership_and_503_without_store(tmp_pat
         if exp is not None:
             get_tracer().remove_exporter(exp)
             exp.shutdown()
+
+
+def test_child_session_events_drilldown_and_ownership(tmp_path: Path) -> None:
+    worker = Agent(model=MockLlm(["Worker finished"]), name="worker", description="Does work")
+    parent = Agent(
+        model=MockLlm([tool_call("worker", input="run job"), "All done"]),
+        name="lead",
+        tools=[as_tool(worker, description="Invoke worker")],
+    )
+    client, exp = _make_dev_client(
+        tmp_path,
+        agent=parent,
+        keys={KEY_ALICE: "alice:user", KEY_BOB: "bob:user"},
+    )
+    alice_h = {"Authorization": f"Bearer {KEY_ALICE}"}
+    bob_h = {"Authorization": f"Bearer {KEY_BOB}"}
+    try:
+        sid = client.post("/v1/sessions", json={}, headers=alice_h).json()["session_id"]
+        turn = client.post(f"/v1/sessions/{sid}/messages", json={"message": "start"}, headers=alice_h)
+        assert turn.status_code == 200
+        events = turn.json()["events"]
+        sub_call = next(e for e in events if e["kind"] == "sub_agent_call")
+        child_sid = sub_call["data"]["child_session_id"]
+
+        child_resp = client.get(f"/dev/api/sessions/{child_sid}/child-events", headers=alice_h)
+        assert child_resp.status_code == 200
+        child_events = child_resp.json()["events"]
+        assert any(e["text"] == "Worker finished" for e in child_events)
+
+        # Bob cannot read Alice's child session
+        assert client.get(f"/dev/api/sessions/{child_sid}/child-events", headers=bob_h).status_code == 404
+    finally:
+        if exp is not None:
+            get_tracer().remove_exporter(exp)
+            exp.shutdown()
