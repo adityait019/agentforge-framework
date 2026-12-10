@@ -33,12 +33,10 @@ try:
 except ImportError:
     from dominos_assistant import build_agent  # type: ignore[import]
 from agentforge import Runner
+from agentforge.devui import mount_devui
 from agentforge.server import ApiKeyAuth, ServerConfig, create_app, serve_async
 from agentforge.sessions import InMemorySessionService
-from agentforge.devui import mount_devui
-from agentforge.tracing import configure_content_capture,install_span_store
-
-
+from agentforge.tracing import configure_content_capture, install_span_store
 
 exporter=install_span_store(".agentforge/traces.db")
 configure_content_capture(enabled=True)
