@@ -9,7 +9,7 @@ resolution-markers = [
 
 [[package]]
 name = "agentforge"
-version = "0.8.0"
+version = "0.8.5"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
@@ -28,6 +28,11 @@ dev = [
     { name = "pytest-asyncio" },
     { name = "redis" },
     { name = "ruff" },
+]
+devui = [
+    { name = "fastapi" },
+    { name = "uvicorn", extra = ["standard"] },
+    { name = "websockets" },
 ]
 examples = [
     { name = "asyncpg" },
@@ -58,6 +63,7 @@ requires-dist = [
     { name = "asyncpg", marker = "extra == 'dev'", specifier = ">=0.29" },
     { name = "asyncpg", marker = "extra == 'examples'", specifier = ">=0.29" },
     { name = "asyncpg", marker = "extra == 'postgres'", specifier = ">=0.29" },
+    { name = "fastapi", marker = "extra == 'devui'", specifier = ">=0.162.0" },
     { name = "fastapi", marker = "extra == 'server'", specifier = ">=0.162.0" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27" },
@@ -76,10 +82,12 @@ requires-dist = [
     { name = "redis", marker = "extra == 'redis'", specifier = ">=5" },
     { name = "ruff", marker = "extra == 'dev'" },
     { name = "sentence-transformers", marker = "extra == 'huggingface'", specifier = ">=3" },
+    { name = "uvicorn", extras = ["standard"], marker = "extra == 'devui'", specifier = ">=0.30" },
     { name = "uvicorn", extras = ["standard"], marker = "extra == 'server'", specifier = ">=0.30" },
+    { name = "websockets", marker = "extra == 'devui'", specifier = ">=17.4" },
     { name = "websockets", marker = "extra == 'server'", specifier = ">=17.4" },
 ]
-provides-extras = ["postgres", "redis", "ollama", "huggingface", "examples", "dev", "server"]
+provides-extras = ["postgres", "redis", "ollama", "huggingface", "examples", "dev", "server", "devui"]
 
 [[package]]
 name = "annotated-doc"
