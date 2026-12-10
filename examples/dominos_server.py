@@ -33,8 +33,13 @@ try:
 except ImportError:
     from dominos_assistant import build_agent  # type: ignore[import]
 from agentforge import Runner
+from agentforge.devui import mount_devui
 from agentforge.server import ApiKeyAuth, ServerConfig, create_app, serve_async
 from agentforge.sessions import InMemorySessionService
+from agentforge.tracing import configure_content_capture, install_span_store
+
+exporter = install_span_store(".agentforge/traces.db")
+configure_content_capture(enabled=True)
 
 
 def _print_curl(host: str, port: int, key: str) -> None:
@@ -117,6 +122,7 @@ async def main() -> None:
 
     app = create_app(runner, auth=auth, config=config)
 
+    mount_devui(app, runner, auth=auth, span_store=exporter.store)
     # Print usage
     _print_curl(host, port, active_key)
 
