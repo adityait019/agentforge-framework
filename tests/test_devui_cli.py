@@ -128,6 +128,8 @@ def test_build_dev_app_serves_static_ui_config_and_session_state(tmp_path: Path)
         assert js_resp.status_code == 200
         assert js_resp.headers.get("cache-control") != "no-store"
         assert client.get("/dev/static/traces.js").status_code == 200
+        assert client.get("/dev/static/agentforge-icon.png").status_code == 200
+        assert client.get("/dev/static/agentforge-horizontal.png").status_code == 200
 
         h = {"Authorization": "Bearer dev"}
         cfg = client.get("/dev/api/config", headers=h)
@@ -172,6 +174,16 @@ def test_traces_prune_and_stats_cli(tmp_path: Path) -> None:
 
 
 def test_static_assets_present_for_wheel_packaging() -> None:
-    expected = {"index.html", "styles.css", "api.js", "app.js", "playground.js", "traces.js", "evals.js"}
+    expected = {
+        "index.html",
+        "styles.css",
+        "api.js",
+        "app.js",
+        "playground.js",
+        "traces.js",
+        "evals.js",
+        "agentforge-icon.png",
+        "agentforge-horizontal.png",
+    }
     actual = {p.name for p in STATIC_DIR.iterdir() if p.is_file()}
     assert expected.issubset(actual)

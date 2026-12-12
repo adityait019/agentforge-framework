@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo/agentforge-banner.png" alt="AgentForge — Forge. Build. Execute." width="100%" />
+</p>
+
 # agentforge
 
 Small, async-first agent framework for Python 3.12+. **Status: Core runtime (Phases 1-7) + HITL + skills + sub-agents & workflows + FastAPI server + Enterprise Evaluation Platform (`agentforge-evals`)** (core ReAct loop, tools, SEL metadata, tasks, approval broker, skills, persistence & pgvector memory, multi-agent orchestration, REST/SSE/WebSocket server, declarative evaluation suites, hard safety overrides, forensic trace replay).
