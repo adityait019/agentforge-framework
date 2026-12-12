@@ -1,12 +1,13 @@
 :root {
-  --bg: #0b1120;
-  --panel: #111827;
-  --card: #1e293b;
-  --border: #334155;
-  --text: #f1f5f9;
-  --muted: #94a3b8;
-  --accent: #3b82f6;
-  --accent-bg: rgba(59, 130, 246, 0.14);
+  --bg: #0b0d10;
+  --panel: #12151a;
+  --card: #1b2028;
+  --border: #2a313c;
+  --text: #f3f4f6;
+  --muted: #9ca3af;
+  --accent: #ff6b00;
+  --accent-light: #ff9233;
+  --accent-bg: rgba(255, 107, 0, 0.14);
   --pass: #10b981;
   --pass-bg: rgba(16, 185, 129, 0.14);
   --warn: #f59e0b;
@@ -51,6 +52,19 @@ body {
   font-size: 15px;
 }
 
+.brand-logo {
+  height: 24px;
+  width: auto;
+  display: block;
+}
+
+.auth-logo {
+  height: 34px;
+  width: auto;
+  align-self: flex-start;
+  margin-bottom: 4px;
+}
+
 .nav-tabs {
   display: flex;
   gap: 6px;
@@ -69,7 +83,7 @@ body {
 
 .nav-tab.active {
   background: var(--accent-bg);
-  color: #60a5fa;
+  color: var(--accent-light);
   border-color: var(--accent);
 }
 
@@ -95,7 +109,7 @@ body {
 .pill.ok { color: #34d399; border-color: var(--pass); background: var(--pass-bg); }
 .pill.warn { color: #fbbf24; border-color: var(--warn); background: var(--warn-bg); }
 .pill.err { color: #f87171; border-color: var(--fail); background: var(--fail-bg); }
-.pill.accent { color: #60a5fa; border-color: var(--accent); background: var(--accent-bg); }
+.pill.accent { color: var(--accent-light); border-color: var(--accent); background: var(--accent-bg); }
 
 .banner {
   background: var(--warn-bg);
@@ -307,7 +321,7 @@ button.mini { padding: 2px 7px; font-size: 11px; }
 }
 
 .tab.active {
-  color: #60a5fa;
+  color: var(--accent-light);
   border-bottom-color: var(--accent);
 }
 
@@ -415,7 +429,7 @@ button.mini { padding: 2px 7px; font-size: 11px; }
 }
 
 .kind-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--muted); }
-.kind-agent { background: #3b82f6; }
+.kind-agent { background: var(--accent); }
 .kind-llm { background: #a855f7; }
 .kind-tool { background: #f59e0b; }
 .kind-workflow { background: #06b6d4; }

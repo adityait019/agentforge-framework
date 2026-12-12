@@ -79,6 +79,7 @@ class DevConsoleApp {
     const authModal = this.authPrompt
       ? `<div class="modal-backdrop">
           <div class="modal">
+            <img class="auth-logo" src="/dev/static/agentforge-horizontal.png" alt="AgentForge" />
             <h3>API Key Required</h3>
             <p class="muted">Enter a valid bearer token or API key to access this dev console.</p>
             <input id="auth-token-input" type="password" value="${getToken()}" />
@@ -92,7 +93,8 @@ class DevConsoleApp {
     this.root.innerHTML = `<div class="shell">
       <header class="topbar">
         <div class="brand">
-          <span>agentforge dev</span>
+          <img class="brand-logo" src="/dev/static/agentforge-horizontal.png" alt="AgentForge" />
+          <span class="pill">dev</span>
           <span class="pill accent">${this.agentInfo?.name || "connecting..."}</span>
         </div>
         <nav class="nav-tabs">
