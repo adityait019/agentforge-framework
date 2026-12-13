@@ -40,12 +40,13 @@ jobs:
 
       - name: "Validate Evaluation Datasets"
         run: |
-          uv run python -m evals validate evals/datasets/
+          uv run python -m agentforge.evals validate benchmarks/
+          uv run python -m agentforge.evals validate examples/evals/
 
       - name: "Run Evaluation Suites"
         run: |
-          uv run python -m evals run \
-            --suite evals/datasets/ \
+          uv run python -m agentforge.evals run \
+            --suite benchmarks/ \
             --concurrency 4 \
             --json-out evals-report.json \
             --junit-out evals-junit.xml \

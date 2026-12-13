@@ -1,4 +1,4 @@
-﻿-- Long-term memory. {dimensions} is filled in from the embedding model you use.
+-- Long-term memory. {dimensions} is filled in from the embedding model you use.
 -- No ANN index on purpose: every query is filtered to ONE user's rows, which is small, so an exact
 -- scan is fast and always returns the true nearest neighbours (an HNSW index combined with a
 -- per-user WHERE can return too few rows). Add one yourself if a single user holds >100k memories.

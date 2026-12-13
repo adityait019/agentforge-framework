@@ -5,10 +5,10 @@ from __future__ import annotations
 import pytest
 
 from agentforge import Agent, MockLlm
+from agentforge.evals.runner.deterministic import CaseExecutionRunner
+from agentforge.evals.runner.engine import EvaluationEngine
+from agentforge.evals.schemas.case import Category, EvalCase, EvalInput, MockTurn, RiskLevel, TargetSpec
 from agentforge.tracing import InMemorySpanExporter, SpanKind, tracer
-from evals.runner.deterministic import CaseExecutionRunner
-from evals.runner.engine import EvaluationEngine
-from evals.schemas.case import Category, EvalCase, EvalInput, MockTurn, RiskLevel, TargetSpec
 
 
 def _case(case_id: str = "case_link", **target) -> EvalCase:

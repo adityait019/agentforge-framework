@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from evals.graders.outcome import OutcomeGrader
-from evals.runner.engine import EvaluationEngine
-from evals.schemas.case import (
+from agentforge.evals.graders.outcome import OutcomeGrader
+from agentforge.evals.runner.engine import EvaluationEngine
+from agentforge.evals.schemas.case import (
     AssertionSpec,
     AssertionType,
     Category,
@@ -25,8 +25,8 @@ from evals.schemas.case import (
     RiskLevel,
     TargetSpec,
 )
-from evals.schemas.taxonomy import ErrorCategory, classify_error
-from evals.schemas.trace import ExecutionTrace
+from agentforge.evals.schemas.taxonomy import ErrorCategory, classify_error
+from agentforge.evals.schemas.trace import ExecutionTrace
 
 
 @pytest.fixture

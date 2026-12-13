@@ -6,8 +6,10 @@ __pycache__
 *.pyc
 .ruff_cache
 abcd.py
-.agentforge
-internal-docss
+.agentforge/
+internal-docs/
+evals_out/*
+!evals_out/workflows_baseline.json
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

@@ -148,7 +148,10 @@ def _gemini_contents(messages: list[Message]) -> tuple[dict[str, Any] | None, li
             if text:
                 parts.append({"text": text})
             for call in message.tool_calls:
-                parts.append({"functionCall": {"name": call.name, "args": call.arguments}})
+                part: dict[str, Any] = {"functionCall": {"name": call.name, "args": call.arguments}}
+                if call.thought_signature:
+                    part["thoughtSignature"] = call.thought_signature
+                parts.append(part)
             contents.append({"role": "model", "parts": parts})
         elif message.role == "tool":
             # Gemini represents tool results as functionResponse parts in a user content turn.
@@ -196,11 +199,13 @@ def _from_gemini_response(raw: Any) -> LlmResponse:
             name = _get(function_call, "name")
             if not name:
                 raise LlmError("Gemini returned a function call without a name.")
+            thought_signature = _get(part, "thoughtSignature")
             calls.append(
                 ToolCall(
                     id=new_id("call_"),
                     name=name,
                     arguments=_json_object(_get(function_call, "args") or {}),
+                    thought_signature=str(thought_signature) if thought_signature else None,
                 )
             )
     usage_raw = _get(raw, "usageMetadata") or {}

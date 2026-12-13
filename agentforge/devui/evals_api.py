@@ -18,16 +18,16 @@ from pydantic import BaseModel, Field
 
 from agentforge._ids import new_id
 from agentforge.devui.evalstore import DEFAULT_EVAL_STORE_PATH, EvalStore
+from agentforge.evals.gates import compare_reports, evaluate_gate
+from agentforge.evals.runner.engine import EvaluationEngine
+from agentforge.evals.runner.replay import TraceReplayer
+from agentforge.evals.schemas.case import Category, EvalCase, EvalType
+from agentforge.evals.schemas.result import CaseResult, EvaluationReport
+from agentforge.evals.schemas.trace import ExecutionTrace
 from agentforge.events import Event, EventKind
 from agentforge.models.base import Message, ToolCall
 from agentforge.runner import Runner
 from agentforge.server.auth import Principal
-from evals.gates import compare_reports, evaluate_gate
-from evals.runner.engine import EvaluationEngine
-from evals.runner.replay import TraceReplayer
-from evals.schemas.case import Category, EvalCase, EvalType
-from evals.schemas.result import CaseResult, EvaluationReport
-from evals.schemas.trace import ExecutionTrace
 
 
 class StartEvalRunRequest(BaseModel):
@@ -191,7 +191,7 @@ def make_evals_router(
     get_principal: Any,
     *,
     eval_store: EvalStore | None = None,
-    datasets_dir: Path | str = "evals/datasets",
+    datasets_dir: Path | str = "benchmarks",
 ) -> APIRouter:
     """Create the ``/dev/api/evals`` router."""
     router = APIRouter(prefix="/evals", tags=["devui-evals"])

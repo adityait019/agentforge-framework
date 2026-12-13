@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from evals.gates import compare_reports, evaluate_gate
-from evals.schemas.result import CaseResult, EvaluationReport, EvaluationSummary
+from agentforge.evals.gates import compare_reports, evaluate_gate
+from agentforge.evals.schemas.result import CaseResult, EvaluationReport, EvaluationSummary
 
 
 def _report(

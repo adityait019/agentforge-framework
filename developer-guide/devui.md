@@ -53,8 +53,8 @@ When `--reload` is not needed and `:symbol` is omitted, `agentforge dev` checks 
 - **Trace Diff:** Select any two traces to compare duration, span count, error count, token deltas, and step-by-step tool sequence differences.
 
 ### Eval Console (`#/evals`)
-- **Datasets & Runs:** Browse and validate YAML suites under `evals/datasets/`, trigger a single-case `Run 1x` check or a multi-trial suite run against the hosted agent (`target_agent=runner.agent`), stream progress via SSE, or cancel in-flight runs.
-- **Shared CI Gates:** Uses `evals/gates.py` (`all`, `regression`, `capability`, hard safety exit code `2`) so UI verdicts match `agentforge-evals`.
+- **Datasets & Runs:** Browse and validate YAML suites under `benchmarks/`, trigger a single-case `Run 1x` check or a multi-trial suite run against the hosted agent (`target_agent=runner.agent`), stream progress via SSE, or cancel in-flight runs.
+- **Shared CI Gates:** Uses `agentforge/evals/gates.py` (`all`, `regression`, `capability`, hard safety exit code `2`) so UI verdicts match `agentforge-evals`.
 - **Debug & Re-grade:** Inspect per-grader verdicts, open the span tree via `tracer_trace_id`, run offline `TraceReplayer` re-grades (badged as excluding `OutcomeGrader`), import JSON reports from `evals_out/`, or **Debug in Playground** by seeding a live session from a failed trace.
 
 ---

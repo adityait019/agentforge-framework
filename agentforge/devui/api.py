@@ -315,7 +315,7 @@ def make_dev_router(
     *,
     span_store: SpanStore | None = None,
     eval_store: EvalStore | None = None,
-    datasets_dir: Path | str = "evals/datasets",
+    datasets_dir: Path | str = "benchmarks",
     runtime_meta: dict[str, Any] | None = None,
 ) -> APIRouter:
     """Create the ``/dev/api`` router for developer console endpoints."""

@@ -15,17 +15,17 @@ agentforge-framework/
 ├── pyproject.toml             # Package metadata, dependencies, and tool settings
 ├── README.md                  # Quick framework overview
 ├── eval_plan.md               # Enterprise evaluation architecture & roadmap
+├── agentforge/                # Main framework source package
+├── benchmarks/                # Core YAML evaluation benchmark datasets
+│   ├── agent_core/
+│   ├── hitl/
+│   ├── safety/
+│   ├── semantic/
+│   └── workflows/
 ├── developer-guide/           # Complete developer documentation portal
-├── evals/                     # Evaluation platform (agentforge-evals)
-│   ├── adapters/              # Agent, workflow, and gated approval test adapters
-│   ├── datasets/              # Declarative YAML evaluation benchmark datasets
-│   ├── graders/               # Multi-tier grading engine (deterministic, safety, judge)
-│   ├── reporters/             # Markdown, JSON, and JUnit XML reporters
-│   ├── runner/                # Execution engine, trace recorder, and trace replayer
-│   └── schemas/               # Pydantic schemas for cases, traces, results, provenance
-├── examples/                  # Reference applications and demo scripts
+├── examples/                  # Reference applications, demo scripts, and example evals
+│   └── evals/                 # Example-specific eval datasets (e.g. dominos_assistant.yaml)
 ├── schemas/                   # Generated JSON schemas for tasks
-├── agentforge/                  # Main framework source package
 └── tests/                     # Automated test suite
 ```
 
@@ -35,7 +35,7 @@ agentforge-framework/
 
 ```
 agentforge/
-├── __init__.py                # Top-level API exports and version (__version__ = "0.8.0")
+├── __init__.py                # Top-level API exports and version (__version__ = "0.8.5")
 ├── _ids.py                    # Nanoid / prefixed random identifier generator
 ├── audit.py                   # AuditLog ABC, InMemoryAuditLog, redaction, summarize
 ├── errors.py                  # Standard exception hierarchy (agentforgeError and subclasses)
@@ -126,6 +126,17 @@ agentforge/
 │   ├── card.py                # build_card and write_card helpers
 │   ├── schema.py              # Pydantic models for AgentSpec, Capabilities, Config, Task
 │   └── validate.py            # Config validation and environment verification logic
+│
+├── evals/                     # Evaluation platform (agentforge-evals)
+│   ├── __init__.py
+│   ├── __main__.py            # python -m agentforge.evals entrypoint
+│   ├── cli.py                 # agentforge-evals CLI
+│   ├── gates.py               # Shared CI gate and report comparison logic
+│   ├── adapters/              # Agent, workflow, and gated approval test adapters
+│   ├── graders/               # Multi-tier grading engine (deterministic, safety, judge)
+│   ├── reporters/             # Markdown, JSON, and JUnit XML reporters
+│   ├── runner/                # Execution engine, trace recorder, and trace replayer
+│   └── schemas/               # Pydantic schemas for cases, traces, results, provenance
 │
 └── server/                    # FastAPI microservice layer
     ├── __init__.py
