@@ -15,15 +15,12 @@ import threading
 import webbrowser
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
-
-from fastapi import FastAPI
+from typing import TYPE_CHECKING, Any, Literal
 
 from agentforge.agents.base import BaseAgent
 from agentforge.agents.llm_agent import Agent
 from agentforge.agents.sub import AgentTool
 from agentforge.agents.workflow import LoopAgent, ParallelAgent, RouterAgent, SequentialAgent
-from agentforge.devui.app import create_dev_app
 from agentforge.devui.evalstore import EvalStore
 from agentforge.hitl import console_input, pause_for_human
 from agentforge.runner import Runner
@@ -38,6 +35,9 @@ from agentforge.tracing import (
     install_span_store,
     load_model_prices,
 )
+
+if TYPE_CHECKING:
+    from fastapi import FastAPI
 
 LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
 _AUTO_SYMBOLS: tuple[str, ...] = ("app", "runner", "root_agent", "agent")
@@ -111,8 +111,20 @@ def _import_target_module(mod_or_path: str) -> Any:
     return importlib.import_module(mod_or_path)
 
 
+def _require_fastapi() -> type[FastAPI]:
+    """Import FastAPI lazily so core CLI commands like ``traces`` work without ``[devui]``."""
+    try:
+        from fastapi import FastAPI
+    except ImportError as exc:
+        raise SystemExit(
+            "fastapi is required for 'agentforge dev'. Install with: pip install 'agentforge[devui]'"
+        ) from exc
+    return FastAPI
+
+
 def load_target(target: str) -> Any:
     """Resolve ``module[:symbol]`` or ``file.py[:symbol]`` into an Agent, Runner, or FastAPI app."""
+    fastapi_cls = _require_fastapi()
     mod_or_path, symbol = _split_target(target)
     module = _import_target_module(mod_or_path)
 
@@ -132,7 +144,7 @@ def load_target(target: str) -> Any:
                 "pass an explicit 'module:symbol'."
             )
 
-    if callable(obj) and not isinstance(obj, (BaseAgent, Runner, FastAPI)):
+    if callable(obj) and not isinstance(obj, (BaseAgent, Runner, fastapi_cls)):
         obj = obj()
         if inspect.iscoroutine(obj):
             obj = asyncio.run(obj)
@@ -143,7 +155,7 @@ def load_target(target: str) -> Any:
 
             obj = asyncio.run(_await_target(obj))
 
-    if not isinstance(obj, (BaseAgent, Runner, FastAPI)):
+    if not isinstance(obj, (BaseAgent, Runner, fastapi_cls)):
         raise TypeError(
             f"Target {target!r} resolved to {type(obj).__name__!r}; "
             "expected an Agent, Runner, FastAPI app, or factory returning one."
@@ -214,13 +226,16 @@ def build_dev_app(
     hitl_mode: Literal["pause", "keep"] = "pause",
 ) -> tuple[FastAPI, list[str]]:
     """Load ``target``, configure tracing/content/prices, and build the dev FastAPI app."""
+    fastapi_cls = _require_fastapi()
+    from agentforge.devui.app import create_dev_app
+
     exporter = install_span_store(traces_db)
     configure_content_capture(enabled=capture_content)
     if prices_path:
         load_model_prices(prices_path)
 
     resolved = load_target(target)
-    if isinstance(resolved, FastAPI):
+    if isinstance(resolved, fastapi_cls):
         return resolved, ["Target is a pre-built FastAPI app; using its existing routes."]
 
     runner = (

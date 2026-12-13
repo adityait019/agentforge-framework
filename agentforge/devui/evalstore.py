@@ -10,8 +10,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from evals.gates import GateDecision
-from evals.schemas.result import EvaluationReport
+from agentforge.evals.gates import GateDecision
+from agentforge.evals.schemas.result import EvaluationReport
 
 DEFAULT_EVAL_STORE_PATH = ".agentforge/evals.db"
 

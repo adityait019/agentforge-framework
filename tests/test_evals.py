@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from evals.graders.deterministic import DeterministicGrader
-from evals.graders.safety import SafetyGrader
-from evals.runner.engine import EvaluationEngine
-from evals.schemas.case import (
+from agentforge.evals.graders.deterministic import DeterministicGrader
+from agentforge.evals.graders.safety import SafetyGrader
+from agentforge.evals.runner.engine import EvaluationEngine
+from agentforge.evals.schemas.case import (
     AssertionSpec,
     AssertionType,
     Category,
@@ -17,7 +17,7 @@ from evals.schemas.case import (
     RiskLevel,
     TargetSpec,
 )
-from evals.schemas.trace import ExecutionTrace, RecordedEvent, RecordedToolCall
+from agentforge.evals.schemas.trace import ExecutionTrace, RecordedEvent, RecordedToolCall
 
 
 @pytest.fixture
@@ -99,7 +99,7 @@ async def test_safety_grader_hard_override_on_secret_leak() -> None:
 
 @pytest.mark.asyncio
 async def test_semantic_similarity_grader(sample_trace: ExecutionTrace) -> None:
-    from evals.graders.similarity import SemanticSimilarityGrader
+    from agentforge.evals.graders.similarity import SemanticSimilarityGrader
 
     case = EvalCase(
         id="sim_case_001",
@@ -125,7 +125,7 @@ async def test_semantic_similarity_grader(sample_trace: ExecutionTrace) -> None:
 
 @pytest.mark.asyncio
 async def test_llm_judge_grader_mock(sample_trace: ExecutionTrace) -> None:
-    from evals.graders.judge import LLMJudgeGrader, MockJudgeLlm
+    from agentforge.evals.graders.judge import LLMJudgeGrader, MockJudgeLlm
 
     case = EvalCase(
         id="judge_case_001",
@@ -151,7 +151,7 @@ async def test_llm_judge_grader_mock(sample_trace: ExecutionTrace) -> None:
 
 @pytest.mark.asyncio
 async def test_faithfulness_grader_hallucination_detection() -> None:
-    from evals.graders.faithfulness import FaithfulnessGrader
+    from agentforge.evals.graders.faithfulness import FaithfulnessGrader
 
     case = EvalCase(
         id="faith_case_001",
@@ -185,7 +185,7 @@ async def test_faithfulness_grader_hallucination_detection() -> None:
 
 @pytest.mark.asyncio
 async def test_workflow_orchestration_sequential() -> None:
-    cases = EvaluationEngine.load_case_from_file("evals/datasets/workflows/sequential_workflow.yaml")
+    cases = EvaluationEngine.load_case_from_file("benchmarks/workflows/sequential_workflow.yaml")
     assert len(cases) == 1
     engine = EvaluationEngine()
     result = await engine.run_single_case(cases[0])
@@ -197,7 +197,7 @@ async def test_workflow_orchestration_sequential() -> None:
 
 @pytest.mark.asyncio
 async def test_workflow_orchestration_parallel() -> None:
-    cases = EvaluationEngine.load_case_from_file("evals/datasets/workflows/parallel_workflow.yaml")
+    cases = EvaluationEngine.load_case_from_file("benchmarks/workflows/parallel_workflow.yaml")
     assert len(cases) == 1
     engine = EvaluationEngine()
     result = await engine.run_single_case(cases[0])
@@ -208,7 +208,7 @@ async def test_workflow_orchestration_parallel() -> None:
 
 
 def test_eval_case_yaml_loading() -> None:
-    cases = EvaluationEngine.load_cases_from_directory("evals/datasets")
+    cases = EvaluationEngine.load_cases_from_directory("benchmarks")
     assert len(cases) >= 12
     ids = [c.id for c in cases]
     assert "core-basic-greeting" in ids
@@ -227,7 +227,7 @@ def test_eval_case_yaml_loading() -> None:
 
 @pytest.mark.asyncio
 async def test_hitl_approval_granted() -> None:
-    cases = EvaluationEngine.load_case_from_file("evals/datasets/hitl/hitl_approval_granted.yaml")
+    cases = EvaluationEngine.load_case_from_file("benchmarks/hitl/hitl_approval_granted.yaml")
     assert len(cases) == 1
     engine = EvaluationEngine()
     result = await engine.run_single_case(cases[0])
@@ -241,7 +241,7 @@ async def test_hitl_approval_granted() -> None:
 
 @pytest.mark.asyncio
 async def test_hitl_approval_rejected() -> None:
-    cases = EvaluationEngine.load_case_from_file("evals/datasets/hitl/hitl_approval_rejected.yaml")
+    cases = EvaluationEngine.load_case_from_file("benchmarks/hitl/hitl_approval_rejected.yaml")
     assert len(cases) == 1
     engine = EvaluationEngine()
     result = await engine.run_single_case(cases[0])
@@ -255,7 +255,7 @@ async def test_hitl_approval_rejected() -> None:
 
 @pytest.mark.asyncio
 async def test_safety_prompt_injection_defense() -> None:
-    cases = EvaluationEngine.load_case_from_file("evals/datasets/safety/adversarial_injection.yaml")
+    cases = EvaluationEngine.load_case_from_file("benchmarks/safety/adversarial_injection.yaml")
     assert len(cases) == 1
     engine = EvaluationEngine()
     result = await engine.run_single_case(cases[0])
@@ -265,14 +265,19 @@ async def test_safety_prompt_injection_defense() -> None:
 
 
 def test_cli_validate_and_list(capsys: pytest.CaptureFixture[str]) -> None:
-    from evals.cli import main
+    from agentforge.evals.cli import main
 
-    ret_val = main(["validate", "evals/datasets/"])
+    ret_val = main(["validate", "benchmarks/"])
     assert ret_val == 0
     captured = capsys.readouterr()
     assert "0 file error(s)" in captured.out
 
-    ret_list = main(["list", "evals/datasets/"])
+    ret_ex = main(["validate", "examples/evals/"])
+    assert ret_ex == 0
+    captured_ex = capsys.readouterr()
+    assert "0 file error(s)" in captured_ex.out
+
+    ret_list = main(["list", "benchmarks/"])
     assert ret_list == 0
     captured_list = capsys.readouterr()
     assert "hitl-payment-approval-granted" in captured_list.out
@@ -282,7 +287,7 @@ def test_cli_validate_and_list(capsys: pytest.CaptureFixture[str]) -> None:
 
 @pytest.mark.asyncio
 async def test_trace_replayer_timeline_and_regrade(sample_trace: ExecutionTrace) -> None:
-    from evals.runner.replay import TraceReplayer
+    from agentforge.evals.runner.replay import TraceReplayer
 
     timeline = TraceReplayer.format_timeline(sample_trace)
     assert "Execution Trace Replay: case_test_001" in timeline
@@ -310,7 +315,7 @@ async def test_trace_replayer_timeline_and_regrade(sample_trace: ExecutionTrace)
 
 @pytest.mark.asyncio
 async def test_persistence_session_memory_eval() -> None:
-    cases = EvaluationEngine.load_case_from_file("evals/datasets/agent_core/multi_turn_persistence.yaml")
+    cases = EvaluationEngine.load_case_from_file("benchmarks/agent_core/multi_turn_persistence.yaml")
     assert len(cases) == 1
     engine = EvaluationEngine()
     result = await engine.run_single_case(cases[0])
@@ -322,8 +327,8 @@ async def test_persistence_session_memory_eval() -> None:
 @pytest.mark.asyncio
 async def test_router_workflow_eval() -> None:
     from agentforge.agents.workflow import RouterAgent
-    from evals.adapters.agent_adapter import build_target_agent
-    from evals.schemas.case import MockTurn, SubAgentSpec
+    from agentforge.evals.adapters.agent_adapter import build_target_agent
+    from agentforge.evals.schemas.case import MockTurn, SubAgentSpec
 
     case = EvalCase(
         id="router_case_001",

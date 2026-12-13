@@ -1,4 +1,5 @@
 import asyncio
+import os
 import subprocess
 import sys
 
@@ -78,5 +79,6 @@ async def test_the_cli_reports_and_applies():
     assert out.returncode == 0 and "x 001_core.sql" in out.stdout and "  002_memory.sql" in out.stdout
     out = await asyncio.to_thread(run, "migrate", "--dsn", PG_DSN, "--dimensions", "8")
     assert "applied: 002_memory.sql" in out.stdout and "x 002_memory.sql" in out.stdout
-    no_dsn = await asyncio.to_thread(run, "status", env={"PATH": "/usr/bin"})
+    no_dsn_env = {k: v for k, v in os.environ.items() if k != "DATABASE_URL"}
+    no_dsn = await asyncio.to_thread(run, "status", env=no_dsn_env)
     assert no_dsn.returncode == 2  # no DSN: a clear failure

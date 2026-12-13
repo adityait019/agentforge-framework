@@ -31,7 +31,7 @@ class Migration:
 def load_migrations() -> list[Migration]:
     root = importlib.resources.files("agentforge.storage.postgres") / "migrations"
     found = [
-        Migration(int(f.name.split("_", 1)[0]), f.name, f.read_text(encoding="utf-8"))
+        Migration(int(f.name.split("_", 1)[0]), f.name, f.read_text(encoding="utf-8-sig"))
         for f in root.iterdir()
         if f.name.endswith(".sql")
     ]

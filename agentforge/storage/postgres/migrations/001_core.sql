@@ -1,4 +1,4 @@
-﻿-- Sessions, their events, the audit log, background jobs, and bookkeeping.
+-- Sessions, their events, the audit log, background jobs, and bookkeeping.
 
 CREATE TABLE agentforge_meta (
     key   text PRIMARY KEY,

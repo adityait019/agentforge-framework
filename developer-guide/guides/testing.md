@@ -1,4 +1,4 @@
-﻿# How-To: Testing Agents & Workflows
+# How-To: Testing Agents & Workflows
 
 This guide explains how to write fast, reliable unit and integration tests for `agentforge-framework` applications using `pytest` and `pytest-asyncio`.
 
@@ -171,10 +171,10 @@ Beyond unit tests, `agentforge` includes a full declarative evaluation platform 
 
 ```bash
 # Validate benchmark datasets:
-agentforge-evals validate evals/datasets/
+agentforge-evals validate benchmarks/
 
 # Run benchmark suites:
-agentforge-evals run --suite evals/datasets/ --json-out report.json
+agentforge-evals run --suite benchmarks/ --json-out report.json
 
 # Check for regressions against a baseline:
 agentforge-evals compare baseline.json report.json --threshold 0.03

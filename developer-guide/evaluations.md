@@ -1,4 +1,4 @@
-﻿# Evaluation Platform (`agentforge-evals`)
+# Evaluation Platform (`agentforge-evals`)
 
 `agentforge-evals` is an enterprise-grade evaluation, regression detection, and safety benchmarking platform built specifically for the `agentforge` framework. It enables teams to write declarative benchmark datasets in YAML, run high-throughput offline or live benchmarks, enforce safety guardrails, forensically inspect past failures, and gate CI/CD pull requests.
 
@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart TD
-    Dataset[YAML Dataset: evals/datasets/] --> Engine[EvaluationEngine]
+    Dataset[YAML Dataset: benchmarks/] --> Engine[EvaluationEngine]
     
     subgraph Execution [Execution & Adaptation]
         Engine --> Adapter[Agent / Workflow Adapter]
@@ -58,13 +58,13 @@ flowchart TD
 
 ## 2. CLI Quick Reference
 
-The platform is accessible via `agentforge-evals` or `python -m evals`:
+The platform is accessible via `agentforge-evals` or `python -m agentforge.evals`:
 
 | Command | Description | Example |
 |---|---|---|
-| `validate` | Validates YAML benchmark dataset syntax against Pydantic schema | `agentforge-evals validate evals/datasets/` |
-| `list` | Lists available benchmark cases, eval types (`regression`/`capability`), categories, risk levels, and tags | `agentforge-evals list evals/datasets/ --tags workflow --eval-types regression` |
-| `run` | Executes evaluation cases with multi-trial support, bounded concurrency, and reports | `agentforge-evals run --suite evals/datasets/ --trials 3 --html-out evals_out/report.html` |
+| `validate` | Validates YAML benchmark dataset syntax against Pydantic schema | `agentforge-evals validate benchmarks/` |
+| `list` | Lists available benchmark cases, eval types (`regression`/`capability`), categories, risk levels, and tags | `agentforge-evals list benchmarks/ --tags workflow --eval-types regression` |
+| `run` | Executes evaluation cases with multi-trial support, bounded concurrency, and reports | `agentforge-evals run --suite benchmarks/ --trials 3 --html-out evals_out/report.html` |
 | `compare` | Compares baseline vs. candidate reports to detect regressions in score, consistency, and safety | `agentforge-evals compare baseline.json candidate.json --threshold 0.05` |
 | `replay` | Forensically inspects execution events or re-grades assertions offline | `agentforge-evals replay report.json --case-id hitl-payment` |
 
@@ -72,7 +72,7 @@ The platform is accessible via `agentforge-evals` or `python -m evals`:
 
 ## 3. Defining Benchmark Cases in YAML
 
-Evaluation cases are stored in `evals/datasets/` as declarative YAML documents.
+Evaluation cases are stored in `benchmarks/` (and `examples/evals/` for example-specific suites) as declarative YAML documents.
 
 ### Basic Tool Calling Example
 
@@ -223,7 +223,7 @@ target:
 
 #### Entrypoint Resolution & Typing Contract
 
-The evaluation adapter ([`evals/adapters/agent_adapter.py`](file:///c:/Users/adity/project/agentforge-framework/evals/adapters/agent_adapter.py)) resolves the entrypoint with strict type validation:
+The evaluation adapter ([`agentforge/evals/adapters/agent_adapter.py`](file:///c:/Users/adity/project/agentforge-framework/agentforge/evals/adapters/agent_adapter.py)) resolves the entrypoint with strict type validation:
 
 1. **Direct `BaseAgent` Instance**: If the entrypoint is or returns an instance of [`BaseAgent`](file:///c:/Users/adity/project/agentforge-framework/agentforge/agents/base.py), it is used directly.
 2. **Container / Wrapper Object**: If the factory returns an application wrapper or coordinator object containing an `.agent` attribute, the adapter verifies `isinstance(getattr(res, "agent"), BaseAgent)` before returning. Returning an untyped object or an `.agent` that does not inherit from `BaseAgent` raises a explicit `TypeError`.
@@ -333,7 +333,7 @@ def create_order_assistant(llm: Any = None, mode: str = "run") -> OrderServiceAp
     return OrderServiceApp(agent=agent)
 ```
 
-### 5.2 YAML Evaluation Suite (`evals/datasets/order_service/orders.yaml`)
+### 5.2 YAML Evaluation Suite (`benchmarks/order_service/orders.yaml`)
 
 ```yaml
 ---
@@ -558,7 +558,7 @@ When a test fails in CI or production, inspect it deterministically with `agentf
 agentforge-evals replay evals-report.json --case-id hitl-payment-approval-granted
 
 # Re-grade the historical trace against modified assertion logic offline (0ms):
-agentforge-evals replay evals-report.json --regrade evals/datasets/hitl/hitl_approval_granted.yaml
+agentforge-evals replay evals-report.json --regrade benchmarks/hitl/hitl_approval_granted.yaml
 ```
 
 Sample Timeline Output:
@@ -699,7 +699,7 @@ Anthropic highlights that evaluation scores without transcript review can hide b
 Generate a standalone, zero-dependency interactive dashboard using `--html-out`:
 
 ```bash
-agentforge-evals run --suite evals/datasets/ --trials 3 --html-out evals_out/dashboard.html
+agentforge-evals run --suite benchmarks/ --trials 3 --html-out evals_out/dashboard.html
 ```
 
 The interactive dashboard features:

@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 
 from agentforge import Agent, MockLlm, Runner
 from agentforge.devui import EvalStore, create_dev_app
+from agentforge.evals.schemas.result import CaseResult, EvaluationReport, EvaluationSummary
 from agentforge.server import DevAuth
 from agentforge.sessions import InMemorySessionService
-from evals.schemas.result import CaseResult, EvaluationReport, EvaluationSummary
 
 
 def _write_sample_dataset(ds_dir: Path) -> None:

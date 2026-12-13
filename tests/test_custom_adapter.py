@@ -88,6 +88,30 @@ def test_gemini_contents_and_response_parsing():
     assert resp.finish_reason == "STOP"
 
 
+def test_gemini_thought_signature_roundtrip():
+    raw = {
+        "candidates": [
+            {
+                "content": {
+                    "role": "model",
+                    "parts": [
+                        {
+                            "functionCall": {"name": "add", "args": {"a": 1, "b": 2}},
+                            "thoughtSignature": "sig-abc-123",
+                        }
+                    ],
+                },
+                "finishReason": "STOP",
+            }
+        ],
+        "usageMetadata": {"promptTokenCount": 5, "candidatesTokenCount": 3, "totalTokenCount": 8},
+    }
+    resp = _from_gemini_response(raw)
+    assert resp.message.tool_calls[0].thought_signature == "sig-abc-123"
+    _, contents = _gemini_contents([Message.user("hi"), resp.message])
+    assert contents[1]["parts"][0]["thoughtSignature"] == "sig-abc-123"
+
+
 def test_custom_llm_azure_url_strips_prefix():
     cfg = LlmConfig(
         model="azure/gpt-4o-prod",

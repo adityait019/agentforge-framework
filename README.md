@@ -142,8 +142,8 @@ result = root_agent.run_sync("Where is order A-100?")                # scripts
 - **Observability:** Zero-dependency structured JSON/console logging (`configure_logging`, `log_context`) and OpenTelemetry-aligned spans (`Tracer`, `SpanKind`) with W3C `traceparent` HTTP propagation and `OpenTelemetryBridge`.
 
 ```bash
-agentforge-evals validate evals/datasets/
-agentforge-evals run --suite evals/datasets/ --json-out report.json
+agentforge-evals validate benchmarks/
+agentforge-evals run --suite benchmarks/ --json-out report.json
 agentforge-evals compare baseline.json report.json --threshold 0.05
 ```
 
@@ -156,12 +156,11 @@ agentforge-evals compare baseline.json report.json --threshold 0.05
 Requires **Python 3.12+**.
 
 ```bash
-pip install -e .                  # Core runtime
-pip install -e ".[devui]"         # Local Developer Web UI (FastAPI + uvicorn + rich)
+pip install -e .                  # Core runtime (incl. httpx for Ollama & direct HTTP adapters)
+pip install -e ".[devui]"         # Local Developer Web UI (FastAPI + uvicorn + websockets)
 pip install -e ".[server]"        # Production FastAPI / SSE / WebSocket server
 pip install -e ".[postgres]"      # PostgreSQL + pgvector (sessions, audit log, jobs, memory)
 pip install -e ".[redis]"         # Redis session store
-pip install -e ".[ollama]"        # Local Ollama embeddings
 pip install -e ".[huggingface]"   # Local sentence-transformers embeddings
 pip install -e ".[examples]"      # Dependencies for interactive examples
 pip install -e ".[dev]"           # Full development, testing, linting, and typing toolchain
@@ -171,7 +170,7 @@ Verify your setup:
 
 ```bash
 pytest && ruff check . && mypy agentforge
-agentforge-evals run --suite evals/datasets/
+agentforge-evals run --suite benchmarks/
 ```
 
 ---

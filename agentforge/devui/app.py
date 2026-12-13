@@ -29,7 +29,7 @@ def mount_devui(
     auth: Authenticator,
     span_store: SpanStore | None = None,
     eval_store: EvalStore | None = None,
-    datasets_dir: Path | str = "evals/datasets",
+    datasets_dir: Path | str = "benchmarks",
     runtime_meta: dict[str, Any] | None = None,
 ) -> FastAPI:
     """Mount the ``/dev/api`` router and static SPA (``/dev``) onto an existing FastAPI ``app``."""
@@ -71,7 +71,7 @@ def create_dev_app(
     config: ServerConfig | None = None,
     span_store: SpanStore | None = None,
     eval_store: EvalStore | None = None,
-    datasets_dir: Path | str = "evals/datasets",
+    datasets_dir: Path | str = "benchmarks",
     runtime_meta: dict[str, Any] | None = None,
     closers: Sequence[Callable[[], Any]] = (),
 ) -> FastAPI:

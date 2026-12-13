@@ -1,4 +1,4 @@
-﻿# Installation Guide
+# Installation Guide
 
 This guide covers installing `agentforge-framework` (`agentforge`), setting up optional storage connectors, and configuring local infrastructure for development and production.
 
@@ -44,11 +44,11 @@ pip install -e .
 |---|---|---|---|
 | `postgres` | Durable sessions, pgvector memory, jobs, and immutable audit logs | `asyncpg>=0.29` | `pip install -e ".[postgres]"` |
 | `redis` | High-performance distributed session caching | `redis>=5` | `pip install -e ".[redis]"` |
-| `server` | Production HTTP REST API, SSE streaming, and WebSockets | `fastapi>=0.161.1`, `uvicorn[standard]>=0.30`, `websockets>=17.3` | `pip install -e ".[server]"` |
+| `server` | Production HTTP REST API, SSE streaming, and WebSockets | `fastapi>=0.162.0`, `uvicorn[standard]>=0.30`, `websockets>=17.4` | `pip install -e ".[server]"` |
+| `devui` | Local Developer Web UI (`agentforge dev`) | `fastapi>=0.162.0`, `uvicorn[standard]>=0.30`, `websockets>=17.4` | `pip install -e ".[devui]"` |
 | `huggingface` | Local semantic embeddings via Sentence Transformers | `sentence-transformers>=3` | `pip install -e ".[huggingface]"` |
-| `ollama` | Local Ollama embedding and LLM calls | `httpx>=0.27` | `pip install -e ".[ollama]"` |
-| `examples` | Running interactive demos (e.g., Domino's assistant) | `python-dotenv`, `asyncpg`, `redis`, `httpx` | `pip install -e ".[examples]"` |
-| `dev` | Development tools, test runner, linter, and type checker | `pytest`, `pytest-asyncio`, `ruff`, `mypy`, `asyncpg`, `redis`, `httpx` | `pip install -e ".[dev]"` |
+| `examples` | Running interactive demos (e.g., Domino's assistant) | `python-dotenv`, `asyncpg`, `redis` | `pip install -e ".[examples]"` |
+| `dev` | Development tools, test runner, linter, and type checker | `pytest`, `pytest-asyncio`, `ruff`, `mypy`, `asyncpg`, `redis` | `pip install -e ".[dev]"` |
 
 ### Full Production Install
 
