@@ -1,0 +1,1718 @@
+diff --git a/agentforge/agents/llm_agent.py b/agentforge/agents/llm_agent.py
+index 8230800..7bb0ec8 100644
+--- a/agentforge/agents/llm_agent.py
++++ b/agentforge/agents/llm_agent.py
+@@ -47,9 +47,12 @@ from agentforge.tasks import (
+ from agentforge.tools import BaseTool, FunctionTool, ToolContext, ToolLike
+ from agentforge.tools.function_tool import serialize_result
+ from agentforge.tracing import (
++    GEN_AI_COMPLETION,
++    GEN_AI_PROMPT,
+     GEN_AI_REQUEST_MODEL,
+     GEN_AI_SYSTEM,
+     GEN_AI_USAGE_COMPLETION_TOKENS,
++    GEN_AI_USAGE_COST_USD,
+     GEN_AI_USAGE_PROMPT_TOKENS,
+     GEN_AI_USAGE_TOTAL_TOKENS,
+     agentforge_AGENT_NAME,
+@@ -57,8 +60,13 @@ from agentforge.tracing import (
+     agentforge_TOOL_ARGUMENTS,
+     agentforge_TOOL_CALL_ID,
+     agentforge_TOOL_NAME,
++    agentforge_TOOL_RESULT,
+     agentforge_TURN_STEP,
+     SpanKind,
++    capture_messages,
++    clip,
++    content_capture_enabled,
++    estimate_cost_usd,
+     trace,
+ )
+ 
+@@ -342,6 +350,9 @@ class Agent(BaseAgent):
+                     request = LlmRequest(
+                         messages=await self._build_messages(ctx, recalled), tools=specs
+                     )
++                    capture = content_capture_enabled()
++                    if capture:  # recorded before the call so a failing call still shows its prompt
++                        llm_span.set_attribute(GEN_AI_PROMPT, capture_messages(request.messages))
+                     response = await self.llm.generate(request)
+                     if response.usage:
+                         llm_span.set_attributes({
+@@ -349,6 +360,13 @@ class Agent(BaseAgent):
+                             GEN_AI_USAGE_COMPLETION_TOKENS: response.usage.completion_tokens,
+                             GEN_AI_USAGE_TOTAL_TOKENS: response.usage.total_tokens,
+                         })
++                        cost = estimate_cost_usd(
++                            str(model_id), response.usage.prompt_tokens, response.usage.completion_tokens
++                        )
++                        if cost is not None:  # only with a registered price; never a guess
++                            llm_span.set_attribute(GEN_AI_USAGE_COST_USD, cost)
++                    if capture:
++                        llm_span.set_attribute(GEN_AI_COMPLETION, capture_messages([response.message])[0])
+                 except Exception as exc:
+                     log.exception("agent %s: model call failed", self.name)
+                     yield self._error(f"{type(exc).__name__}: {exc}")
+@@ -567,6 +585,8 @@ class Agent(BaseAgent):
+                         content = serialize_result(await tool.run(auth.arguments, tool_ctx))
+ 
+                 tool_span.set_attribute("agentforge.tool.status", "ok")
++                if content_capture_enabled():
++                    tool_span.set_attribute(agentforge_TOOL_RESULT, clip(content))
+                 log.info("Tool '%s' executed successfully in %.2fms", tool.name, tool_span.duration_ms)
+                 return self._result(call, auth.note + content, None, data)
+             except ValidationError as exc:
+diff --git a/agentforge/server/models.py b/agentforge/server/models.py
+index e426320..6f6311b 100644
+--- a/agentforge/server/models.py
++++ b/agentforge/server/models.py
+@@ -6,6 +6,8 @@ from typing import Any
+ 
+ from pydantic import BaseModel, Field, model_validator
+ 
++from agentforge.audit import redact
++from agentforge.events import Event
+ 
+ # ---- shared ---------------------------------------------------------------------------------
+ 
+@@ -54,6 +56,18 @@ class MessageRequest(BaseModel):
+ # ---- events ---------------------------------------------------------------------------------
+ 
+ 
++class ToolCallOut(BaseModel):
++    id: str
++    name: str
++    arguments: dict[str, Any] = Field(default_factory=dict)
++
++
++class UsageOut(BaseModel):
++    prompt_tokens: int = 0
++    completion_tokens: int = 0
++    total_tokens: int = 0
++
++
+ class EventOut(BaseModel):
+     id: str
+     kind: str
+@@ -62,6 +76,44 @@ class EventOut(BaseModel):
+     is_final: bool
+     timestamp: datetime
+     data: dict[str, Any] | None = None
++    # Added for the dev UI / trace viewer. All optional, so existing clients are unaffected.
++    trace_id: str | None = None  # joins this event to its spans (GET traces by id)
++    span_id: str | None = None
++    error: str | None = None
++    usage: UsageOut | None = None  # tokens of the model call that produced this event
++    role: str | None = None  # "user" | "assistant" | "tool" | "system" for message events
++    tool_calls: list[ToolCallOut] = Field(default_factory=list)  # on TOOL_CALL events
++    tool_call_id: str | None = None  # on TOOL_RESULT events: which call this answers
++    tool_name: str | None = None
++
++
++def event_to_out(e: Event) -> EventOut:
++    """The one place an ``Event`` becomes its API shape (REST, SSE and WebSocket share it).
++
++    Tool-call arguments are passed through ``redact()`` (``password``, ``api_key`` ... become
++    ``[REDACTED]``), the same treatment the audit log and span attributes get.
++    """
++    msg = e.message
++    return EventOut(
++        id=e.id,
++        kind=str(e.kind),
++        author=e.author,
++        text=e.text,
++        is_final=e.is_final,
++        timestamp=e.timestamp,
++        data=e.data,
++        trace_id=e.trace_id,
++        span_id=e.span_id,
++        error=e.error,
++        usage=UsageOut(**e.usage.model_dump()) if e.usage else None,
++        role=msg.role if msg else None,
++        tool_calls=[
++            ToolCallOut(id=c.id, name=c.name, arguments=redact(c.arguments))
++            for c in (msg.tool_calls if msg else [])
++        ],
++        tool_call_id=msg.tool_call_id if msg else None,
++        tool_name=msg.name if msg else None,
++    )
+ 
+ 
+ class EventsOut(BaseModel):
+diff --git a/agentforge/server/routes/sessions.py b/agentforge/server/routes/sessions.py
+index 1af4707..2524ad0 100644
+--- a/agentforge/server/routes/sessions.py
++++ b/agentforge/server/routes/sessions.py
+@@ -26,28 +26,20 @@ from agentforge.runner import Runner
+ from agentforge.server.auth import Principal
+ from agentforge.server.models import (
+     CreateSessionRequest,
+-    EventOut,
+     EventsOut,
+     MessageRequest,
+     PendingListOut,
+     PendingRequestOut,
+     SessionListOut,
+     SessionOut,
++    event_to_out,
+ )
+ 
+ log = logging.getLogger("agentforge.server")
+ 
+ 
+ def _event_out(e: Event) -> dict[str, Any]:
+-    return EventOut(
+-        id=e.id,
+-        kind=str(e.kind),
+-        author=e.author,
+-        text=e.text,
+-        is_final=e.is_final,
+-        timestamp=e.timestamp,
+-        data=e.data,
+-    ).model_dump(mode="json")
++    return event_to_out(e).model_dump(mode="json")
+ 
+ 
+ def _session_out(session: Any) -> SessionOut:
+diff --git a/agentforge/server/ws.py b/agentforge/server/ws.py
+index a0c566f..c258506 100644
+--- a/agentforge/server/ws.py
++++ b/agentforge/server/ws.py
+@@ -243,13 +243,10 @@ def _normalize_responses(raw: dict) -> dict:  # type: ignore[type-arg]
+ 
+ def _event_out(event: object) -> dict:  # type: ignore[type-arg]
+     from agentforge.events import Event
++    from agentforge.server.models import event_to_out
++
+     e: Event = event  # type: ignore[assignment]
+-    return {
+-        "id": e.id,
+-        "kind": e.kind,
+-        "author": e.author,
+-        "text": e.text,
+-        "is_final": e.is_final,
+-        "timestamp": e.timestamp.isoformat(),
+-        "data": e.data,
+-    }
++    out = event_to_out(e).model_dump(mode="json")
++    out["kind"] = e.kind  # unchanged wire shape: the enum itself, as before
++    out["timestamp"] = e.timestamp.isoformat()  # unchanged: "+00:00", not "Z"
++    return out
+diff --git a/agentforge/tracing/__init__.py b/agentforge/tracing/__init__.py
+index fb0659a..dcf7498 100644
+--- a/agentforge/tracing/__init__.py
++++ b/agentforge/tracing/__init__.py
+@@ -1,4 +1,11 @@
+ ﻿"""Distributed tracing subsystem for the agentforge framework."""
++from agentforge.tracing.content import (
++    capture_messages,
++    clip,
++    configure_content_capture,
++    content_capture_enabled,
++    reset_content_capture,
++)
+ from agentforge.tracing.exporters import (
+     BaseSpanExporter,
+     ConsoleSpanExporter,
+@@ -6,7 +13,16 @@ from agentforge.tracing.exporters import (
+     JsonSpanExporter,
+     OpenTelemetryBridge,
+ )
++from agentforge.tracing.pricing import (
++    clear_model_prices,
++    estimate_cost_usd,
++    load_model_prices,
++    model_price,
++    register_model_price,
++)
+ from agentforge.tracing.semantic import (
++    GEN_AI_COMPLETION,
++    GEN_AI_PROMPT,
+     GEN_AI_REQUEST_MAX_TOKENS,
+     GEN_AI_REQUEST_MODEL,
+     GEN_AI_REQUEST_TEMPERATURE,
+@@ -19,6 +35,8 @@ from agentforge.tracing.semantic import (
+     GEN_AI_USAGE_TOTAL_TOKENS,
+     agentforge_AGENT_INSTRUCTION,
+     agentforge_AGENT_NAME,
++    agentforge_EVAL_CASE_ID,
++    agentforge_EVAL_TRIAL,
+     agentforge_HITL_CHECKPOINT,
+     agentforge_HITL_DECIDED_BY,
+     agentforge_HITL_DECISION,
+@@ -44,6 +62,13 @@ from agentforge.tracing.span import (
+     generate_span_id,
+     generate_trace_id,
+ )
++from agentforge.tracing.store import (
++    DEFAULT_STORE_PATH,
++    SpanStore,
++    StoreSpanExporter,
++    TraceSummary,
++    install_span_store,
++)
+ from agentforge.tracing.tracer import (
+     Tracer,
+     current_span,
+@@ -56,6 +81,25 @@ from agentforge.tracing.tracer import (
+ tracer: Tracer = get_tracer()
+ 
+ __all__ = [
++    "DEFAULT_STORE_PATH",
++    "SpanStore",
++    "StoreSpanExporter",
++    "TraceSummary",
++    "install_span_store",
++    "capture_messages",
++    "clip",
++    "configure_content_capture",
++    "content_capture_enabled",
++    "reset_content_capture",
++    "clear_model_prices",
++    "estimate_cost_usd",
++    "load_model_prices",
++    "model_price",
++    "register_model_price",
++    "GEN_AI_PROMPT",
++    "GEN_AI_COMPLETION",
++    "agentforge_EVAL_CASE_ID",
++    "agentforge_EVAL_TRIAL",
+     "BaseSpanExporter",
+     "ConsoleSpanExporter",
+     "InMemorySpanExporter",
+diff --git a/agentforge/tracing/content.py b/agentforge/tracing/content.py
+new file mode 100644
+index 0000000..e878e9b
+--- /dev/null
++++ b/agentforge/tracing/content.py
+@@ -0,0 +1,120 @@
++"""Opt-in capture of prompt / response / tool-result *content* on spans.
++
++By default spans carry only metadata (model, token counts, tool name, arguments). Content is
++what a developer needs to debug an agent, but it is also where PII lives, so it is OFF unless
++asked for::
++
++    from agentforge.tracing import configure_content_capture
++    configure_content_capture(enabled=True)          # or: AGENTFORGE_TRACE_CONTENT=1
++
++Secrets stored under sensitive-looking *keys* (``api_key``, ``password`` ...) are still redacted
++by ``Span.set_attribute``. Free text is not scanned, so leave capture off in production.
++"""
++from __future__ import annotations
++
++import os
++from collections.abc import Sequence
++from typing import Any
++
++ENV_ENABLE = "AGENTFORGE_TRACE_CONTENT"
++ENV_MAX_CHARS = "AGENTFORGE_TRACE_CONTENT_MAX_CHARS"
++DEFAULT_MAX_CHARS = 8_000  # per message / tool result
++TOTAL_BUDGET_FACTOR = 8  # a whole prompt may use up to this many times the per-message limit
++
++_enabled: bool | None = None
++_max_chars: int | None = None
++
++
++def configure_content_capture(*, enabled: bool | None = None, max_chars: int | None = None) -> None:
++    """Turn content capture on or off, and/or set the per-message character limit.
++
++    Passing ``None`` leaves a setting alone; call ``reset_content_capture()`` to go back to
++    the environment defaults.
++    """
++    global _enabled, _max_chars
++    if enabled is not None:
++        _enabled = enabled
++    if max_chars is not None:
++        if max_chars < 1:
++            raise ValueError("max_chars must be >= 1")
++        _max_chars = max_chars
++
++
++def reset_content_capture() -> None:
++    """Forget explicit settings; fall back to ``AGENTFORGE_TRACE_CONTENT`` and defaults."""
++    global _enabled, _max_chars
++    _enabled = None
++    _max_chars = None
++
++
++def content_capture_enabled() -> bool:
++    if _enabled is not None:
++        return _enabled
++    return os.environ.get(ENV_ENABLE, "").strip().lower() in {"1", "true", "yes", "on"}
++
++
++def content_max_chars() -> int:
++    if _max_chars is not None:
++        return _max_chars
++    raw = os.environ.get(ENV_MAX_CHARS, "").strip()
++    return int(raw) if raw.isdigit() and int(raw) > 0 else DEFAULT_MAX_CHARS
++
++
++def clip(text: str | None, limit: int | None = None) -> str | None:
++    """Cut ``text`` to ``limit`` chars, saying how much was dropped."""
++    if text is None:
++        return None
++    limit = limit or content_max_chars()
++    if len(text) <= limit:
++        return text
++    return f"{text[:limit]}…[+{len(text) - limit} chars]"
++
++
++def _message_dict(message: Any) -> dict[str, Any]:
++    out: dict[str, Any] = {"role": message.role}
++    if message.content is not None:
++        out["content"] = clip(message.content)
++    if message.tool_calls:
++        out["tool_calls"] = [
++            {"id": c.id, "name": c.name, "arguments": dict(c.arguments)} for c in message.tool_calls
++        ]
++    if message.tool_call_id:
++        out["tool_call_id"] = message.tool_call_id
++    if message.name:
++        out["name"] = message.name
++    return out
++
++
++def _size(d: dict[str, Any]) -> int:
++    return len(d.get("content") or "") + sum(
++        len(str(c["arguments"])) for c in d.get("tool_calls", [])
++    )
++
++
++def capture_messages(messages: Sequence[Any]) -> list[dict[str, Any]]:
++    """Plain-dict copy of an LLM request's messages, clipped to a total budget.
++
++    When the prompt is longer than the budget the first message (normally the system prompt)
++    and the most recent messages are kept, and an ``omitted`` marker replaces the middle.
++    """
++    dicts = [_message_dict(m) for m in messages]
++    budget = content_max_chars() * TOTAL_BUDGET_FACTOR
++    if sum(_size(d) for d in dicts) <= budget or len(dicts) <= 2:
++        return dicts
++
++    head, rest = dicts[0], dicts[1:]
++    used = _size(head)
++    tail: list[dict[str, Any]] = []
++    for d in reversed(rest):
++        if used + _size(d) > budget and tail:
++            break
++        tail.append(d)
++        used += _size(d)
++    tail.reverse()
++    omitted = len(rest) - len(tail)
++    marker = {
++        "role": "system",
++        "content": f"[{omitted} earlier message(s) omitted from trace]",
++        "omitted": omitted,
++    }
++    return [head, marker, *tail] if omitted else [head, *tail]
+diff --git a/agentforge/tracing/pricing.py b/agentforge/tracing/pricing.py
+new file mode 100644
+index 0000000..fa295a1
+--- /dev/null
++++ b/agentforge/tracing/pricing.py
+@@ -0,0 +1,58 @@
++"""Model price table used to put a cost on LLM spans.
++
++agentforge ships NO built-in prices: provider pricing changes, and a stale number on a trace
++is worse than none. Register the prices you pay and LLM spans get ``gen_ai.usage.cost_usd``::
++
++    from agentforge.tracing import register_model_price
++    register_model_price("my-model", prompt_per_m=2.0, completion_per_m=8.0)   # USD per 1M tokens
++
++Matching is by the longest registered prefix of the model id, case-insensitively, so
++``"gpt-4o"`` also prices ``"gpt-4o-2024-08-06"`` unless a longer prefix is registered.
++"""
++from __future__ import annotations
++
++import json
++from pathlib import Path
++
++# The rough, model-agnostic estimate the evals recorder has always used for reports. It is a
++# placeholder for "some cost number", not a price list; real spans use registered prices only.
++DEFAULT_ESTIMATE_PER_M: tuple[float, float] = (2.5, 10.0)
++
++_prices: dict[str, tuple[float, float]] = {}
++
++
++def register_model_price(model_prefix: str, *, prompt_per_m: float, completion_per_m: float) -> None:
++    """Set USD per 1M prompt / completion tokens for models starting with ``model_prefix``."""
++    if prompt_per_m < 0 or completion_per_m < 0:
++        raise ValueError("prices must be >= 0")
++    _prices[model_prefix.lower()] = (float(prompt_per_m), float(completion_per_m))
++
++
++def load_model_prices(path: str | Path) -> int:
++    """Register prices from JSON ``{"prefix": [prompt_per_m, completion_per_m], ...}``."""
++    data = json.loads(Path(path).read_text(encoding="utf-8"))
++    for prefix, pair in data.items():
++        prompt_per_m, completion_per_m = pair
++        register_model_price(prefix, prompt_per_m=prompt_per_m, completion_per_m=completion_per_m)
++    return len(data)
++
++
++def clear_model_prices() -> None:
++    _prices.clear()
++
++
++def model_price(model: str | None) -> tuple[float, float] | None:
++    """(prompt_per_m, completion_per_m) for ``model``, or None if no prefix matches."""
++    if not model:
++        return None
++    name = model.lower()
++    best = max((p for p in _prices if name.startswith(p)), key=len, default=None)
++    return _prices[best] if best is not None else None
++
++
++def estimate_cost_usd(model: str | None, prompt_tokens: int, completion_tokens: int) -> float | None:
++    """Cost of one call in USD, or None when the model has no registered price."""
++    price = model_price(model)
++    if price is None:
++        return None
++    return (prompt_tokens * price[0] + completion_tokens * price[1]) / 1_000_000
+diff --git a/agentforge/tracing/semantic.py b/agentforge/tracing/semantic.py
+index 38a27f4..b4ef07c 100644
+--- a/agentforge/tracing/semantic.py
++++ b/agentforge/tracing/semantic.py
+@@ -11,6 +11,10 @@ GEN_AI_RESPONSE_MODEL = "gen_ai.response.model"
+ GEN_AI_RESPONSE_FINISH_REASONS = "gen_ai.response.finish_reasons"
+ GEN_AI_RESPONSE_ID = "gen_ai.response.id"
+ 
++# Content (only recorded when content capture is enabled; see agentforge.tracing.content)
++GEN_AI_PROMPT = "gen_ai.prompt"  # list of {role, content, tool_calls, ...} sent to the model
++GEN_AI_COMPLETION = "gen_ai.completion"  # the assistant message the model returned
++
+ GEN_AI_USAGE_PROMPT_TOKENS = "gen_ai.usage.prompt_tokens"
+ GEN_AI_USAGE_COMPLETION_TOKENS = "gen_ai.usage.completion_tokens"
+ GEN_AI_USAGE_TOTAL_TOKENS = "gen_ai.usage.total_tokens"
+@@ -38,3 +42,7 @@ agentforge_WORKFLOW_AGENT = "agentforge.workflow.agent"
+ agentforge_HITL_CHECKPOINT = "agentforge.hitl.checkpoint"
+ agentforge_HITL_DECISION = "agentforge.hitl.decision"
+ agentforge_HITL_DECIDED_BY = "agentforge.hitl.decided_by"
++
++# Evaluation runs
++agentforge_EVAL_CASE_ID = "agentforge.eval.case_id"
++agentforge_EVAL_TRIAL = "agentforge.eval.trial"
+diff --git a/agentforge/tracing/store.py b/agentforge/tracing/store.py
+new file mode 100644
+index 0000000..15b6257
+--- /dev/null
++++ b/agentforge/tracing/store.py
+@@ -0,0 +1,424 @@
++"""A queryable span store (SQLite) and the exporter that fills it.
++
++Spans normally vanish into logs. ``StoreSpanExporter`` keeps them so a developer (or the dev UI)
++can ask "show me the trace for this session"::
++
++    from agentforge.tracing import install_span_store
++    exporter = install_span_store(".agentforge/traces.db")
++    ...run agents...
++    exporter.flush()
++    exporter.store.list_traces(session_id="ses_123")
++    exporter.store.get_trace(trace_id)
++
++Design notes
++------------
++* ``export()`` is called synchronously from whatever code ends a span, often on the event loop.
++  It therefore only serialises the span and puts it on a bounded queue; a daemon thread does
++  the SQLite writes. When the queue is full the span is dropped and counted in ``dropped``
++  rather than slowing the agent down.
++* The database runs in WAL mode and every read opens its own short-lived connection, so a
++  server can read while the writer thread writes (and other processes can read the file too).
++* Only a file path is supported (no ``:memory:``), because reader and writer use separate
++  connections.
++"""
++from __future__ import annotations
++
++import atexit
++import json
++import logging
++import os
++import queue
++import sqlite3
++import threading
++import time
++from collections.abc import Iterable, Sequence
++from contextlib import closing
++from dataclasses import asdict, dataclass
++from datetime import UTC, datetime
++from pathlib import Path
++from typing import Any
++
++from agentforge.tracing.exporters import BaseSpanExporter
++from agentforge.tracing.semantic import agentforge_SESSION_ID
++from agentforge.tracing.span import Span
++
++log = logging.getLogger("agentforge.tracing")
++
++DEFAULT_STORE_PATH = ".agentforge/traces.db"
++
++_SCHEMA = """
++CREATE TABLE IF NOT EXISTS spans (
++    trace_id       TEXT NOT NULL,
++    span_id        TEXT NOT NULL,
++    parent_span_id TEXT,
++    name           TEXT NOT NULL,
++    kind           TEXT NOT NULL,
++    status         TEXT NOT NULL,
++    status_message TEXT,
++    start_time     TEXT NOT NULL,
++    end_time       TEXT,
++    start_ts       REAL NOT NULL,
++    end_ts         REAL,
++    duration_ms    REAL,
++    session_id     TEXT,
++    attributes     TEXT NOT NULL,
++    events         TEXT NOT NULL,
++    PRIMARY KEY (trace_id, span_id)
++);
++CREATE INDEX IF NOT EXISTS idx_spans_session ON spans(session_id) WHERE session_id IS NOT NULL;
++CREATE INDEX IF NOT EXISTS idx_spans_start ON spans(start_ts);
++"""
++
++_INSERT = """
++INSERT OR REPLACE INTO spans (
++    trace_id, span_id, parent_span_id, name, kind, status, status_message,
++    start_time, end_time, start_ts, end_ts, duration_ms, session_id, attributes, events
++) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
++"""
++
++type _Row = tuple[Any, ...]
++
++
++def _epoch(iso: str | None) -> float | None:
++    if not iso:
++        return None
++    dt = datetime.fromisoformat(iso)
++    if dt.tzinfo is None:
++        dt = dt.replace(tzinfo=UTC)
++    return dt.timestamp()
++
++
++def span_to_row(span: Span | dict[str, Any]) -> _Row:
++    """Serialise a finished span into a table row (done on the caller's thread on purpose:
++    the span's attribute dicts must not be read later from the writer thread)."""
++    d = span.to_dict() if isinstance(span, Span) else span
++    attrs = d.get("attributes") or {}
++    session_id = attrs.get(agentforge_SESSION_ID)
++    return (
++        d["trace_id"],
++        d["span_id"],
++        d.get("parent_span_id"),
++        d["name"],
++        d["kind"],
++        d["status"],
++        d.get("status_message"),
++        d["start_time"],
++        d.get("end_time"),
++        _epoch(d["start_time"]),
++        _epoch(d.get("end_time")),
++        d.get("duration_ms"),
++        str(session_id) if session_id is not None else None,
++        json.dumps(attrs, ensure_ascii=False, default=str),
++        json.dumps(d.get("events") or [], ensure_ascii=False, default=str),
++    )
++
++
++def _row_to_span(row: sqlite3.Row) -> dict[str, Any]:
++    return {
++        "name": row["name"],
++        "trace_id": row["trace_id"],
++        "span_id": row["span_id"],
++        "parent_span_id": row["parent_span_id"],
++        "kind": row["kind"],
++        "start_time": row["start_time"],
++        "end_time": row["end_time"],
++        "duration_ms": row["duration_ms"],
++        "status": row["status"],
++        "status_message": row["status_message"],
++        "attributes": json.loads(row["attributes"]),
++        "events": json.loads(row["events"]),
++    }
++
++
++@dataclass
++class TraceSummary:
++    """One line of a trace list."""
++
++    trace_id: str
++    root_name: str
++    session_id: str | None
++    start_time: str
++    duration_ms: float
++    span_count: int
++    error_count: int
++    total_tokens: int
++    cost_usd: float | None
++
++    @property
++    def status(self) -> str:
++        return "error" if self.error_count else "ok"
++
++    def to_dict(self) -> dict[str, Any]:
++        return {**asdict(self), "status": self.status}
++
++
++class SpanStore:
++    """SQLite-backed storage for finished spans."""
++
++    def __init__(self, path: str | os.PathLike[str]) -> None:
++        self.path = str(path)
++        if self.path == ":memory:":
++            raise ValueError("SpanStore needs a file path; ':memory:' is not supported")
++        Path(self.path).expanduser().parent.mkdir(parents=True, exist_ok=True)
++        self.path = str(Path(self.path).expanduser())
++        with closing(self._connect()) as conn:
++            conn.execute("PRAGMA journal_mode=WAL")
++            conn.executescript(_SCHEMA)
++            conn.commit()
++
++    def _connect(self) -> sqlite3.Connection:
++        conn = sqlite3.connect(self.path, timeout=10.0)
++        conn.row_factory = sqlite3.Row
++        return conn
++
++    # ---- writes -------------------------------------------------------------------------------
++
++    def add(self, span: Span | dict[str, Any]) -> None:
++        self.add_rows([span_to_row(span)])
++
++    def add_rows(self, rows: Sequence[_Row]) -> None:
++        if not rows:
++            return
++        with closing(self._connect()) as conn:
++            conn.executemany(_INSERT, rows)
++            conn.commit()
++
++    def prune(self, older_than: datetime) -> int:
++        """Delete spans that started before ``older_than``; returns how many were removed."""
++        with closing(self._connect()) as conn:
++            cur = conn.execute("DELETE FROM spans WHERE start_ts < ?", (older_than.timestamp(),))
++            conn.commit()
++            return cur.rowcount
++
++    def clear(self) -> None:
++        with closing(self._connect()) as conn:
++            conn.execute("DELETE FROM spans")
++            conn.commit()
++
++    # ---- reads --------------------------------------------------------------------------------
++
++    def count_spans(self) -> int:
++        with closing(self._connect()) as conn:
++            return int(conn.execute("SELECT COUNT(*) FROM spans").fetchone()[0])
++
++    def get_trace(self, trace_id: str) -> list[dict[str, Any]]:
++        """All spans of a trace in start order, as the dicts ``Span.to_dict()`` produces."""
++        with closing(self._connect()) as conn:
++            rows = conn.execute(
++                "SELECT * FROM spans WHERE trace_id = ? ORDER BY start_ts, rowid", (trace_id,)
++            ).fetchall()
++        return [_row_to_span(r) for r in rows]
++
++    def trace_ids_for_session(self, session_id: str) -> list[str]:
++        """Trace ids that contain an ``agent.run`` span of this session, oldest first."""
++        with closing(self._connect()) as conn:
++            rows = conn.execute(
++                "SELECT trace_id FROM spans WHERE session_id = ? GROUP BY trace_id ORDER BY MIN(start_ts)",
++                (session_id,),
++            ).fetchall()
++        return [r["trace_id"] for r in rows]
++
++    def list_traces(
++        self,
++        *,
++        session_id: str | None = None,
++        status: str | None = None,
++        since: datetime | None = None,
++        limit: int = 50,
++        offset: int = 0,
++    ) -> list[TraceSummary]:
++        """Trace summaries, newest first.
++
++        ``status`` is ``"error"`` (some span failed) or ``"ok"``. ``session_id`` keeps traces
++        that contain a span of that session, but the summary still covers the whole trace.
++        """
++        if status not in (None, "ok", "error"):
++            raise ValueError("status must be 'ok', 'error' or None")
++        where = ""
++        params: list[Any] = []
++        if session_id is not None:
++            where = "WHERE trace_id IN (SELECT trace_id FROM spans WHERE session_id = ?)"
++            params.append(session_id)
++        having: list[str] = []
++        if status == "error":
++            having.append("SUM(status = 'error') > 0")
++        elif status == "ok":
++            having.append("SUM(status = 'error') = 0")
++        if since is not None:
++            having.append("MIN(start_ts) >= ?")
++            params.append(since.timestamp())
++        sql = f"""
++            SELECT trace_id,
++                   MIN(start_ts) AS first_ts,
++                   MAX(COALESCE(end_ts, start_ts)) AS last_ts,
++                   COUNT(*) AS span_count,
++                   SUM(status = 'error') AS error_count,
++                   MAX(session_id) AS session_id,
++                   SUM(CASE WHEN kind = 'llm'
++                            THEN COALESCE(json_extract(attributes, '$."gen_ai.usage.total_tokens"'), 0)
++                            ELSE 0 END) AS total_tokens,
++                   SUM(CASE WHEN kind = 'llm'
++                            THEN json_extract(attributes, '$."gen_ai.usage.cost_usd"') END) AS cost_usd
++            FROM spans {where}
++            GROUP BY trace_id
++            {"HAVING " + " AND ".join(having) if having else ""}
++            ORDER BY first_ts DESC
++            LIMIT ? OFFSET ?
++        """  # noqa: S608 - only fixed fragments are interpolated; values are bound
++        with closing(self._connect()) as conn:
++            heads = conn.execute(sql, [*params, limit, offset]).fetchall()
++            roots = self._root_names(conn, [h["trace_id"] for h in heads])
++        return [
++            TraceSummary(
++                trace_id=h["trace_id"],
++                root_name=roots.get(h["trace_id"], ""),
++                session_id=h["session_id"],
++                start_time=datetime.fromtimestamp(h["first_ts"], UTC).isoformat(),
++                duration_ms=round((h["last_ts"] - h["first_ts"]) * 1000.0, 2),
++                span_count=h["span_count"],
++                error_count=int(h["error_count"] or 0),
++                total_tokens=int(h["total_tokens"] or 0),
++                cost_usd=h["cost_usd"],
++            )
++            for h in heads
++        ]
++
++    @staticmethod
++    def _root_names(conn: sqlite3.Connection, trace_ids: Iterable[str]) -> dict[str, str]:
++        """Name of each trace's root: its earliest span whose parent is absent from the trace.
++
++        A trace can be started by an incoming ``traceparent``, so a root may point at a parent
++        that was never stored here.
++        """
++        ids = list(trace_ids)
++        if not ids:
++            return {}
++        marks = ",".join("?" * len(ids))
++        rows = conn.execute(
++            f"SELECT trace_id, span_id, parent_span_id, name FROM spans "  # noqa: S608
++            f"WHERE trace_id IN ({marks}) ORDER BY start_ts, rowid",
++            ids,
++        ).fetchall()
++        known: dict[str, set[str]] = {}
++        for r in rows:
++            known.setdefault(r["trace_id"], set()).add(r["span_id"])
++        out: dict[str, str] = {}
++        for r in rows:
++            parent = r["parent_span_id"]
++            if r["trace_id"] not in out and (parent is None or parent not in known[r["trace_id"]]):
++                out[r["trace_id"]] = r["name"]
++        return out
++
++    def close(self) -> None:  # connections are per-call; kept for interface symmetry
++        return None
++
++
++class StoreSpanExporter(BaseSpanExporter):
++    """Exporter that persists spans to a ``SpanStore`` without blocking the caller."""
++
++    _STOP: Any = object()
++
++    def __init__(
++        self,
++        store: SpanStore | str | os.PathLike[str] = DEFAULT_STORE_PATH,
++        *,
++        max_queue: int = 10_000,
++        batch_size: int = 100,
++    ) -> None:
++        self.store = store if isinstance(store, SpanStore) else SpanStore(store)
++        self.dropped = 0  # spans discarded because the queue was full
++        self.write_errors = 0
++        self._batch_size = batch_size
++        self._queue: queue.Queue[Any] = queue.Queue(maxsize=max_queue)
++        self._closed = False
++        self._thread = threading.Thread(target=self._run, name="agentforge-span-writer", daemon=True)
++        self._thread.start()
++        atexit.register(self.shutdown)
++
++    # ---- BaseSpanExporter ---------------------------------------------------------------------
++
++    def export(self, span: Span) -> None:
++        if self._closed:
++            return
++        try:
++            self._queue.put_nowait(span_to_row(span))
++        except queue.Full:
++            self.dropped += 1
++
++    def flush(self) -> None:
++        """Block (up to 5 s) until everything queued so far is written."""
++        self.drain()
++
++    def drain(self, timeout: float = 5.0) -> bool:
++        """Like ``flush`` but with a timeout and a result: False if ``timeout`` ran out first."""
++        deadline = time.monotonic() + timeout
++        while self._queue.unfinished_tasks:
++            if time.monotonic() >= deadline or not self._thread.is_alive():
++                return not self._queue.unfinished_tasks
++            time.sleep(0.005)
++        return True
++
++    def shutdown(self) -> None:
++        if self._closed:
++            return
++        self.drain()
++        self._closed = True
++        try:
++            self._queue.put(self._STOP, timeout=1.0)
++        except queue.Full:  # pragma: no cover - the writer is gone or wedged
++            pass
++        self._thread.join(timeout=2.0)
++        self.store.close()
++
++    # ---- writer thread ------------------------------------------------------------------------
++
++    def _run(self) -> None:
++        stop = False
++        while not stop:
++            item = self._queue.get()
++            batch: list[Any] = []
++            taken = 1
++            if item is self._STOP:
++                stop = True
++            else:
++                batch.append(item)
++            while not stop and len(batch) < self._batch_size:
++                try:
++                    nxt = self._queue.get_nowait()
++                except queue.Empty:
++                    break
++                taken += 1
++                if nxt is self._STOP:
++                    stop = True
++                else:
++                    batch.append(nxt)
++            try:
++                self.store.add_rows(batch)
++            except Exception:
++                self.write_errors += len(batch)
++                log.warning("span store write failed (%d spans lost)", len(batch), exc_info=True)
++            finally:
++                for _ in range(taken):
++                    self._queue.task_done()
++
++
++def install_span_store(
++    path: str | os.PathLike[str] = DEFAULT_STORE_PATH,
++    *,
++    tracer: Any = None,
++    **exporter_kwargs: Any,
++) -> StoreSpanExporter:
++    """Attach a ``StoreSpanExporter`` writing to ``path`` to the (global) tracer.
++
++    Idempotent: calling it again for the same path returns the exporter already installed.
++    """
++    from agentforge.tracing.tracer import get_tracer
++
++    tr = tracer if tracer is not None else get_tracer()
++    resolved = str(Path(path).expanduser().resolve())
++    for existing in tr.exporters:
++        if isinstance(existing, StoreSpanExporter) and str(Path(existing.store.path).resolve()) == resolved:
++            return existing
++    exporter = StoreSpanExporter(path, **exporter_kwargs)
++    tr.add_exporter(exporter)
++    return exporter
+diff --git a/evals/runner/deterministic.py b/evals/runner/deterministic.py
+index f97d1f9..2fc74ff 100644
+--- a/evals/runner/deterministic.py
++++ b/evals/runner/deterministic.py
+@@ -13,6 +13,13 @@ from evals.runner.recorder import TraceRecorder
+ from evals.schemas.case import EvalCase
+ from evals.schemas.trace import ExecutionTrace
+ from agentforge.runner import Runner
++from agentforge.tracing import (
++    SpanKind,
++    agentforge_EVAL_CASE_ID,
++    agentforge_EVAL_TRIAL,
++    agentforge_SESSION_ID,
++    trace,
++)
+ 
+ 
+ class CaseExecutionRunner:
+@@ -26,6 +33,7 @@ class CaseExecutionRunner:
+         case: EvalCase,
+         timeout_override_s: float | None = None,
+         target_agent: Any = None,
++        trial_index: int | None = None,
+     ) -> ExecutionTrace:
+         """Execute a case using Runner.run_stream and record all events into a trace."""
+         recorder = TraceRecorder(case_id=case.id, session_id=case.input.session_id)
+@@ -43,12 +51,24 @@ class CaseExecutionRunner:
+             user_id = case.input.user_id
+ 
+             async def _execute() -> None:
+-                async for evt in runner.run_stream(
+-                    message=case.input.prompt,
+-                    session_id=session_id,
+-                    user_id=user_id,
+-                ):
+-                    recorder.record_event(evt)
++                # One span per case run: the agent / llm / tool spans nest under it, and its
++                # trace id is stored on the ExecutionTrace so a result links to its span tree.
++                with trace(
++                    "eval.case",
++                    kind=SpanKind.INTERNAL,
++                    attributes={
++                        agentforge_EVAL_CASE_ID: case.id,
++                        agentforge_EVAL_TRIAL: trial_index if trial_index is not None else 0,
++                        agentforge_SESSION_ID: session_id,
++                    },
++                ) as case_span:
++                    recorder.tracer_trace_id = case_span.trace_id
++                    async for evt in runner.run_stream(
++                        message=case.input.prompt,
++                        session_id=session_id,
++                        user_id=user_id,
++                    ):
++                        recorder.record_event(evt)
+ 
+             await asyncio.wait_for(_execute(), timeout=float(timeout_s))
+             return recorder.build_trace(error=None)
+diff --git a/evals/runner/engine.py b/evals/runner/engine.py
+index 67c4de0..89eeb0f 100644
+--- a/evals/runner/engine.py
++++ b/evals/runner/engine.py
+@@ -112,7 +112,7 @@ class EvaluationEngine:
+         target_agent: Any = None,
+     ) -> TrialResult:
+         """Execute and grade an individual trial of an evaluation case."""
+-        trace = await self.runner.run_case(case, target_agent=target_agent)
++        trace = await self.runner.run_case(case, target_agent=target_agent, trial_index=trial_index)
+ 
+         verdicts: list[GraderVerdict] = []
+         for grader in self.graders:
+diff --git a/evals/runner/recorder.py b/evals/runner/recorder.py
+index a1c0631..d41af8d 100644
+--- a/evals/runner/recorder.py
++++ b/evals/runner/recorder.py
+@@ -7,6 +7,7 @@ from datetime import datetime, timezone
+ from typing import Any
+ 
+ from agentforge.events import Event, EventKind
++from agentforge.tracing.pricing import DEFAULT_ESTIMATE_PER_M
+ from evals.schemas.trace import ExecutionTrace, RecordedEvent, RecordedToolCall
+ 
+ 
+@@ -26,6 +27,7 @@ class TraceRecorder:
+         self.prompt_tokens = 0
+         self.completion_tokens = 0
+         self.total_tokens = 0
++        self.tracer_trace_id: str | None = None  # the agentforge.tracing trace id of this run
+ 
+     def record_event(self, event: Event) -> None:
+         """Capture a streamed framework Event."""
+@@ -38,6 +40,12 @@ class TraceRecorder:
+         )
+         self.events.append(rec)
+ 
++        usage = getattr(event, "usage", None)
++        if usage is not None:  # every model call reports its tokens on the event it produced
++            self.prompt_tokens += usage.prompt_tokens
++            self.completion_tokens += usage.completion_tokens
++            self.total_tokens += usage.total_tokens
++
+         if event.kind == EventKind.TOOL_CALL:
+             if event.message and event.message.tool_calls:
+                 for tc in event.message.tool_calls:
+@@ -69,8 +77,9 @@ class TraceRecorder:
+         completed_at = datetime.now(timezone.utc)
+         output = self.final_output or fallback_output
+ 
+-        # Token cost estimation (standard blake estimate: $2.5 / 1M prompt, $10 / 1M completion)
+-        cost = (self.prompt_tokens * 2.5e-6) + (self.completion_tokens * 1e-5)
++        # Rough, model-agnostic estimate (placeholder rates; real per-model prices live on spans).
++        in_rate, out_rate = DEFAULT_ESTIMATE_PER_M
++        cost = (self.prompt_tokens * in_rate + self.completion_tokens * out_rate) / 1_000_000
+ 
+         return ExecutionTrace(
+             trace_id=self.trace_id,
+@@ -87,4 +96,5 @@ class TraceRecorder:
+             total_tokens=self.total_tokens or (self.prompt_tokens + self.completion_tokens),
+             estimated_cost_usd=round(cost, 6),
+             error=self.error or error,
++            metadata={"tracer_trace_id": self.tracer_trace_id} if self.tracer_trace_id else {},
+         )
+diff --git a/tests/test_eval_trace_link.py b/tests/test_eval_trace_link.py
+new file mode 100644
+index 0000000..51963cc
+--- /dev/null
++++ b/tests/test_eval_trace_link.py
+@@ -0,0 +1,58 @@
++"""An eval result links to its span tree, and its token counts are real."""
++from __future__ import annotations
++
++import pytest
++
++from agentforge import Agent, MockLlm
++from agentforge.tracing import InMemorySpanExporter, SpanKind, tracer
++from evals.runner.deterministic import CaseExecutionRunner
++from evals.runner.engine import EvaluationEngine
++from evals.schemas.case import Category, EvalCase, EvalInput, MockTurn, RiskLevel, TargetSpec
++
++
++def _case(case_id: str = "case_link", **target) -> EvalCase:
++    return EvalCase(
++        id=case_id, name="link", category=Category.AGENT_CORE, risk_level=RiskLevel.LOW,
++        input=EvalInput(prompt="hello"), target=TargetSpec(name="bot", **target),
++    )
++
++
++@pytest.mark.asyncio
++async def test_run_case_records_the_tracer_trace_id_and_tags_the_spans():
++    exporter = InMemorySpanExporter()
++    tracer.add_exporter(exporter)
++    try:
++        agent = Agent(name="bot", model=MockLlm(["hi there"]), instruction="x")
++        trace = await CaseExecutionRunner().run_case(_case(), target_agent=agent, trial_index=2)
++    finally:
++        tracer.remove_exporter(exporter)
++
++    trace_id = trace.metadata["tracer_trace_id"]
++    spans = [s for s in exporter.get_finished_spans() if s.trace_id == trace_id]
++    by_name = {s.name: s for s in spans}
++    case_span = by_name["eval.case"]
++    assert case_span.attributes["agentforge.eval.case_id"] == "case_link"
++    assert case_span.attributes["agentforge.eval.trial"] == 2
++    assert case_span.attributes["agentforge.session_id"] == trace.session_id
++    # the framework's own spans nest under the case span, in the same trace
++    assert any(s.kind == SpanKind.AGENT for s in spans) and any(s.kind == SpanKind.LLM for s in spans)
++    assert all(s.parent_span_id for s in spans if s is not case_span)
++
++
++@pytest.mark.asyncio
++async def test_recorder_reads_token_usage_from_events():
++    agent = Agent(name="bot", model=MockLlm(["hi there"]), instruction="x")
++    trace = await CaseExecutionRunner().run_case(_case(), target_agent=agent)
++    # MockLlm reports 1 prompt + 1 completion token per call; this used to be recorded as 0
++    assert (trace.prompt_tokens, trace.completion_tokens, trace.total_tokens) == (1, 1, 2)
++    assert trace.estimated_cost_usd > 0
++
++
++@pytest.mark.asyncio
++async def test_each_trial_of_an_engine_run_gets_its_own_trace_id():
++    case = _case("case_trials", mock_responses=[MockTurn(content="ok")])
++    report = await EvaluationEngine().run_cases(cases=[case], trials_override=2)
++
++    (result,) = report.results
++    ids = [t.trace.metadata["tracer_trace_id"] for t in result.trials]
++    assert len(ids) == 2 and ids[0] != ids[1]
+diff --git a/tests/test_event_out_fields.py b/tests/test_event_out_fields.py
+new file mode 100644
+index 0000000..d1aec3d
+--- /dev/null
++++ b/tests/test_event_out_fields.py
+@@ -0,0 +1,121 @@
++"""The event API shape carries what a trace viewer needs: trace/span ids, usage, tool calls."""
++from __future__ import annotations
++
++import json
++
++from fastapi.testclient import TestClient
++
++from agentforge import Agent, Event, EventKind, Message, MockLlm, Runner, tool, tool_call
++from agentforge.models.base import ToolCall, Usage
++from agentforge.server import ApiKeyAuth, ServerConfig, create_app
++from agentforge.server.models import EventOut, event_to_out
++from agentforge.server.ws import _event_out as ws_event_out
++from agentforge.sessions import InMemorySessionService
++from agentforge.tracing import InMemorySpanExporter, tracer
++
++KEY = "valid-key-16-chars-long"
++HEADERS = {"Authorization": f"Bearer {KEY}"}
++
++
++@tool
++def charge(amount: int, password: str = "") -> str:
++    """Charge an amount."""
++    return f"charged {amount}"
++
++
++def _client() -> TestClient:
++    agent = Agent(
++        name="shop",
++        model=MockLlm([tool_call("charge", amount=5, password="hunter2"), "Charged 5."]),
++        instruction="Sell things.",
++        tools=[charge],
++    )
++    runner = Runner(agent, session_service=InMemorySessionService(), validate_config=False)
++    return TestClient(create_app(runner, auth=ApiKeyAuth({KEY: "alice:user,approver"}), config=ServerConfig()),
++                      raise_server_exceptions=False)
++
++
++def _kinds(events: list[dict]) -> list[str]:
++    return [e["kind"] for e in events]
++
++
++def test_json_turn_exposes_trace_usage_and_tool_calls():
++    exporter = InMemorySpanExporter()
++    tracer.add_exporter(exporter)
++    try:
++        r = _client().post("/v1/sessions/ses_ev/messages", json={"message": "buy"}, headers=HEADERS)
++        assert r.status_code == 200
++        events = r.json()["events"]
++    finally:
++        tracer.remove_exporter(exporter)
++
++    # a turn returns what the agent emitted; the user's message lives in the session history
++    assert _kinds(events) == ["tool_call", "tool_result", "message"]
++    call, result, final = events
++
++    # every event points at a real span of one trace
++    assert len({e["trace_id"] for e in events}) == 1
++    spans = {s.span_id: s for s in exporter.get_finished_spans()}
++    for e in events:
++        assert e["span_id"] in spans and spans[e["span_id"]].trace_id == e["trace_id"]
++
++    assert call["role"] == "assistant"
++    assert call["usage"] == {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
++    (tc,) = call["tool_calls"]
++    assert tc["name"] == "charge" and tc["arguments"]["amount"] == 5
++    assert tc["arguments"]["password"] == "[REDACTED]"  # same treatment as audit log / spans
++
++    assert result["role"] == "tool" and result["tool_name"] == "charge"
++    assert result["tool_call_id"] == tc["id"]
++    assert final["is_final"] and final["text"] == "Charged 5." and final["tool_calls"] == []
++
++
++def test_get_events_endpoint_has_the_same_fields():
++    client = _client()
++    client.post("/v1/sessions/ses_ev2/messages", json={"message": "buy"}, headers=HEADERS)
++    page = client.get("/v1/sessions/ses_ev2/events", headers=HEADERS).json()["events"]
++    assert _kinds(page) == ["message", "tool_call", "tool_result", "message"]  # history includes the user turn
++    assert all(e["trace_id"] and e["span_id"] for e in page)
++    assert page[0]["role"] == "user" and page[0]["usage"] is None
++    assert page[1]["tool_calls"][0]["name"] == "charge"
++    assert len({e["trace_id"] for e in page}) == 1
++
++
++def test_sse_stream_events_carry_the_new_fields():
++    client = _client()
++    with client.stream("POST", "/v1/sessions/ses_sse/messages", json={"message": "buy"},
++                       headers={**HEADERS, "Accept": "text/event-stream"}) as r:
++        body = "".join(r.iter_text())
++    payloads = [json.loads(line[6:]) for line in body.splitlines() if line.startswith("data: ") and line != "data: {}"]
++    tool_calls = [p for p in payloads if p.get("kind") == "tool_call"]
++    assert tool_calls and tool_calls[0]["tool_calls"][0]["name"] == "charge"
++    assert all(p["trace_id"] for p in payloads if "kind" in p)
++
++
++def test_error_events_carry_the_error_text():
++    ev = Event(author="bot", kind=EventKind.ERROR, error="ModelError: boom")
++    assert event_to_out(ev).error == "ModelError: boom"
++
++
++def test_old_clients_still_validate_new_fields_are_optional():
++    legacy = {"id": "e", "kind": "message", "author": "user", "text": "hi", "is_final": False,
++              "timestamp": "2026-01-01T00:00:00Z"}
++    out = EventOut.model_validate(legacy)
++    assert out.trace_id is None and out.usage is None and out.tool_calls == []
++
++
++def test_websocket_payload_keeps_its_wire_format_and_gains_the_new_fields():
++    ev = Event(author="bot", kind=EventKind.TOOL_CALL, usage=Usage(prompt_tokens=3, completion_tokens=4, total_tokens=7),
++               message=Message.assistant(tool_calls=[ToolCall(id="c1", name="charge", arguments={"amount": 1})]))
++    out = ws_event_out(ev)
++    assert out["kind"] == "tool_call" and out["timestamp"].endswith("+00:00")  # unchanged for existing clients
++    assert out["tool_calls"][0]["name"] == "charge" and out["usage"]["total_tokens"] == 7
++
++
++def test_trace_and_span_ids_survive_the_json_round_trip_the_stores_use():
++    """Postgres and Redis session stores persist `event.model_dump_json()` and read it back with
++    `Event.model_validate_json`; the ids must make it through so history stays joinable to traces."""
++    ev = Event(author="bot", kind=EventKind.MESSAGE, message=Message.assistant("hi"),
++               trace_id="a" * 32, span_id="b" * 16)
++    back = Event.model_validate_json(ev.model_dump_json())
++    assert (back.trace_id, back.span_id) == ("a" * 32, "b" * 16)
+diff --git a/tests/test_trace_content_cost.py b/tests/test_trace_content_cost.py
+new file mode 100644
+index 0000000..ed87134
+--- /dev/null
++++ b/tests/test_trace_content_cost.py
+@@ -0,0 +1,207 @@
++"""Tests for opt-in content capture on spans and per-model cost."""
++from __future__ import annotations
++
++import json
++from pathlib import Path
++
++import pytest
++
++from agentforge import Agent, Message, MockLlm, Runner, tool, tool_call
++from agentforge.tracing import (
++    GEN_AI_COMPLETION,
++    GEN_AI_PROMPT,
++    GEN_AI_USAGE_COST_USD,
++    InMemorySpanExporter,
++    SpanKind,
++    agentforge_TOOL_RESULT,
++    capture_messages,
++    clear_model_prices,
++    clip,
++    configure_content_capture,
++    content_capture_enabled,
++    estimate_cost_usd,
++    load_model_prices,
++    model_price,
++    register_model_price,
++    reset_content_capture,
++    tracer,
++)
++from agentforge.tracing.content import DEFAULT_MAX_CHARS, ENV_ENABLE, ENV_MAX_CHARS, content_max_chars
++
++
++@pytest.fixture(autouse=True)
++def _clean_settings(monkeypatch: pytest.MonkeyPatch):
++    monkeypatch.delenv(ENV_ENABLE, raising=False)
++    monkeypatch.delenv(ENV_MAX_CHARS, raising=False)
++    reset_content_capture()
++    clear_model_prices()
++    yield
++    reset_content_capture()
++    clear_model_prices()
++
++
++@tool
++def lookup(q: str, api_key: str = "") -> str:
++    """Look something up."""
++    return f"result for {q}"
++
++
++async def _run(llm: MockLlm, message: str = "hi", *, tools=(lookup,), session_id: str = "ses_c") -> list:
++    exporter = InMemorySpanExporter()
++    tracer.add_exporter(exporter)
++    try:
++        agent = Agent(name="bot", model=llm, instruction="Be brief.", tools=list(tools))
++        async for _ in Runner(agent=agent).run_stream(message, session_id=session_id):
++            pass
++        return exporter.get_finished_spans()
++    finally:
++        tracer.remove_exporter(exporter)
++
++
++def _by_kind(spans, kind: SpanKind):
++    return [s for s in spans if s.kind == kind]
++
++
++# ---- content capture ----------------------------------------------------------------------------
++
++
++@pytest.mark.asyncio
++async def test_content_is_not_captured_by_default():
++    spans = await _run(MockLlm([tool_call("lookup", q="x"), "done"]))
++    for s in _by_kind(spans, SpanKind.LLM):
++        assert GEN_AI_PROMPT not in s.attributes and GEN_AI_COMPLETION not in s.attributes
++    assert agentforge_TOOL_RESULT not in _by_kind(spans, SpanKind.TOOL)[0].attributes
++
++
++@pytest.mark.asyncio
++async def test_prompt_completion_and_tool_result_are_captured_when_enabled():
++    configure_content_capture(enabled=True)
++    spans = await _run(MockLlm([tool_call("lookup", q="x"), "all done"]), message="find x")
++
++    first, second = _by_kind(spans, SpanKind.LLM)
++    prompt = first.attributes[GEN_AI_PROMPT]
++    assert [m["role"] for m in prompt] == ["system", "user"]
++    assert prompt[0]["content"] == "Be brief."
++    assert prompt[1]["content"] == "find x"
++    assert first.attributes[GEN_AI_COMPLETION]["tool_calls"][0]["name"] == "lookup"
++
++    # the second call sees the whole conversation so far, tool result included
++    roles = [m["role"] for m in second.attributes[GEN_AI_PROMPT]]
++    assert roles == ["system", "user", "assistant", "tool"]
++    assert second.attributes[GEN_AI_COMPLETION]["content"] == "all done"
++
++    (tool_span,) = _by_kind(spans, SpanKind.TOOL)
++    assert tool_span.attributes[agentforge_TOOL_RESULT] == "result for x"
++
++
++@pytest.mark.asyncio
++async def test_secrets_under_sensitive_keys_are_redacted_in_captured_prompts():
++    configure_content_capture(enabled=True)
++    spans = await _run(MockLlm([tool_call("lookup", q="x", api_key="sk-live-123456"), "ok"]))
++
++    second = _by_kind(spans, SpanKind.LLM)[1]
++    dumped = json.dumps(second.attributes[GEN_AI_PROMPT])
++    assert "sk-live-123456" not in dumped
++    assert "[REDACTED]" in dumped
++
++
++@pytest.mark.asyncio
++async def test_prompt_is_recorded_even_when_the_model_call_fails():
++    configure_content_capture(enabled=True)
++    spans = await _run(MockLlm([]), message="will fail")  # MockLlm raises: no scripted reply
++
++    (llm_span,) = _by_kind(spans, SpanKind.LLM)
++    assert llm_span.attributes[GEN_AI_PROMPT][-1]["content"] == "will fail"
++    assert GEN_AI_COMPLETION not in llm_span.attributes
++
++
++@pytest.mark.asyncio
++async def test_long_tool_results_are_clipped():
++    configure_content_capture(enabled=True, max_chars=10)
++
++    @tool
++    def big() -> str:
++        """Return a lot of text."""
++        return "x" * 100
++
++    spans = await _run(MockLlm([tool_call("big"), "ok"]), tools=(big,))
++    result = _by_kind(spans, SpanKind.TOOL)[0].attributes[agentforge_TOOL_RESULT]
++    assert result.startswith("x" * 10) and result.endswith("[+90 chars]")
++
++
++def test_settings_precedence_env_then_explicit(monkeypatch: pytest.MonkeyPatch):
++    assert content_capture_enabled() is False and content_max_chars() == DEFAULT_MAX_CHARS
++    monkeypatch.setenv(ENV_ENABLE, "true")
++    monkeypatch.setenv(ENV_MAX_CHARS, "123")
++    assert content_capture_enabled() is True and content_max_chars() == 123
++    configure_content_capture(enabled=False, max_chars=5)  # explicit settings beat the environment
++    assert content_capture_enabled() is False and content_max_chars() == 5
++    reset_content_capture()
++    assert content_capture_enabled() is True
++    with pytest.raises(ValueError):
++        configure_content_capture(max_chars=0)
++
++
++def test_clip():
++    assert clip(None) is None
++    assert clip("short", 10) == "short"
++    assert clip("abcdefghij", 4) == "abcd…[+6 chars]"
++
++
++def test_capture_messages_keeps_system_prompt_and_latest_when_over_budget():
++    configure_content_capture(max_chars=100)  # total budget = 800 chars
++    msgs = [Message.system("SYSTEM")] + [Message.user(f"msg-{i:02d} " + "y" * 90) for i in range(40)]
++    out = capture_messages(msgs)
++
++    assert out[0]["content"] == "SYSTEM"
++    assert out[1]["omitted"] > 0 and "omitted" in out[1]["content"]
++    assert out[-1]["content"].startswith("msg-39")  # the latest message always survives
++    assert len(out) < len(msgs)
++    assert out[1]["omitted"] + (len(out) - 2) == 40  # nothing lost without being counted
++
++
++def test_capture_messages_small_prompt_is_untouched():
++    out = capture_messages([Message.system("s"), Message.user("u")])
++    assert out == [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
++
++
++# ---- cost ---------------------------------------------------------------------------------------
++
++
++def test_no_built_in_prices():
++    assert model_price("gpt-4o") is None
++    assert estimate_cost_usd("gpt-4o", 1000, 1000) is None
++    assert estimate_cost_usd(None, 1, 1) is None
++
++
++def test_prices_match_by_longest_prefix_case_insensitively():
++    register_model_price("big-model", prompt_per_m=1.0, completion_per_m=2.0)
++    register_model_price("big-model-mini", prompt_per_m=0.1, completion_per_m=0.2)
++
++    assert model_price("Big-Model-2025") == (1.0, 2.0)
++    assert model_price("big-model-mini-v2") == (0.1, 0.2)
++    assert model_price("other") is None
++    assert estimate_cost_usd("big-model", 2_000_000, 1_000_000) == pytest.approx(4.0)
++
++
++def test_negative_prices_are_rejected():
++    with pytest.raises(ValueError):
++        register_model_price("m", prompt_per_m=-1, completion_per_m=1)
++
++
++def test_load_model_prices_from_json(tmp_path: Path):
++    f = tmp_path / "prices.json"
++    f.write_text(json.dumps({"m-a": [1, 2], "m-b": [3, 4]}))
++    assert load_model_prices(f) == 2
++    assert model_price("m-b-x") == (3.0, 4.0)
++
++
++@pytest.mark.asyncio
++async def test_llm_spans_get_a_cost_only_when_the_model_has_a_price():
++    spans = await _run(MockLlm(["hello"]))
++    assert GEN_AI_USAGE_COST_USD not in _by_kind(spans, SpanKind.LLM)[0].attributes
++
++    # MockLlm reports 1 prompt + 1 completion token per call
++    register_model_price("mock", prompt_per_m=1_000_000, completion_per_m=2_000_000)
++    spans = await _run(MockLlm(["hello"]))
++    assert _by_kind(spans, SpanKind.LLM)[0].attributes[GEN_AI_USAGE_COST_USD] == pytest.approx(3.0)
+diff --git a/tests/test_trace_store.py b/tests/test_trace_store.py
+new file mode 100644
+index 0000000..7ba3f13
+--- /dev/null
++++ b/tests/test_trace_store.py
+@@ -0,0 +1,262 @@
++"""Tests for the SQLite span store and its non-blocking exporter."""
++from __future__ import annotations
++
++import threading
++import time
++from datetime import UTC, datetime, timedelta
++from pathlib import Path
++
++import pytest
++
++from agentforge import Agent, MockLlm, Runner, tool, tool_call
++from agentforge.tracing import (
++    GEN_AI_USAGE_COST_USD,
++    GEN_AI_USAGE_TOTAL_TOKENS,
++    Span,
++    SpanKind,
++    SpanStore,
++    StoreSpanExporter,
++    Tracer,
++    agentforge_SESSION_ID,
++    install_span_store,
++    tracer,
++)
++
++
++@pytest.fixture
++def db(tmp_path: Path) -> Path:
++    return tmp_path / "traces.db"
++
++
++@pytest.fixture
++def local(db: Path):
++    """An isolated tracer that writes only to a temp store (the global tracer is untouched)."""
++    exporter = StoreSpanExporter(db)
++    t = Tracer(service_name="test", exporters=[exporter])
++    yield t, exporter
++    exporter.shutdown()
++
++
++def _make_trace(t: Tracer, *, session: str | None = "ses_1", tokens: int = 0, cost: float | None = None,
++                fail: bool = False) -> str:
++    attrs = {agentforge_SESSION_ID: session} if session else {}
++    with t.span("agent.run bot", kind=SpanKind.AGENT, attributes=attrs) as root:
++        with t.span("llm.generate m", kind=SpanKind.LLM) as llm:
++            if tokens:
++                llm.set_attribute(GEN_AI_USAGE_TOTAL_TOKENS, tokens)
++            if cost is not None:
++                llm.set_attribute(GEN_AI_USAGE_COST_USD, cost)
++        try:
++            with t.span("tool.x", kind=SpanKind.TOOL):
++                if fail:
++                    raise RuntimeError("boom")
++        except RuntimeError:
++            pass
++    return root.trace_id
++
++
++def test_roundtrip_preserves_span_dict(local):
++    t, exporter = local
++    with t.span("op", kind=SpanKind.TOOL, attributes={"k": {"nested": [1, 2]}, "password": "hunter2"}) as sp:
++        sp.add_event("checkpoint", {"n": 1})
++    exporter.flush()
++
++    (stored,) = exporter.store.get_trace(sp.trace_id)
++    original = sp.to_dict()
++    assert stored == original  # same shape Span.to_dict() produces, incl. events and redaction
++    assert stored["attributes"]["password"] == "[REDACTED]"
++
++
++def test_get_trace_orders_by_start_and_keeps_parent_links(local):
++    t, exporter = local
++    trace_id = _make_trace(t)
++    exporter.flush()
++
++    spans = exporter.store.get_trace(trace_id)
++    assert [s["name"] for s in spans] == ["agent.run bot", "llm.generate m", "tool.x"]
++    root = spans[0]
++    assert root["parent_span_id"] is None
++    assert {s["parent_span_id"] for s in spans[1:]} == {root["span_id"]}
++
++
++def test_list_traces_summary(local):
++    t, exporter = local
++    tid = _make_trace(t, tokens=120, cost=0.0042)
++    exporter.flush()
++
++    (summary,) = exporter.store.list_traces()
++    assert summary.trace_id == tid
++    assert summary.root_name == "agent.run bot"
++    assert summary.session_id == "ses_1"
++    assert summary.span_count == 3
++    assert summary.error_count == 0 and summary.status == "ok"
++    assert summary.total_tokens == 120
++    assert summary.cost_usd == pytest.approx(0.0042)
++    assert summary.duration_ms >= 0
++    assert summary.to_dict()["status"] == "ok"
++
++
++def test_cost_is_none_when_no_span_has_a_price(local):
++    t, exporter = local
++    _make_trace(t, tokens=10)
++    exporter.flush()
++    assert exporter.store.list_traces()[0].cost_usd is None
++
++
++def test_list_traces_filters_and_paging(local):
++    t, exporter = local
++    ok_a = _make_trace(t, session="ses_a")
++    bad_b = _make_trace(t, session="ses_b", fail=True)
++    ok_a2 = _make_trace(t, session="ses_a")
++    exporter.flush()
++    store = exporter.store
++
++    assert [s.trace_id for s in store.list_traces()] == [ok_a2, bad_b, ok_a]  # newest first
++    assert [s.trace_id for s in store.list_traces(status="error")] == [bad_b]
++    assert store.list_traces(status="error")[0].error_count == 1
++    assert {s.trace_id for s in store.list_traces(status="ok")} == {ok_a, ok_a2}
++    assert {s.trace_id for s in store.list_traces(session_id="ses_a")} == {ok_a, ok_a2}
++    assert [s.trace_id for s in store.list_traces(limit=1, offset=1)] == [bad_b]
++    # the session filter keeps whole traces: the summary still counts all of their spans
++    assert store.list_traces(session_id="ses_b")[0].span_count == 3
++
++    future = datetime.now(UTC) + timedelta(hours=1)
++    assert store.list_traces(since=future) == []
++    with pytest.raises(ValueError):
++        store.list_traces(status="weird")
++
++
++def test_trace_ids_for_session_oldest_first(local):
++    t, exporter = local
++    first = _make_trace(t, session="ses_a")
++    _make_trace(t, session="ses_b")
++    second = _make_trace(t, session="ses_a")
++    exporter.flush()
++    assert exporter.store.trace_ids_for_session("ses_a") == [first, second]
++    assert exporter.store.trace_ids_for_session("nope") == []
++
++
++def test_root_is_found_even_when_parent_span_is_not_stored(local):
++    """A trace started by an incoming `traceparent` points at a parent we never stored."""
++    t, exporter = local
++    with t.span("child-of-remote", parent_span_id="a" * 16, trace_id="b" * 32):
++        with t.span("grandchild"):
++            pass
++    exporter.flush()
++    (summary,) = exporter.store.list_traces()
++    assert summary.root_name == "child-of-remote"
++
++
++def test_prune_removes_old_spans(local):
++    t, exporter = local
++    _make_trace(t)
++    exporter.flush()
++    store = exporter.store
++    assert store.prune(datetime.now(UTC) - timedelta(hours=1)) == 0
++    assert store.prune(datetime.now(UTC) + timedelta(hours=1)) == 3
++    assert store.count_spans() == 0
++
++
++def test_data_survives_reopening_the_database(db: Path):
++    exporter = StoreSpanExporter(db)
++    t = Tracer(exporters=[exporter])
++    tid = _make_trace(t)
++    exporter.shutdown()
++
++    reopened = SpanStore(db)
++    assert [s["name"] for s in reopened.get_trace(tid)][0] == "agent.run bot"
++
++
++def test_export_never_blocks_and_drops_when_queue_is_full(db: Path):
++    started, gate = threading.Event(), threading.Event()
++
++    class SlowStore(SpanStore):
++        def add_rows(self, rows):  # the writer thread stalls here
++            started.set()
++            gate.wait(5)
++            super().add_rows(rows)
++
++    exporter = StoreSpanExporter(SlowStore(db), max_queue=1)
++    t = Tracer(exporters=[exporter])
++    try:
++        with t.span("first"):
++            pass
++        assert started.wait(2), "writer never picked up the first span"
++
++        t0 = time.perf_counter()
++        for i in range(5):  # 1 fits in the queue, 4 are dropped
++            with t.span(f"s{i}"):
++                pass
++        assert time.perf_counter() - t0 < 1.0  # the producer was not held up by the stuck writer
++        assert exporter.dropped == 4
++    finally:
++        gate.set()
++        exporter.shutdown()
++    assert exporter.store.count_spans() == 2  # "first" plus the one that fit
++
++
++def test_writer_errors_are_counted_not_raised(db: Path):
++    class BrokenStore(SpanStore):
++        def add_rows(self, rows):
++            raise sqlite_error
++
++    import sqlite3
++
++    sqlite_error = sqlite3.OperationalError("disk I/O error")
++    exporter = StoreSpanExporter(BrokenStore(db))
++    t = Tracer(exporters=[exporter])
++    with t.span("x"):
++        pass
++    assert exporter.drain()
++    assert exporter.write_errors == 1
++    exporter.shutdown()
++
++
++def test_shutdown_is_idempotent_and_later_exports_are_ignored(db: Path):
++    exporter = StoreSpanExporter(db)
++    exporter.shutdown()
++    exporter.shutdown()
++    exporter.export(Span("late"))
++    assert exporter.store.count_spans() == 0
++
++
++def test_in_memory_path_is_rejected():
++    with pytest.raises(ValueError):
++        SpanStore(":memory:")
++
++
++def test_install_span_store_is_idempotent_per_path(db: Path):
++    t = Tracer(exporters=[])
++    a = install_span_store(db, tracer=t)
++    b = install_span_store(db, tracer=t)
++    assert a is b and t.exporters == [a]
++    other = install_span_store(db.with_name("other.db"), tracer=t)
++    assert other is not a and len(t.exporters) == 2
++    a.shutdown()
++    other.shutdown()
++
++
++@pytest.mark.asyncio
++async def test_agent_run_lands_in_the_store_as_one_session_trace(db: Path):
++    @tool
++    def add(a: int, b: int) -> int:
++        """Add two numbers."""
++        return a + b
++
++    exporter = install_span_store(db)  # global tracer, like a real app
++    try:
++        agent = Agent(name="math", model=MockLlm([tool_call("add", a=2, b=3), "5"]), instruction="m", tools=[add])
++        async for _ in Runner(agent=agent).run_stream("2+3", session_id="ses_store_e2e"):
++            pass
++        assert exporter.drain()
++
++        (summary,) = exporter.store.list_traces(session_id="ses_store_e2e")
++        assert summary.root_name == "agent.run math"
++        assert summary.error_count == 0
++        assert summary.total_tokens == 4  # two MockLlm calls x 2 tokens
++        spans = exporter.store.get_trace(summary.trace_id)
++        assert {s["kind"] for s in spans} >= {"agent", "llm", "tool"}
++        assert exporter.store.trace_ids_for_session("ses_store_e2e") == [summary.trace_id]
++    finally:
++        tracer.remove_exporter(exporter)
++        exporter.shutdown()
